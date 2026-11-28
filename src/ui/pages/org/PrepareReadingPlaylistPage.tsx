@@ -32,6 +32,7 @@ import {
   orgPageContentClass,
   scrollContentEndPaddingClass,
 } from '@/ui/layouts/OrgListPageLayout';
+import { isOrgAdminAccess } from '@/ui/layouts/nav-config';
 
 type ProgramRowState = {
   programItemId: string;
@@ -63,8 +64,9 @@ export function PrepareReadingPlaylistPage() {
   const ensemble = useEnsemble();
   const offline = useOffline();
   const { userId } = useAuth();
-  const { organizations } = useOrg();
+  const { organizations, isPlatformAdmin } = useOrg();
   const org = organizations.find((item) => item.slug === orgSlug);
+  const isAdmin = isOrgAdminAccess(org, isPlatformAdmin);
 
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [rows, setRows] = useState<ProgramRowState[]>([]);
@@ -193,11 +195,22 @@ export function PrepareReadingPlaylistPage() {
           continue;
         }
 
-        const candidates = filterScoreCandidatesForUser(
+        const ownCandidates = filterScoreCandidatesForUser(
           pieceResult.value.files,
           partIds,
           pieceResult.value.partLinks,
         );
+        // Admin acessa todas as partituras; as da própria parte vêm primeiro.
+        const candidates = isAdmin
+          ? [
+              ...ownCandidates,
+              ...pieceResult.value.files.filter(
+                (file) =>
+                  file.kind === 'score' &&
+                  !ownCandidates.some((own) => own.id === file.id),
+              ),
+            ]
+          : ownCandidates;
         const defaultFile = resolveDefaultScoreFile(candidates);
 
         nextRows.push({
@@ -235,7 +248,7 @@ export function PrepareReadingPlaylistPage() {
     return () => {
       cancelled = true;
     };
-  }, [org, eventId, userId, agenda, ensemble, repertoire]);
+  }, [org, isAdmin, eventId, userId, agenda, ensemble, repertoire]);
 
   const resolvedCount = useMemo(
     () => rows.filter((row) => !row.skipped && row.selectedFileId).length,
