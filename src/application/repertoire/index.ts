@@ -9,6 +9,15 @@ import type { AnnotationSetRepository } from '@/application/ports/annotation-set
 import type { PieceFileAnnotationRepository } from '@/application/ports/piece-file-annotation-repository';
 import type { PieceFileNavigationShortcutRepository } from '@/application/ports/piece-file-navigation-shortcut-repository';
 import type { PieceFileTocEntryRepository } from '@/application/ports/piece-file-toc-entry-repository';
+import type { PieceLessonReleaseRepository } from '@/application/ports/piece-lesson-release-repository';
+import type { GradualReleaseSettings, LessonRef, PieceLessonReleaseTarget } from '@/domain/repertoire';
+import {
+  getMyLessonReleaseState,
+  listPieceLessonReleases,
+  releasePieceLessons,
+  revokePieceLesson,
+  updatePieceGradualRelease,
+} from './lesson-release-use-cases';
 import type { PieceFileRepository } from '@/application/ports/piece-file-repository';
 import type { PieceAccessRepository } from '@/application/ports/piece-access-repository';
 import type { PieceRepository } from '@/application/ports/piece-repository';
@@ -100,6 +109,7 @@ export type RepertoireDeps = {
   annotationSetRepo: AnnotationSetRepository;
   navigationShortcutRepo: PieceFileNavigationShortcutRepository;
   tocEntryRepo: PieceFileTocEntryRepository;
+  lessonReleaseRepo: PieceLessonReleaseRepository;
   playlistRepo: ReadingPlaylistRepository;
   reportRepo: RepertoireReportRepository;
   partRepo: PartRepository;
@@ -340,6 +350,28 @@ export function createRepertoireUseCases(deps: RepertoireDeps) {
       listPieceFileTocEntries(deps.tocEntryRepo, organizationId, pieceFileId),
     listPieceTocEntries: (organizationId: string, pieceId: string) =>
       listPieceTocEntries(deps.tocEntryRepo, organizationId, pieceId),
+
+    updatePieceGradualRelease: (
+      organizationId: string,
+      pieceId: string,
+      settings: GradualReleaseSettings,
+    ) => updatePieceGradualRelease(deps.lessonReleaseRepo, organizationId, pieceId, settings),
+    listPieceLessonReleases: (organizationId: string, pieceId: string) =>
+      listPieceLessonReleases(deps.lessonReleaseRepo, organizationId, pieceId),
+    releasePieceLessons: (
+      organizationId: string,
+      pieceId: string,
+      target: PieceLessonReleaseTarget,
+      lessons: LessonRef[],
+    ) => releasePieceLessons(deps.lessonReleaseRepo, organizationId, pieceId, target, lessons),
+    revokePieceLesson: (
+      organizationId: string,
+      pieceId: string,
+      target: PieceLessonReleaseTarget,
+      lesson: LessonRef,
+    ) => revokePieceLesson(deps.lessonReleaseRepo, organizationId, pieceId, target, lesson),
+    getMyLessonReleaseState: (organizationId: string, pieceId: string) =>
+      getMyLessonReleaseState(deps.lessonReleaseRepo, organizationId, pieceId),
     createPieceFileTocEntry: (
       organizationId: string,
       pieceId: string,

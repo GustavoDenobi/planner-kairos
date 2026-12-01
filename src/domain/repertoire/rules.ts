@@ -704,6 +704,17 @@ export function pieceMatchesUserParts(
   return links.some((link) => userPartIds.includes(link.partId));
 }
 
+/**
+ * A obra é vinculada a partes e o usuário toca uma delas: o vínculo da obra
+ * vale para todos os arquivos dela, sem olhar o vínculo de cada arquivo.
+ */
+export function userMatchesRestrictedPiece(
+  links: readonly Pick<PieceFilePartLink, 'partId'>[],
+  userPartIds: string[],
+): boolean {
+  return pieceRestrictsByPart(links) && pieceMatchesUserParts(links, userPartIds);
+}
+
 export function isGeneralPieceFile(
   file: Pick<PieceFileWithLinks, 'partLinks'>,
 ): boolean {
@@ -728,9 +739,8 @@ export function partitionPieceFilesForViewer(
   otherFiles: PieceFileWithLinks[];
 } {
   const inheritsPieceParts = pieceRestrictsByPart(piecePartLinks);
-  const userMatchesPiece =
-    inheritsPieceParts &&
-    (isGroupWriter || pieceMatchesUserParts(piecePartLinks, userPartIds));
+  const matchesPieceByPart = userMatchesRestrictedPiece(piecePartLinks, userPartIds);
+  const userMatchesPiece = inheritsPieceParts && (isGroupWriter || matchesPieceByPart);
   const generalFiles =
     !inheritsPieceParts && isGroupWriter ? files.filter((file) => isGeneralScoreFile(file)) : [];
   const generalIds = new Set(generalFiles.map((file) => file.id));
@@ -741,7 +751,8 @@ export function partitionPieceFilesForViewer(
           (file) =>
             file.kind === 'score' &&
             !generalIds.has(file.id) &&
-            ((file.partLinks.length > 0 && pieceFileMatchesUserParts(file, userPartIds)) ||
+            (matchesPieceByPart ||
+              (file.partLinks.length > 0 && pieceFileMatchesUserParts(file, userPartIds)) ||
               (file.partLinks.length === 0 &&
                 (userMatchesPiece || (!inheritsPieceParts && userPartIds.length > 0)))),
         )
@@ -778,9 +789,10 @@ export function filterScoreCandidatesForUser(
     (file) =>
       file.partLinks.length > 0 && pieceFileMatchesUserParts(file, userPartIds),
   );
+  // Obra vinculada à parte do usuário: todas as partituras dela valem.
   const general = inheritsPieceParts
     ? pieceMatchesUserParts(piecePartLinks, userPartIds)
-      ? scores.filter((file) => isGeneralScoreFile(file))
+      ? scores
       : []
     : scores.filter((file) => isGeneralScoreFile(file));
 

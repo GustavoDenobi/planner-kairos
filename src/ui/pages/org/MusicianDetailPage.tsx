@@ -32,6 +32,7 @@ import {
   orgPageContentClass,
   scrollContentEndPaddingClass,
 } from '@/ui/layouts/OrgListPageLayout';
+import { PartSelect } from '@/ui/components/PartSelect';
 
 type AssignmentFormState = {
   groupId: string;
@@ -918,19 +919,15 @@ export function MusicianDetailPage() {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-text">Parte (opcional)</span>
-            <select
+            <PartSelect
+              panel="inline"
               value={assignmentForm.partId}
-              onChange={(e) =>
-                setAssignmentForm((prev) => ({ ...prev, partId: e.target.value }))
-              }
+              onChange={(partId) => setAssignmentForm((prev) => ({ ...prev, partId }))}
+              options={partsForAssignment}
+              emptyLabel="Nenhuma"
               disabled={assignmentForm.sectionId !== '' && partsForAssignment.length === 0}
               className="rounded-lg border border-border bg-bg px-3 py-2 text-text disabled:opacity-50"
-            >
-              <option value="">Nenhuma</option>
-              {partsForAssignment.map((part) => (
-                <option key={part.id} value={part.id}>{part.name}</option>
-              ))}
-            </select>
+            />
             {assignmentForm.sectionId && partsForAssignment.length === 0 && (
               <p className="text-xs text-muted">
                 Este naipe não tem partes configuradas. Edite o naipe no grupo para adicionar partes.

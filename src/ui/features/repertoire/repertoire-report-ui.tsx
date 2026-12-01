@@ -2,11 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FORGOTTEN_PIECE_THRESHOLDS_MONTHS,
+  PERFORMANCE_RANKING_SORTS,
+  type PerformanceRankingSort,
   type PieceCategory,
   type RepertoireReportPieceRow,
 } from '@/domain/repertoire';
 import { CategoryBadge } from '@/ui/components/CategoryBadge';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
+import { PERFORMANCE_RANKING_SORT_LABELS } from '@/ui/features/repertoire/repertoire-report-labels';
 
 type ReportCardProps = {
   title: string;
@@ -87,6 +90,31 @@ export function ForgottenThresholdSelect({
         {FORGOTTEN_PIECE_THRESHOLDS_MONTHS.map((months) => (
           <option key={months} value={months}>
             {months} meses
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function PerformanceRankingSortSelect({
+  value,
+  onChange,
+}: {
+  value: PerformanceRankingSort;
+  onChange: (sort: PerformanceRankingSort) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-muted">
+      <span>Ordenar por</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value as PerformanceRankingSort)}
+        className="rounded-lg border border-border bg-bg px-2 py-1 text-sm text-text"
+      >
+        {PERFORMANCE_RANKING_SORTS.map((sort) => (
+          <option key={sort} value={sort}>
+            {PERFORMANCE_RANKING_SORT_LABELS[sort]}
           </option>
         ))}
       </select>

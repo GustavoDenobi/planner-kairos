@@ -60,3 +60,7 @@ export type {
   OrganizationImageErrorCode,
   AdminRoleManagementError,
 } from './rules';
+export {
+  ACCOUNT_DELETION_CONFIRMATION_WORD,
+  isAccountDeletionConfirmed,
+} from './account-deletion';

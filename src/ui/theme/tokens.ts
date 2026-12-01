@@ -71,6 +71,7 @@ export const typography = {
 
 export const spacing = {
   sidebarWidth: '16rem',
+  sidebarCollapsedWidth: '4.5rem',
   headerHeight: '3.5rem',
   bottomNavHeight: '4rem',
   headerOffset: 'var(--app-header-offset)',

@@ -3,6 +3,7 @@ import type { ProfileRepository } from '@/application/ports';
 import type { OrganizationRepository } from '@/application/ports';
 import type { GroupInviteRepository } from '@/application/ports';
 import type { PasswordRecoveryGateway } from '@/application/ports';
+import type { AccountDeletionGateway } from '@/application/ports';
 import type { FileStorage } from '@/application/ports';
 import type { LegalAcceptanceRepository } from '@/application/ports/legal-acceptance-repository';
 
@@ -13,6 +14,7 @@ import { getMembershipAccessRole } from './get-membership-access-role';
 import { acceptGroupInvite } from './accept-group-invite';
 import { claimMusician } from './claim-musician';
 import { confirmPasswordRecovery } from './confirm-password-recovery';
+import { deleteOwnAccount } from './delete-own-account';
 import { createGroupInvite } from './create-group-invite';
 import { getPendingLegalAcceptances } from './get-pending-legal-acceptances';
 import { listGroupInvites } from './list-group-invites';
@@ -61,6 +63,7 @@ export type IdentityDeps = {
   inviteRepo: GroupInviteRepository;
   musicianClaimRepo: MusicianClaimRepository;
   recoveryGateway: PasswordRecoveryGateway;
+  accountDeletionGateway: AccountDeletionGateway;
   fileStorage: FileStorage;
   legalRepo: LegalAcceptanceRepository;
   previewAssetGateway: PreviewAssetGateway;
@@ -71,6 +74,8 @@ export function createIdentityUseCases(deps: IdentityDeps) {
     signIn: (email: string, password: string) => signIn(deps.auth, { email, password }),
     signInWithGoogle: (context: OAuthPendingContext) => signInWithGoogle(deps.auth, context),
     signOut: () => signOut(deps.auth),
+    deleteOwnAccount: (confirmation: string) =>
+      deleteOwnAccount(deps.accountDeletionGateway, deps.auth, confirmation),
     listMyOrganizations: (userId: string) => listMyOrganizations(deps.orgRepo, userId),
     isPlatformAdmin: (userId: string) => deps.orgRepo.isPlatformAdmin(userId),
     setCurrentOrganization: (userId: string, slug: string) =>

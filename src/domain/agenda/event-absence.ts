@@ -23,7 +23,7 @@ export type EventParticipant = {
 
 export type EventAbsence = {
   musicianId: string;
-  markedBy: string;
+  markedBy: string | null;
   markedAt: string;
 };
 

@@ -26,6 +26,7 @@ import {
   OfflineDownloadButton,
 } from '@/ui/features/pwa/OfflineDownloadButton';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { useGoBack } from '@/ui/hooks/useGoBack';
 import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
@@ -1063,6 +1064,23 @@ export function PiecePdfViewerPage() {
     [fileId, org, pieceDetail?.title, pieceId],
   );
 
+  const lessonGateState = usePieceLessonGate({
+    organizationId: organizationId ?? null,
+    pieceId: pieceId ?? null,
+    piece: pieceDetail,
+    isAdmin,
+    userId,
+    online,
+  });
+  const lessonGate = lessonGateState.gate;
+  const lessonLock = useMemo(
+    () => (lessonGate && fileId ? { gate: lessonGate, pieceFileId: fileId } : null),
+    [lessonGate, fileId],
+  );
+  // Obra com liberação gradual: espera saber o que está liberado antes de mostrar páginas.
+  const waitingLessonGate =
+    !isAdmin && Boolean(pieceDetail?.gradualRelease.enabled) && !lessonGateState.ready;
+
   const practiceTaskUi = useReaderPracticeTaskUi({
     orgSlug,
     organizationId: org?.id ?? null,
@@ -1078,7 +1096,7 @@ export function PiecePdfViewerPage() {
     return null;
   }
 
-  if (isLoading) {
+  if (isLoading || waitingLessonGate) {
     return (
       <ReaderLayout title="Carregando…" backTo={detailPath}>
         <ReaderLoadProgress progress={readerLoadProgress} onCancel={closeReader} />
@@ -1154,7 +1172,8 @@ export function PiecePdfViewerPage() {
         }}
         preloadedPdf={preloadedPdf}
         onLoadCancel={closeReader}
-        allowDownload={allowFileDownload}
+        allowDownload={allowFileDownload && !lessonGate}
+        lessonLock={lessonLock}
         transposePartOptions={transposePartOptions}
         filePartLinks={file.partLinks}
         recordingContext={recordingContext}

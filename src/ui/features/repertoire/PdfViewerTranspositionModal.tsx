@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   clampPartTransposeSemitones,
   formatTransposeKeyWithSemitones,
@@ -5,6 +6,7 @@ import {
   MIN_PART_TRANSPOSE_SEMITONES,
 } from '@/domain/ensemble';
 import { Modal } from '@/ui/components/Modal';
+import { PartSelect } from '@/ui/components/PartSelect';
 
 export type PdfViewerTransposePartOption = {
   id: string;
@@ -32,6 +34,14 @@ export function PdfViewerTranspositionModal({
   onPartPresetChange,
 }: PdfViewerTranspositionModalProps) {
   const clamped = clampPartTransposeSemitones(semitones);
+  const presetSelectOptions = useMemo(
+    () =>
+      partOptions.map((part) => ({
+        id: part.id,
+        name: `${part.name} — ${formatTransposeKeyWithSemitones(part.defaultTransposeSemitones)}`,
+      })),
+    [partOptions],
+  );
 
   return (
     <Modal open={open} onClose={onClose} title="Transpor" size="md">
@@ -70,21 +80,14 @@ export function PdfViewerTranspositionModal({
         {partOptions.length > 0 ? (
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-text">Preset da parte</span>
-            <select
+            <PartSelect
+              panel="inline"
               value={selectedPartId ?? ''}
-              onChange={(event) => {
-                const value = event.target.value;
-                onPartPresetChange(value === '' ? null : value);
-              }}
+              onChange={(value) => onPartPresetChange(value === '' ? null : value)}
+              options={presetSelectOptions}
+              emptyLabel="Concerto (sem preset)"
               className="rounded-lg border border-border bg-bg px-3 py-2 text-text"
-            >
-              <option value="">Concerto (sem preset)</option>
-              {partOptions.map((part) => (
-                <option key={part.id} value={part.id}>
-                  {part.name} — {formatTransposeKeyWithSemitones(part.defaultTransposeSemitones)}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         ) : null}
 

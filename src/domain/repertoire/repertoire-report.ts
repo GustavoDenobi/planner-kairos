@@ -132,12 +132,29 @@ function compareTitles(a: RepertoireReportPieceRow, b: RepertoireReportPieceRow)
 }
 
 /** Obras tocadas no período, da mais para a menos tocada. */
+export const PERFORMANCE_RANKING_SORTS = ['most_performed', 'last_performed'] as const;
+export type PerformanceRankingSort = (typeof PERFORMANCE_RANKING_SORTS)[number];
+
+function lastPerformedTime(piece: RepertoireReportPieceRow): number {
+  return piece.lastPerformedAt === null ? 0 : new Date(piece.lastPerformedAt).getTime();
+}
+
+/**
+ * Obras tocadas no período: por número de execuções (padrão) ou pela execução
+ * mais recente primeiro. Empates caem no outro critério e depois no título.
+ */
 export function rankMostPerformedPieces(
   pieces: readonly RepertoireReportPieceRow[],
+  sort: PerformanceRankingSort = 'most_performed',
 ): RepertoireReportPieceRow[] {
+  const byCount = (a: RepertoireReportPieceRow, b: RepertoireReportPieceRow) =>
+    b.performances - a.performances;
+  const byLast = (a: RepertoireReportPieceRow, b: RepertoireReportPieceRow) =>
+    lastPerformedTime(b) - lastPerformedTime(a);
+  const [primary, secondary] = sort === 'last_performed' ? [byLast, byCount] : [byCount, byLast];
   return pieces
     .filter((piece) => piece.performances > 0)
-    .sort((a, b) => b.performances - a.performances || compareTitles(a, b));
+    .sort((a, b) => primary(a, b) || secondary(a, b) || compareTitles(a, b));
 }
 
 /** Meses de calendário completos entre a data e `now` (0 = este mês). */

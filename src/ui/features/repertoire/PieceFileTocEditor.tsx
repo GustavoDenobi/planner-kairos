@@ -6,6 +6,7 @@ import type {
   UpdatePieceFileTocEntryInput,
 } from '@/domain/repertoire';
 
+import { IconLock } from '@/ui/components/icons';
 import { IntegerInput } from '@/ui/components/IntegerInput';
 import { Modal } from '@/ui/components/Modal';
 import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
@@ -380,11 +381,14 @@ type PieceFileTocPanelProps = {
   onClose: () => void;
   onEntryPress: (entry: PieceFileTocEntry) => void;
   onEdit: () => void;
+  /** Liberação gradual: lições ainda não liberadas aparecem com cadeado. */
+  lockedEntryIds?: ReadonlySet<string>;
 };
 
 export function PieceFileTocPanel({
   open,
   entries,
+  lockedEntryIds,
   canManage,
   onClose,
   onEntryPress,
@@ -397,18 +401,31 @@ export function PieceFileTocPanel({
           <p className="text-sm text-muted">Este PDF ainda não tem sumário configurado.</p>
         ) : (
           <ul className="max-h-80 space-y-1 overflow-y-auto">
-            {entries.map((entry) => (
+            {entries.map((entry) => {
+              const locked = lockedEntryIds?.has(entry.id) ?? false;
+              return (
               <li key={entry.id}>
                 <button
                   type="button"
+                  disabled={locked}
                   onClick={() => {
                     onEntryPress(entry);
                     onClose();
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-surface-muted"
+                  title={locked ? 'Lição ainda não liberada pelo professor' : undefined}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm ${
+                    locked ? 'cursor-not-allowed bg-surface-muted' : 'hover:bg-surface-muted'
+                  }`}
                 >
-                  <span className="font-medium text-text">{entry.label}</span>
-                  <span className="text-muted">
+                  <span
+                    className={`inline-flex min-w-0 items-center gap-1.5 font-medium ${
+                      locked ? 'text-muted' : 'text-text'
+                    }`}
+                  >
+                    {locked && <IconLock className="h-4 w-4 shrink-0" aria-label="Bloqueada" />}
+                    <span className="truncate">{entry.label}</span>
+                  </span>
+                  <span className="shrink-0 text-muted">
                     p. {entry.targetPageNumber}
                     {entry.endPageNumber != null && entry.endPageNumber !== entry.targetPageNumber
                       ? `–${entry.endPageNumber}`
@@ -416,7 +433,8 @@ export function PieceFileTocPanel({
                   </span>
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
 

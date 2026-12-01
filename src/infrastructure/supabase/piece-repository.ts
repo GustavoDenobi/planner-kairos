@@ -6,7 +6,7 @@ import { createPieceFileRepository } from './piece-file-repository';
 import { supabase } from './client';
 
 const PIECE_COLUMNS =
-  'id, organization_id, title, category_id, composer, description, notes, aliases, deleted_at, created_at, file_organization, file_access_scope, allow_file_download, audio_access_scope, audio_allow_download';
+  'id, organization_id, title, category_id, composer, description, notes, aliases, deleted_at, created_at, file_organization, file_access_scope, allow_file_download, audio_access_scope, audio_allow_download, gradual_release_enabled';
 
 const CATEGORY_COLUMNS = 'id, organization_id, name, slug, sort_order, color';
 
@@ -57,6 +57,53 @@ async function loadThemeLinksForPieces(
   }
 
   return themeIdsByPiece;
+}
+
+async function loadPartLabelsForPieces(
+  organizationId: string,
+  pieceIds: string[],
+): Promise<Map<string, string[]>> {
+  const labelsByPiece = new Map<string, string[]>();
+
+  if (pieceIds.length === 0) {
+    return labelsByPiece;
+  }
+
+  const { data, error } = await supabase
+    .from('piece_part_links')
+    .select('piece_id, part_division_id, parts(name, sort_order), part_divisions(name, sort_order)')
+    .eq('organization_id', organizationId)
+    .in('piece_id', pieceIds);
+
+  if (error || !data) {
+    return labelsByPiece;
+  }
+
+  type Named = { name: string; sort_order: number } | null;
+  const entriesByPiece = new Map<string, Array<{ label: string; order: [number, number] }>>();
+  for (const row of data) {
+    const part = row.parts as unknown as Named;
+    const division = row.part_divisions as unknown as Named;
+    const label = division?.name ?? part?.name;
+    if (!label) {
+      continue;
+    }
+    const list = entriesByPiece.get(row.piece_id) ?? [];
+    list.push({ label, order: [part?.sort_order ?? 0, division ? division.sort_order + 1 : 0] });
+    entriesByPiece.set(row.piece_id, list);
+  }
+
+  for (const [pieceId, entries] of entriesByPiece) {
+    entries.sort(
+      (a, b) =>
+        a.order[0] - b.order[0] ||
+        a.order[1] - b.order[1] ||
+        a.label.localeCompare(b.label, 'pt-BR'),
+    );
+    labelsByPiece.set(pieceId, entries.map((entry) => entry.label));
+  }
+
+  return labelsByPiece;
 }
 
 async function loadPieceIdsAccessibleForPart(
@@ -235,6 +282,7 @@ async function buildPieceDetail(
     allow_file_download: boolean | null;
     audio_access_scope: PieceDetail['audioAccessScope'];
     audio_allow_download: boolean | null;
+    gradual_release_enabled?: boolean | null;
   },
   category: PieceCategory,
 ): Promise<PieceDetail> {
@@ -269,6 +317,9 @@ async function buildPieceDetail(
     groups: pieceAudience.groups,
     musicians: pieceAudience.musicians,
     partLinks: partLinksByPiece.get(pieceRow.id) ?? [],
+    gradualRelease: {
+      enabled: pieceRow.gradual_release_enabled ?? false,
+    },
   };
 }
 
@@ -381,9 +432,10 @@ export function createPieceRepository(): PieceRepository {
         : data;
 
       const pieceIds = filtered.map((row) => row.id);
-      const [themeIdsByPiece, performancesByPiece] = await Promise.all([
+      const [themeIdsByPiece, performancesByPiece, partLabelsByPiece] = await Promise.all([
         loadThemeLinksForPieces(organizationId, pieceIds),
         loadPerformancesThisYearByPieceId(organizationId, pieceIds),
+        loadPartLabelsForPieces(organizationId, pieceIds),
       ]);
 
       const items = filtered.map((row): PieceListItem => {
@@ -411,6 +463,7 @@ export function createPieceRepository(): PieceRepository {
           themeIds: themeIdsByPiece.get(row.id) ?? [],
           createdAt: row.created_at,
           performancesThisYear: performancesByPiece.get(row.id) ?? 0,
+          partLabels: partLabelsByPiece.get(row.id) ?? [],
         };
       });
 

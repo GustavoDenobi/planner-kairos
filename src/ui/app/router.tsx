@@ -19,6 +19,8 @@ import { AuthCallbackPage } from '@/ui/pages/AuthCallbackPage';
 import { OrgSelectorPage } from '@/ui/pages/OrgSelectorPage';
 import { PasswordRecoveryPage } from '@/ui/pages/PasswordRecoveryPage';
 import { PrivacyPolicyPage } from '@/ui/pages/PrivacyPolicyPage';
+import { AccountDeletionInfoPage } from '@/ui/pages/AccountDeletionInfoPage';
+import { AccountPage } from '@/ui/pages/AccountPage';
 import { TermsOfUsePage } from '@/ui/pages/TermsOfUsePage';
 import { LegalReacceptancePage } from '@/ui/pages/LegalReacceptancePage';
 import { AgendaPage } from '@/ui/pages/org/AgendaPage';
@@ -61,6 +63,7 @@ export const router = createBrowserRouter([
           { path: '/login/recuperar-senha', element: <PasswordRecoveryPage /> },
           { path: '/privacidade', element: <PrivacyPolicyPage /> },
           { path: '/termos', element: <TermsOfUsePage /> },
+          { path: '/excluir-conta', element: <AccountDeletionInfoPage /> },
           { path: '/convite/:token', element: <InvitePage /> },
           { path: '/reivindicar/:claimToken', element: <MusicianClaimPage /> },
           { path: '/musico/:musicianId', element: <RetiredMusicianClaimLinkPage /> },
@@ -71,6 +74,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/reaceitar-termos', element: <LegalReacceptancePage /> },
           { path: '/orgs', element: <OrgSelectorPage /> },
+          { path: '/conta', element: <AccountPage /> },
           {
             path: '/admin',
             element: <PlatformAdminGuard />,

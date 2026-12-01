@@ -73,7 +73,13 @@ export function OrgSelectorPage() {
   if (organizations.length === 0) {
     return (
       <div className="mx-auto max-w-md p-6">
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-end gap-2">
+          <Link
+            to="/conta"
+            className="rounded-lg bg-surface px-3 py-1.5 text-sm text-text shadow-sm hover:bg-bg"
+          >
+            Minha conta
+          </Link>
           <DisplayPreferencesControls variant="compact" />
         </div>
         <div className="rounded-xl border border-border bg-surface p-6 text-center">
@@ -116,7 +122,13 @@ export function OrgSelectorPage() {
 
   return (
     <div className="mx-auto max-w-lg p-6">
-      <div className="mb-6 flex items-center justify-end">
+      <div className="mb-6 flex items-center justify-end gap-2">
+        <Link
+          to="/conta"
+          className="rounded-lg bg-surface px-3 py-1.5 text-sm text-text shadow-sm hover:bg-bg"
+        >
+          Minha conta
+        </Link>
         <DisplayPreferencesControls variant="compact" />
       </div>
       <div className="mb-6 flex items-center justify-between gap-3">

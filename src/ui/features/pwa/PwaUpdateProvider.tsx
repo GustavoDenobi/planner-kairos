@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { PwaUpdateModal } from '@/ui/features/pwa/PwaUpdateModal';
+import { useDevice } from '@/ui/app/AppServicesContext';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -13,9 +14,11 @@ export function PwaUpdateProvider({ children }: PwaUpdateProviderProps) {
   const [updating, setUpdating] = useState(false);
   const updateSWRef = useRef<((reloadPage?: boolean) => Promise<void>) | undefined>(undefined);
   const cleanupRef = useRef<(() => void) | undefined>(undefined);
+  const { isNative } = useDevice();
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) {
+    // No app nativo o código vem embutido e é atualizado pela loja: sem service worker.
+    if (isNative || !('serviceWorker' in navigator)) {
       return;
     }
 
@@ -59,7 +62,7 @@ export function PwaUpdateProvider({ children }: PwaUpdateProviderProps) {
       cleanupRef.current?.();
       cleanupRef.current = undefined;
     };
-  }, []);
+  }, [isNative]);
 
   const handleUpdate = () => {
     setUpdating(true);

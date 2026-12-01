@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { GroupKind } from '@/domain/ensemble';
+import { FieldHelp } from '@/ui/components/FieldHelp';
 import { IconUser, IconX } from '@/ui/components/icons';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
 import { matchesSearchText } from '@/ui/utils/normalize-search-text';
@@ -27,6 +28,13 @@ export type AudienceFieldsProps = {
   lockedMusicianIds?: string[];
   disabled?: boolean;
   title?: string;
+  /** Explicação mostrada no tooltip "?" ao lado do título. */
+  help?: ReactNode;
+  /**
+   * section: título grande, para quando o público é uma seção própria da tela.
+   * field: título do mesmo nível dos demais campos de um formulário.
+   */
+  variant?: 'section' | 'field';
   searchPlaceholder?: string;
   emptySelectedLabel?: string;
 };
@@ -77,6 +85,8 @@ export function AudienceFields({
   lockedMusicianIds = [],
   disabled = false,
   title = 'Participantes',
+  help,
+  variant = 'section',
   searchPlaceholder = 'Buscar grupos ou músicos',
   emptySelectedLabel = 'Nenhum grupo ou músico associado.',
 }: AudienceFieldsProps) {
@@ -158,10 +168,20 @@ export function AudienceFields({
   }
 
   const showCandidates = query.trim().length > 0 && !disabled;
+  const isField = variant === 'field';
 
   return (
-    <div className="space-y-4 mt-4">
-      <p className="text-lg font-semibold text-text">{title}</p>
+    <div className={isField ? 'space-y-2' : 'mt-4 space-y-4'}>
+      <p
+        className={
+          isField
+            ? 'flex items-center gap-1.5 text-sm font-medium text-text'
+            : 'flex items-center gap-2 text-lg font-semibold text-text'
+        }
+      >
+        {title}
+        {help != null && <FieldHelp label={title}>{help}</FieldHelp>}
+      </p>
 
       <div className="space-y-1">
         <label className="block">
@@ -210,7 +230,9 @@ export function AudienceFields({
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium text-text">Incluídos</p>
+        <p className={isField ? 'text-xs text-muted' : 'text-sm font-medium text-text'}>
+          Incluídos
+        </p>
         {selectedItems.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted">
             {emptySelectedLabel}

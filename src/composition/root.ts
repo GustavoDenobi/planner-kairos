@@ -28,11 +28,13 @@ import { createPieceFileAnnotationRepository } from '@/infrastructure/supabase/p
 import { createAnnotationSetRepository } from '@/infrastructure/supabase/annotation-set-repository';
 import { createPieceFileNavigationShortcutRepository } from '@/infrastructure/supabase/piece-file-navigation-shortcut-repository';
 import { createPieceFileTocEntryRepository } from '@/infrastructure/supabase/piece-file-toc-entry-repository';
+import { createPieceLessonReleaseRepository } from '@/infrastructure/supabase/piece-lesson-release-repository';
 import { createPieceFileRepository } from '@/infrastructure/supabase/piece-file-repository';
 import { createPieceAccessRepository } from '@/infrastructure/supabase/piece-access-repository';
 import { createPieceRepository } from '@/infrastructure/supabase/piece-repository';
 import { createPieceThemeRepository } from '@/infrastructure/supabase/piece-theme-repository';
 import { createSectionRepository } from '@/infrastructure/supabase/section-repository';
+import { createAccountDeletionGateway } from '@/infrastructure/supabase/account-deletion-gateway';
 import { createPasswordRecoveryGateway } from '@/infrastructure/supabase/password-recovery-gateway';
 import { createPreviewAssetGateway } from '@/infrastructure/supabase/preview-asset-gateway';
 import { createProfileRepository } from '@/infrastructure/supabase/profile-repository';
@@ -40,6 +42,7 @@ import { createReadingPlaylistRepository } from '@/infrastructure/supabase/readi
 import { createPracticeSubmissionRepository } from '@/infrastructure/supabase/practice-submission-repository';
 import { createPracticeTaskRepository } from '@/infrastructure/supabase/practice-task-repository';
 import { createOfflineStorage } from '@/infrastructure/pwa';
+import { createDevicePlatform } from '@/infrastructure/device/device-platform';
 
 export function createAppServices() {
   const auth = createAuthGateway();
@@ -82,6 +85,7 @@ export function createAppServices() {
     fileStorage,
     legalRepo,
     previewAssetGateway: createPreviewAssetGateway(),
+    accountDeletionGateway: createAccountDeletionGateway(),
   });
 
   const ensemble = createEnsembleUseCases({
@@ -102,6 +106,7 @@ export function createAppServices() {
     annotationSetRepo,
     navigationShortcutRepo,
     tocEntryRepo,
+    lessonReleaseRepo: createPieceLessonReleaseRepository(),
     playlistRepo,
     reportRepo: createRepertoireReportRepository(),
     partRepo,
@@ -169,5 +174,7 @@ export function createAppServices() {
     fileStorage,
   });
 
-  return { identity, ensemble, repertoire, agenda, offline, platform, practice };
+  const device = createDevicePlatform();
+
+  return { identity, ensemble, repertoire, agenda, offline, platform, practice, device };
 }

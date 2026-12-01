@@ -114,3 +114,17 @@ export {
   validateProgramItems,
   validateRecurrenceInput,
 } from './rules';
+export type {
+  PlanEventRemindersInput,
+  PlannedReminder,
+  ReminderAudience,
+  ReminderEvent,
+  ReminderMode,
+  ReminderPreferences,
+} from './event-reminders';
+export {
+  DEFAULT_REMINDER_PREFERENCES,
+  formatReminderLeadTime,
+  planEventReminders,
+  reminderNotificationId,
+} from './event-reminders';

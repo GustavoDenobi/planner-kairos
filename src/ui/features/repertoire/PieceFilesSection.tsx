@@ -1,5 +1,10 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { partitionPieceFilesForViewer } from '@/domain/repertoire';
+import {
+  fileLessonProgress,
+  isFileFullyLocked,
+  partitionPieceFilesForViewer,
+} from '@/domain/repertoire';
+import type { LessonGate } from '@/domain/repertoire';
 import type {
   PieceFileKind,
   PieceFileOrganization,
@@ -7,11 +12,12 @@ import type {
   PieceFileWithLinks,
 } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { IconFilter, IconGripVertical, IconPencil, IconPlus, IconPrint, IconScoreSheet, IconPlay, IconShare } from '@/ui/components/icons';
+import { IconFilter, IconGripVertical, IconLock, IconPencil, IconPlus, IconPrint, IconScoreSheet, IconPlay, IconShare } from '@/ui/components/icons';
 import { SortableList } from '@/ui/components/SortableList';
 import { OfflineDownloadButton } from '@/ui/features/pwa/OfflineDownloadButton';
 import { formatPartLinks, pieceFileKindLabel } from '@/ui/features/repertoire/repertoire-labels';
 import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { PartSelect } from '@/ui/components/PartSelect';
 
 type PartFilterOption = {
   partId: string;
@@ -42,6 +48,8 @@ type PieceFilesSectionProps = {
   onReorderScoreFiles?: (orderedFileIds: string[]) => Promise<boolean>;
   isAddingFiles?: boolean;
   hideHeading?: boolean;
+  /** Liberação gradual para o usuário atual (null = vê tudo). */
+  lessonGate?: LessonGate | null;
 };
 
 const FILE_ACCEPT = 'application/pdf,audio/mpeg,audio/wav';
@@ -147,7 +155,9 @@ function FileList({
   onPrint,
   printingFileId,
   onEdit,
+  lessonGate = null,
 }: {
+  lessonGate?: LessonGate | null;
   files: PieceFileWithLinks[];
   parts: PartWithDivisions[];
   isAdmin: boolean;
@@ -164,23 +174,52 @@ function FileList({
 
   return (
     <ul className="space-y-2">
-      {files.map((file) => (
+      {files.map((file) => {
+        const locked =
+          file.kind === 'score' && lessonGate ? isFileFullyLocked(lessonGate, file.id) : false;
+        const progress =
+          file.kind === 'score' && lessonGate ? fileLessonProgress(lessonGate, file.id) : null;
+        return (
         <li key={file.id}>
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+          <div
+            className={`flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3 ${
+              locked ? 'bg-surface-muted' : 'bg-surface'
+            }`}
+          >
             <button
               type="button"
               onClick={() => onOpen(file)}
-              className="min-w-0 flex-1 text-left"
+              disabled={locked}
+              className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
             >
-              <p className="font-medium text-text">{file.title}</p>
+              <p className={`font-medium ${locked ? 'text-muted' : 'text-text'}`}>{file.title}</p>
               <p className="mt-0.5 text-sm text-muted">
                 {file.partLinks.length > 0
                   ? formatPartLinks(file.partLinks, parts)
                   : pieceFileKindLabel(file.kind)}
               </p>
+              {locked ? (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-muted">
+                  <IconLock className="h-3.5 w-3.5" />
+                  Aguardando liberação do professor
+                </p>
+              ) : progress && progress.total > 1 ? (
+                <p className="mt-1 text-xs font-medium text-primary">
+                  {progress.released} de {progress.total} lições liberadas
+                </p>
+              ) : null}
             </button>
             <div className="flex shrink-0 items-center gap-1">
-              {file.kind === 'score' && (
+              {file.kind === 'score' && locked && (
+                <span
+                  className="inline-flex items-center justify-center rounded-lg bg-bg p-2 text-muted"
+                  title="Lição ainda não liberada pelo professor"
+                  aria-label="Lição bloqueada"
+                >
+                  <IconLock className="h-4 w-4" />
+                </span>
+              )}
+              {file.kind === 'score' && !locked && (
                 <>
                   <button
                     type="button"
@@ -210,7 +249,7 @@ function FileList({
                   <IconPlay className="h-4 w-4" />
                 </button>
               )}
-              {allowDownload && (
+              {allowDownload && !locked && (
                 <OfflineDownloadButton
                   organizationId={file.organizationId}
                   pieceId={file.pieceId}
@@ -232,7 +271,8 @@ function FileList({
             </div>
           </div>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -255,6 +295,7 @@ export function PieceFilesSection({
   onReorderScoreFiles,
   isAddingFiles = false,
   hideHeading = false,
+  lessonGate = null,
 }: PieceFilesSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filtersPanelId = useId();
@@ -367,6 +408,10 @@ export function PieceFilesSection({
   const showOtherHeading =
     userFiles.length > 0 || generalFiles.length > 0 || audioFiles.length > 0;
 
+  const partSelectOptions = useMemo(
+    () => partOptions.map((option) => ({ id: option.partId, name: option.label })),
+    [partOptions],
+  );
   const hasFilters = partOptions.length > 0 || divisionOptions.length > 0 || kindOptions.length > 1;
   const extraFiltersActive = Boolean(partFilter || divisionFilter || kindFilter);
 
@@ -443,22 +488,17 @@ export function PieceFilesSection({
                 {partOptions.length > 0 && (
                   <label className="min-w-0">
                     <span className="sr-only">Parte</span>
-                    <select
+                    <PartSelect
                       aria-label="Parte"
                       value={partFilter}
-                      onChange={(event) => {
-                        setPartFilter(event.target.value);
+                      onChange={(partId) => {
+                        setPartFilter(partId);
                         setDivisionFilter('');
                       }}
+                      options={partSelectOptions}
+                      emptyLabel="Partes (tudo)"
                       className={filterSelectClass}
-                    >
-                      <option value="">Partes (tudo)</option>
-                      {partOptions.map((option) => (
-                        <option key={option.partId} value={option.partId}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
                 )}
 
@@ -576,6 +616,7 @@ export function PieceFilesSection({
                     onPrint={onPrint}
                     printingFileId={printingFileId}
                     onEdit={onEdit}
+                    lessonGate={lessonGate}
                   />
                 )}
               </div>
@@ -593,6 +634,7 @@ export function PieceFilesSection({
                   onPrint={onPrint}
                   printingFileId={printingFileId}
                   onEdit={onEdit}
+                  lessonGate={lessonGate}
                 />
               </div>
             )}
@@ -612,6 +654,7 @@ export function PieceFilesSection({
                   onPrint={onPrint}
                   printingFileId={printingFileId}
                   onEdit={onEdit}
+                  lessonGate={lessonGate}
                 />
               </div>
             )}
@@ -629,6 +672,7 @@ export function PieceFilesSection({
                   onPrint={onPrint}
                   printingFileId={printingFileId}
                   onEdit={onEdit}
+                  lessonGate={lessonGate}
                 />
               </div>
             )}
@@ -646,6 +690,7 @@ export function PieceFilesSection({
                   onPrint={onPrint}
                   printingFileId={printingFileId}
                   onEdit={onEdit}
+                  lessonGate={lessonGate}
                 />
               </div>
             )}
@@ -665,6 +710,7 @@ export function PieceFilesSection({
                   onPrint={onPrint}
                   printingFileId={printingFileId}
                   onEdit={onEdit}
+                  lessonGate={lessonGate}
                 />
               </div>
             )}

@@ -578,7 +578,7 @@ describe('musiciansWithoutPieceAccess', () => {
     ).toEqual(['Bia']);
   });
 
-  it('lists a matching musician who cannot open the programmed file', () => {
+  it('lets a musician of the piece part open files linked to other parts', () => {
     const celloScore: PieceFileWithLinks = {
       ...lesson,
       id: 'cello',
@@ -591,6 +591,28 @@ describe('musiciansWithoutPieceAccess', () => {
         pieceGroupIds: ['alunos'],
         pieceMusicianIds: [],
         piecePartLinks: [{ partId: 'part-violin', partDivisionId: null }],
+        pieceSettings,
+        groupSettingsById: new Map([['alunos', ownPartsGroup]]),
+        files: [lesson, celloScore],
+        unitFileIds: ['cello'],
+        musicians: [violinist],
+      }),
+    ).toEqual([]);
+  });
+
+  it('lists a musician who cannot open a file of an unrestricted piece', () => {
+    const celloScore: PieceFileWithLinks = {
+      ...lesson,
+      id: 'cello',
+      title: 'Cello',
+      partLinks: [{ partId: 'part-cello', partDivisionId: null }],
+    };
+
+    expect(
+      musiciansWithoutPieceAccess({
+        pieceGroupIds: ['alunos'],
+        pieceMusicianIds: [],
+        piecePartLinks: [],
         pieceSettings,
         groupSettingsById: new Map([['alunos', ownPartsGroup]]),
         files: [lesson, celloScore],

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { IconCheck, IconLink } from '@/ui/components/icons';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
+import { usePublicUrl } from '@/ui/utils/public-url';
 
 type MusicianClaimLinkCopyButtonProps = {
   musicianId: string;
@@ -14,6 +15,7 @@ export function MusicianClaimLinkCopyButton({
   className,
 }: MusicianClaimLinkCopyButtonProps) {
   const ensemble = useEnsemble();
+  const publicUrl = usePublicUrl();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -22,7 +24,7 @@ export function MusicianClaimLinkCopyButton({
       return;
     }
 
-    await navigator.clipboard.writeText(`${window.location.origin}/reivindicar/${result.value}`);
+    await navigator.clipboard.writeText(publicUrl(`/reivindicar/${result.value}`));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

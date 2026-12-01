@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import type { AssociableAudience } from '@/application/agenda';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
-import type { EventDetail, EventRecurrence, EventType, RecurrenceEditScope } from '@/domain/agenda';
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import type { AssociableAudience } from "@/application/agenda";
+import { isBrowserOnline } from "@/application/offline/file-cache-use-cases";
+import type {
+  EventDetail,
+  EventRecurrence,
+  EventType,
+  RecurrenceEditScope,
+} from "@/domain/agenda";
 import {
   canWriteEvent,
   eventDisplayTitle,
@@ -10,39 +15,42 @@ import {
   extraAudienceMusicianIds,
   isEventCancelled,
   sameScheduleInstant,
-} from '@/domain/agenda';
-import { useAgenda, useOffline } from '@/ui/app/AppServicesContext';
-import { useAuth } from '@/ui/app/auth/AuthProvider';
-import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackButton } from '@/ui/components/BackButton';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Tabs } from '@/ui/components/Tabs';
+} from "@/domain/agenda";
+import { useAgenda, useOffline } from "@/ui/app/AppServicesContext";
+import { useAuth } from "@/ui/app/auth/AuthProvider";
+import { useOrg } from "@/ui/app/OrgProvider";
+import { useLoadingBar } from "@/ui/app/loading-bar/useLoadingBar";
+import { BackButton } from "@/ui/components/BackButton";
+import { ConfirmModal } from "@/ui/components/ConfirmModal";
+import { Tabs } from "@/ui/components/Tabs";
 import {
   fromDatetimeLocalValue,
   formatEventTime,
   toDatetimeLocalValue,
-} from '@/ui/features/agenda/agenda-date';
-import { agendaErrorMessage, EVENT_CANCELLED_LABEL } from '@/ui/features/agenda/agenda-labels';
-import { agendaPath } from '@/ui/features/agenda/agenda-routes';
-import { eventTypeBadgeStyle } from '@/ui/features/agenda/event-type-color';
-import { EventAudienceChips } from '@/ui/features/agenda/EventAudienceChips';
-import { EventAudienceFields } from '@/ui/features/agenda/EventAudienceFields';
-import { EventFormFields } from '@/ui/features/agenda/EventFormFields';
+} from "@/ui/features/agenda/agenda-date";
+import {
+  agendaErrorMessage,
+  EVENT_CANCELLED_LABEL,
+} from "@/ui/features/agenda/agenda-labels";
+import { agendaPath } from "@/ui/features/agenda/agenda-routes";
+import { eventTypeBadgeStyle } from "@/ui/features/agenda/event-type-color";
+import { EventAudienceChips } from "@/ui/features/agenda/EventAudienceChips";
+import { EventAudienceFields } from "@/ui/features/agenda/EventAudienceFields";
+import { EventFormFields } from "@/ui/features/agenda/EventFormFields";
 import {
   CancelRecurrenceConfirmModal,
   RecurrenceScopeModal,
-} from '@/ui/features/agenda/RecurrenceScopeModal';
-import { EditRecurrenceSeriesModal } from '@/ui/features/agenda/EditRecurrenceSeriesModal';
-import { EventProgramSection } from '@/ui/features/agenda/EventProgramSection';
-import { EventAbsencesSection } from '@/ui/features/agenda/EventAbsencesSection';
-import { EventPracticeTasksSection } from '@/ui/features/practice/PracticeStudentTasks';
+} from "@/ui/features/agenda/RecurrenceScopeModal";
+import { EditRecurrenceSeriesModal } from "@/ui/features/agenda/EditRecurrenceSeriesModal";
+import { EventProgramSection } from "@/ui/features/agenda/EventProgramSection";
+import { EventAbsencesSection } from "@/ui/features/agenda/EventAbsencesSection";
+import { EventPracticeTasksSection } from "@/ui/features/practice/PracticeStudentTasks";
 import {
   orgListPageHeightClass,
   orgPageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+} from "@/ui/layouts/OrgListPageLayout";
+import { useOnlineStatus } from "@/ui/features/pwa/useOnlineStatus";
 
 function mergeOptions<T extends { id: string }>(primary: T[], extra: T[]): T[] {
   const byId = new Map<string, T>();
@@ -56,7 +64,11 @@ function mergeOptions<T extends { id: string }>(primary: T[], extra: T[]): T[] {
   return [...byId.values()];
 }
 
-function formScheduleChanged(event: EventDetail, startsAt: string, endsAt: string): boolean {
+function formScheduleChanged(
+  event: EventDetail,
+  startsAt: string,
+  endsAt: string,
+): boolean {
   if (!startsAt) {
     return false;
   }
@@ -84,20 +96,20 @@ export function EventDetailPage() {
   const { organizations } = useOrg();
   const org = organizations.find((item) => item.slug === orgSlug);
 
-  const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
+  const isAdmin = org?.accessRole === "admin" || org?.accessRole === "owner";
 
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);
   const [audience, setAudience] = useState<AssociableAudience | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  useLoadingBar('event-detail', isLoading);
+  useLoadingBar("event-detail", isLoading);
   const [error, setError] = useState<string | null>(null);
 
-  const [typeId, setTypeId] = useState('');
-  const [title, setTitle] = useState('');
-  const [startsAt, setStartsAt] = useState('');
-  const [endsAt, setEndsAt] = useState('');
-  const [notes, setNotes] = useState('');
+  const [typeId, setTypeId] = useState("");
+  const [title, setTitle] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [notes, setNotes] = useState("");
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [musicianIds, setMusicianIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -106,19 +118,28 @@ export function EventDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [recurrenceScopeMode, setRecurrenceScopeMode] = useState<'save' | 'delete' | 'cancel' | null>(null);
+  const [recurrenceScopeMode, setRecurrenceScopeMode] = useState<
+    "save" | "delete" | "cancel" | null
+  >(null);
   const [confirmCancelEvent, setConfirmCancelEvent] = useState(false);
   const [isCancellingEvent, setIsCancellingEvent] = useState(false);
   const [cancelEventError, setCancelEventError] = useState<string | null>(null);
   const [isRestoringEvent, setIsRestoringEvent] = useState(false);
-  const [restoreEventError, setRestoreEventError] = useState<string | null>(null);
+  const [restoreEventError, setRestoreEventError] = useState<string | null>(
+    null,
+  );
   const [confirmCancelRecurrence, setConfirmCancelRecurrence] = useState(false);
   const [isCancellingRecurrence, setIsCancellingRecurrence] = useState(false);
-  const [cancelRecurrenceError, setCancelRecurrenceError] = useState<string | null>(null);
+  const [cancelRecurrenceError, setCancelRecurrenceError] = useState<
+    string | null
+  >(null);
   const [editSeriesOpen, setEditSeriesOpen] = useState(false);
-  const [editSeriesRecurrence, setEditSeriesRecurrence] = useState<EventRecurrence | null>(null);
+  const [editSeriesRecurrence, setEditSeriesRecurrence] =
+    useState<EventRecurrence | null>(null);
   const [editSeriesLoading, setEditSeriesLoading] = useState(false);
-  const [editSeriesLoadError, setEditSeriesLoadError] = useState<string | null>(null);
+  const [editSeriesLoadError, setEditSeriesLoadError] = useState<string | null>(
+    null,
+  );
   const [editSeriesSaving, setEditSeriesSaving] = useState(false);
   const [editSeriesError, setEditSeriesError] = useState<string | null>(null);
 
@@ -132,14 +153,21 @@ export function EventDetailPage() {
     if (!isBrowserOnline()) {
       if (!userId) {
         setEvent(null);
-        setError('Evento não disponível offline.');
+        setError("Evento não disponível offline.");
         setIsLoading(false);
         return;
       }
 
-      const detail = await offline.getCachedEventDetail(org.id, userId, eventId);
+      const detail = await offline.getCachedEventDetail(
+        org.id,
+        userId,
+        eventId,
+      );
       const types = await offline.getCachedEventTypes(org.id, userId);
-      const cachedAudience = await offline.getCachedAssociableAudience(org.id, userId);
+      const cachedAudience = await offline.getCachedAssociableAudience(
+        org.id,
+        userId,
+      );
 
       setEventTypes(types);
       if (cachedAudience) {
@@ -148,17 +176,17 @@ export function EventDetailPage() {
 
       if (!detail) {
         setEvent(null);
-        setError('Evento não disponível offline.');
+        setError("Evento não disponível offline.");
         setIsLoading(false);
         return;
       }
 
       setEvent(detail);
       setTypeId(detail.typeId);
-      setTitle(detail.title ?? '');
+      setTitle(detail.title ?? "");
       setStartsAt(toDatetimeLocalValue(detail.startsAt));
-      setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : '');
-      setNotes(detail.notes ?? '');
+      setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : "");
+      setNotes(detail.notes ?? "");
       setGroupIds(detail.groups.map((group) => group.id));
       setMusicianIds(detail.musicians.map((musician) => musician.id));
       setIsLoading(false);
@@ -168,7 +196,9 @@ export function EventDetailPage() {
     const [eventResult, typesResult, audienceResult] = await Promise.all([
       agenda.getEvent(org.id, eventId),
       agenda.listEventTypes(org.id),
-      userId ? agenda.listAssociableAudience(org.id, userId) : Promise.resolve(null),
+      userId
+        ? agenda.listAssociableAudience(org.id, userId)
+        : Promise.resolve(null),
     ]);
 
     if (typesResult.ok) {
@@ -189,10 +219,10 @@ export function EventDetailPage() {
     const detail = eventResult.value;
     setEvent(detail);
     setTypeId(detail.typeId);
-    setTitle(detail.title ?? '');
+    setTitle(detail.title ?? "");
     setStartsAt(toDatetimeLocalValue(detail.startsAt));
-    setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : '');
-    setNotes(detail.notes ?? '');
+    setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : "");
+    setNotes(detail.notes ?? "");
     setGroupIds(detail.groups.map((group) => group.id));
     setMusicianIds(detail.musicians.map((musician) => musician.id));
     setIsLoading(false);
@@ -206,16 +236,16 @@ export function EventDetailPage() {
 
   const canWrite = Boolean(
     !isOfflineReadOnly &&
-      event &&
-      userId &&
-      canWriteEvent({
-        isPrivileged: isAdmin,
-        isGroupWriter: Boolean(audience?.isGroupWriter),
-        userId,
-        createdBy: event.createdBy,
-        eventGroupIds: event.groups.map((group) => group.id),
-        writableGroupIds: audience?.writableGroupIds ?? [],
-      }),
+    event &&
+    userId &&
+    canWriteEvent({
+      isPrivileged: isAdmin,
+      isGroupWriter: Boolean(audience?.isGroupWriter),
+      userId,
+      createdBy: event.createdBy,
+      eventGroupIds: event.groups.map((group) => group.id),
+      writableGroupIds: audience?.writableGroupIds ?? [],
+    }),
   );
 
   function hasEmptyAudience() {
@@ -246,7 +276,13 @@ export function EventDetailPage() {
 
     const result =
       event?.recurrenceId && scope
-        ? await agenda.updateRecurrenceOccurrence(org.id, userId, eventId, scope, input)
+        ? await agenda.updateRecurrenceOccurrence(
+            org.id,
+            userId,
+            eventId,
+            scope,
+            input,
+          )
         : await agenda.updateEvent(org.id, userId, eventId, input);
 
     setIsSaving(false);
@@ -273,7 +309,7 @@ export function EventDetailPage() {
       return;
     }
     if (event?.recurrenceId) {
-      setRecurrenceScopeMode('save');
+      setRecurrenceScopeMode("save");
       return;
     }
     void handleSave();
@@ -289,7 +325,12 @@ export function EventDetailPage() {
 
     const result =
       event?.recurrenceId && scope
-        ? await agenda.deleteRecurrenceOccurrence(org.id, userId, eventId, scope)
+        ? await agenda.deleteRecurrenceOccurrence(
+            org.id,
+            userId,
+            eventId,
+            scope,
+          )
         : await agenda.deleteEvent(org.id, userId, eventId);
 
     setIsDeleting(false);
@@ -301,12 +342,12 @@ export function EventDetailPage() {
       return;
     }
 
-    navigate(agendaPath(orgSlug ?? ''));
+    navigate(agendaPath(orgSlug ?? ""));
   }
 
   function requestDelete() {
     if (event?.recurrenceId) {
-      setRecurrenceScopeMode('delete');
+      setRecurrenceScopeMode("delete");
       return;
     }
     setConfirmDelete(true);
@@ -322,7 +363,12 @@ export function EventDetailPage() {
 
     const result =
       event?.recurrenceId && scope
-        ? await agenda.cancelRecurrenceOccurrence(org.id, userId, eventId, scope)
+        ? await agenda.cancelRecurrenceOccurrence(
+            org.id,
+            userId,
+            eventId,
+            scope,
+          )
         : await agenda.cancelEvent(org.id, userId, eventId);
 
     setIsCancellingEvent(false);
@@ -334,7 +380,7 @@ export function EventDetailPage() {
       return;
     }
 
-    if ('value' in result && result.value) {
+    if ("value" in result && result.value) {
       setEvent(result.value);
     } else {
       await loadEvent();
@@ -343,7 +389,7 @@ export function EventDetailPage() {
 
   function requestCancelEvent() {
     if (event?.recurrenceId) {
-      setRecurrenceScopeMode('cancel');
+      setRecurrenceScopeMode("cancel");
       return;
     }
     setConfirmCancelEvent(true);
@@ -377,7 +423,11 @@ export function EventDetailPage() {
     setCancelRecurrenceError(null);
     setIsCancellingRecurrence(true);
 
-    const result = await agenda.cancelRecurrence(org.id, userId, event.recurrenceId);
+    const result = await agenda.cancelRecurrence(
+      org.id,
+      userId,
+      event.recurrenceId,
+    );
 
     setIsCancellingRecurrence(false);
     setConfirmCancelRecurrence(false);
@@ -387,7 +437,7 @@ export function EventDetailPage() {
       return;
     }
 
-    navigate(agendaPath(orgSlug ?? ''));
+    navigate(agendaPath(orgSlug ?? ""));
   }
 
   async function openEditSeries() {
@@ -401,7 +451,11 @@ export function EventDetailPage() {
     setEditSeriesRecurrence(null);
     setEditSeriesError(null);
 
-    const result = await agenda.getRecurrence(org.id, userId, event.recurrenceId);
+    const result = await agenda.getRecurrence(
+      org.id,
+      userId,
+      event.recurrenceId,
+    );
 
     setEditSeriesLoading(false);
 
@@ -421,11 +475,11 @@ export function EventDetailPage() {
   }
 
   async function handleSaveRecurrenceSeries(input: {
-    rule: import('@/domain/agenda').RecurrenceRule;
+    rule: import("@/domain/agenda").RecurrenceRule;
     seriesEndsAt: string;
   }): Promise<string | null> {
     if (!org || !userId || !event?.recurrenceId) {
-      return 'Evento não encontrado.';
+      return "Evento não encontrado.";
     }
 
     setEditSeriesSaving(true);
@@ -451,7 +505,9 @@ export function EventDetailPage() {
 
   if (isLoading) {
     return (
-      <div className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}>
+      <div
+        className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}
+      >
         <p className="text-sm text-muted">Carregando…</p>
       </div>
     );
@@ -459,10 +515,14 @@ export function EventDetailPage() {
 
   if (!event || error) {
     return (
-      <div className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}>
+      <div
+        className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}
+      >
         <div className="space-y-4">
-          <BackButton fallbackTo={agendaPath(orgSlug ?? '')} />
-          <p className="text-sm text-muted">{error ?? 'Evento não encontrado.'}</p>
+          <BackButton fallbackTo={agendaPath(orgSlug ?? "")} />
+          <p className="text-sm text-muted">
+            {error ?? "Evento não encontrado."}
+          </p>
         </div>
       </div>
     );
@@ -512,7 +572,9 @@ export function EventDetailPage() {
         lockedGroupIds={
           audience && !audience.isPrivileged
             ? event.groups
-                .filter((group) => !audience.writableGroupIds.includes(group.id))
+                .filter(
+                  (group) => !audience.writableGroupIds.includes(group.id),
+                )
                 .map((group) => group.id)
             : []
         }
@@ -524,7 +586,9 @@ export function EventDetailPage() {
                   if (musician.id === audience.myMusicianId) {
                     return false;
                   }
-                  return !audience.musicians.some((item) => item.id === musician.id);
+                  return !audience.musicians.some(
+                    (item) => item.id === musician.id,
+                  );
                 })
                 .map((musician) => musician.id)
             : []),
@@ -540,7 +604,7 @@ export function EventDetailPage() {
           disabled={isSaving}
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
         >
-          {isSaving ? 'Salvando…' : 'Salvar detalhes'}
+          {isSaving ? "Salvando…" : "Salvar detalhes"}
         </button>
       </div>
     </section>
@@ -552,7 +616,7 @@ export function EventDetailPage() {
     >
       <section className="mb-6 space-y-2">
         <div className="flex items-start gap-2">
-          <BackButton fallbackTo={agendaPath(orgSlug ?? '')} />
+          <BackButton fallbackTo={agendaPath(orgSlug ?? "")} />
           <div className="min-w-0 flex-1 ml-1">
             <h1 className="min-w-0 truncate text-xl font-semibold text-text sm:text-2xl">
               {displayTitle}
@@ -575,14 +639,20 @@ export function EventDetailPage() {
               {event.recurrenceId && (
                 <span
                   className="rounded-full bg-bg px-2 py-0.5 font-medium text-muted"
-                  title={event.isException ? 'Evento recorrente · exceção' : 'Evento recorrente'}
+                  title={
+                    event.isException
+                      ? "Evento recorrente · exceção"
+                      : "Evento recorrente"
+                  }
                 >
                   ↻ Recorrente
                 </span>
               )}
             </p>
             {isOfflineReadOnly && (
-              <p className="mt-1 text-sm text-muted">Modo offline — somente leitura</p>
+              <p className="mt-1 text-sm text-muted">
+                Modo offline — somente leitura
+              </p>
             )}
             <EventAudienceChips
               groups={event.groups}
@@ -597,23 +667,137 @@ export function EventDetailPage() {
         <Tabs
           // No dia do encontro, quem abre o evento está dando aula: tarefas primeiro.
           defaultTab={
-            new Date(event.startsAt).toDateString() === new Date().toDateString()
-              ? 'tarefas'
+            new Date(event.startsAt).toDateString() ===
+            new Date().toDateString()
+              ? "tarefas"
               : undefined
           }
           tabs={[
             {
-              id: 'detalhes',
-              label: 'Detalhes',
-              content: detailsForm,
+              id: "detalhes",
+              label: "Detalhes",
+              content: (
+                <>
+                  {detailsForm}
+                  <section className="mt-8 border-t border-border pt-6">
+                    {deleteError && (
+                      <p className="mb-3 text-sm text-red-600 dark:text-red-400">
+                        {deleteError}
+                      </p>
+                    )}
+                    {cancelEventError && (
+                      <p className="mb-3 text-sm text-red-600 dark:text-red-400">
+                        {cancelEventError}
+                      </p>
+                    )}
+                    {restoreEventError && (
+                      <p className="mb-3 text-sm text-red-600 dark:text-red-400">
+                        {restoreEventError}
+                      </p>
+                    )}
+                    {cancelRecurrenceError && (
+                      <p className="mb-3 text-sm text-red-600 dark:text-red-400">
+                        {cancelRecurrenceError}
+                      </p>
+                    )}
+                    {editSeriesError && (
+                      <p className="mb-3 text-sm text-red-600 dark:text-red-400">
+                        {editSeriesError}
+                      </p>
+                    )}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                      {event.recurrenceId && (
+                        <button
+                          type="button"
+                          onClick={() => void openEditSeries()}
+                          disabled={
+                            editSeriesSaving ||
+                            isCancellingRecurrence ||
+                            isCancellingEvent ||
+                            isRestoringEvent ||
+                            isDeleting ||
+                            isSaving
+                          }
+                          className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
+                        >
+                          Editar série
+                        </button>
+                      )}
+                      {eventCancelled ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleRestoreEvent()}
+                          disabled={
+                            isRestoringEvent ||
+                            isCancellingEvent ||
+                            isDeleting ||
+                            isSaving ||
+                            isCancellingRecurrence
+                          }
+                          className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
+                        >
+                          {isRestoringEvent
+                            ? "Restaurando…"
+                            : "Restaurar evento"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={requestCancelEvent}
+                          disabled={
+                            isCancellingEvent ||
+                            isRestoringEvent ||
+                            isDeleting ||
+                            isSaving ||
+                            isCancellingRecurrence
+                          }
+                          className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
+                        >
+                          Cancelar evento
+                        </button>
+                      )}
+                      {event.recurrenceId && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelRecurrence(true)}
+                          disabled={
+                            isCancellingRecurrence ||
+                            isCancellingEvent ||
+                            isRestoringEvent ||
+                            isDeleting ||
+                            isSaving
+                          }
+                          className="rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400 w-full sm:w-auto"
+                        >
+                          Cancelar série (próximos)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={requestDelete}
+                        disabled={
+                          isDeleting ||
+                          isSaving ||
+                          isCancellingRecurrence ||
+                          isCancellingEvent ||
+                          isRestoringEvent
+                        }
+                        className="rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400 w-full sm:w-auto"
+                      >
+                        Excluir evento
+                      </button>
+                    </div>
+                  </section>
+                </>
+              ),
             },
             {
-              id: 'programacao',
-              label: 'Programação',
+              id: "programacao",
+              label: "Programação",
               content:
                 org && eventId ? (
                   <EventProgramSection
-                    orgSlug={orgSlug ?? ''}
+                    orgSlug={orgSlug ?? ""}
                     organizationId={org.id}
                     eventId={eventId}
                     program={event.program}
@@ -624,7 +808,9 @@ export function EventDetailPage() {
                     recurrenceId={event.recurrenceId}
                     occurrenceIndex={event.occurrenceIndex}
                     onProgramSaved={(program) =>
-                      setEvent((current) => (current ? { ...current, program } : current))
+                      setEvent((current) =>
+                        current ? { ...current, program } : current,
+                      )
                     }
                     setEventProgram={agenda.setEventProgram}
                     getPreviousEventProgram={agenda.getPreviousEventProgram}
@@ -632,8 +818,8 @@ export function EventDetailPage() {
                 ) : null,
             },
             {
-              id: 'ausencias',
-              label: 'Ausências',
+              id: "ausencias",
+              label: "Ausências",
               content:
                 org && eventId ? (
                   <EventAbsencesSection
@@ -646,8 +832,8 @@ export function EventDetailPage() {
                 ) : null,
             },
             {
-              id: 'tarefas',
-              label: 'Tarefas',
+              id: "tarefas",
+              label: "Tarefas",
               content:
                 org && eventId && userId && orgSlug ? (
                   <EventPracticeTasksSection
@@ -671,128 +857,34 @@ export function EventDetailPage() {
           {event.notes && (
             <section className="rounded-xl border border-border bg-surface p-4">
               <h2 className="text-base font-semibold text-text">Observações</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{event.notes}</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-muted">
+                {event.notes}
+              </p>
             </section>
           )}
-          {org && eventId && (event.program.length > 0 || event.recurrenceId) && (
-            <EventProgramSection
-              orgSlug={orgSlug ?? ''}
-              organizationId={org.id}
-              eventId={eventId}
-              program={event.program}
-              canEditProgram={false}
-              eventGroups={event.groups}
-              eventMusicians={event.musicians}
-              recurrenceId={event.recurrenceId}
-              occurrenceIndex={event.occurrenceIndex}
-              onProgramSaved={(program) =>
-                setEvent((current) => (current ? { ...current, program } : current))
-              }
-              setEventProgram={agenda.setEventProgram}
-              getPreviousEventProgram={agenda.getPreviousEventProgram}
-            />
-          )}
+          {org &&
+            eventId &&
+            (event.program.length > 0 || event.recurrenceId) && (
+              <EventProgramSection
+                orgSlug={orgSlug ?? ""}
+                organizationId={org.id}
+                eventId={eventId}
+                program={event.program}
+                canEditProgram={false}
+                eventGroups={event.groups}
+                eventMusicians={event.musicians}
+                recurrenceId={event.recurrenceId}
+                occurrenceIndex={event.occurrenceIndex}
+                onProgramSaved={(program) =>
+                  setEvent((current) =>
+                    current ? { ...current, program } : current,
+                  )
+                }
+                setEventProgram={agenda.setEventProgram}
+                getPreviousEventProgram={agenda.getPreviousEventProgram}
+              />
+            )}
         </div>
-      )}
-
-      {canWrite && (
-        <section className="mt-8 border-t border-border pt-6">
-          {deleteError && (
-            <p className="mb-3 text-sm text-red-600 dark:text-red-400">{deleteError}</p>
-          )}
-          {cancelEventError && (
-            <p className="mb-3 text-sm text-red-600 dark:text-red-400">{cancelEventError}</p>
-          )}
-          {restoreEventError && (
-            <p className="mb-3 text-sm text-red-600 dark:text-red-400">{restoreEventError}</p>
-          )}
-          {cancelRecurrenceError && (
-            <p className="mb-3 text-sm text-red-600 dark:text-red-400">{cancelRecurrenceError}</p>
-          )}
-          {editSeriesError && (
-            <p className="mb-3 text-sm text-red-600 dark:text-red-400">{editSeriesError}</p>
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {event.recurrenceId && (
-              <button
-                type="button"
-                onClick={() => void openEditSeries()}
-                disabled={
-                  editSeriesSaving ||
-                  isCancellingRecurrence ||
-                  isCancellingEvent ||
-                  isRestoringEvent ||
-                  isDeleting ||
-                  isSaving
-                }
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
-              >
-                Editar série
-              </button>
-            )}
-            {eventCancelled ? (
-              <button
-                type="button"
-                onClick={() => void handleRestoreEvent()}
-                disabled={
-                  isRestoringEvent ||
-                  isCancellingEvent ||
-                  isDeleting ||
-                  isSaving ||
-                  isCancellingRecurrence
-                }
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
-              >
-                {isRestoringEvent ? 'Restaurando…' : 'Restaurar evento'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={requestCancelEvent}
-                disabled={
-                  isCancellingEvent ||
-                  isRestoringEvent ||
-                  isDeleting ||
-                  isSaving ||
-                  isCancellingRecurrence
-                }
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg disabled:opacity-50 w-full sm:w-auto"
-              >
-                Cancelar evento
-              </button>
-            )}
-            {event.recurrenceId && (
-              <button
-                type="button"
-                onClick={() => setConfirmCancelRecurrence(true)}
-                disabled={
-                  isCancellingRecurrence ||
-                  isCancellingEvent ||
-                  isRestoringEvent ||
-                  isDeleting ||
-                  isSaving
-                }
-                className="rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400 w-full sm:w-auto"
-              >
-                Cancelar série (próximos)
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={requestDelete}
-              disabled={
-                isDeleting ||
-                isSaving ||
-                isCancellingRecurrence ||
-                isCancellingEvent ||
-                isRestoringEvent
-              }
-              className="rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400 w-full sm:w-auto"
-            >
-              Excluir evento
-            </button>
-          </div>
-        </section>
       )}
 
       <ConfirmModal
@@ -803,7 +895,7 @@ export function EventDetailPage() {
         onConfirm={() => {
           if (event?.recurrenceId) {
             setConfirmEmptyAudience(false);
-            setRecurrenceScopeMode('save');
+            setRecurrenceScopeMode("save");
             return;
           }
           void handleSave();
@@ -813,7 +905,7 @@ export function EventDetailPage() {
       />
 
       <RecurrenceScopeModal
-        open={recurrenceScopeMode === 'save'}
+        open={recurrenceScopeMode === "save"}
         mode="save"
         scheduleChanged={saveScheduleChanged}
         onClose={() => setRecurrenceScopeMode(null)}
@@ -822,7 +914,7 @@ export function EventDetailPage() {
       />
 
       <RecurrenceScopeModal
-        open={recurrenceScopeMode === 'delete'}
+        open={recurrenceScopeMode === "delete"}
         mode="delete"
         onClose={() => setRecurrenceScopeMode(null)}
         onConfirm={(scope) => void handleDelete(scope)}
@@ -830,7 +922,7 @@ export function EventDetailPage() {
       />
 
       <RecurrenceScopeModal
-        open={recurrenceScopeMode === 'cancel'}
+        open={recurrenceScopeMode === "cancel"}
         mode="cancel"
         onClose={() => setRecurrenceScopeMode(null)}
         onConfirm={(scope) => void handleCancelEvent(scope)}
@@ -842,8 +934,9 @@ export function EventDetailPage() {
         title="Cancelar evento?"
         message={
           <>
-            O evento <strong className="text-text">{displayTitle}</strong> será marcado como
-            cancelado e continuará visível na agenda, preservando programação e demais informações.
+            O evento <strong className="text-text">{displayTitle}</strong> será
+            marcado como cancelado e continuará visível na agenda, preservando
+            programação e demais informações.
           </>
         }
         confirmLabel="Cancelar evento"
@@ -881,8 +974,8 @@ export function EventDetailPage() {
         title="Excluir evento?"
         message={
           <>
-            O evento <strong className="text-text">{displayTitle}</strong> será removido
-            permanentemente, incluindo a programação associada.
+            O evento <strong className="text-text">{displayTitle}</strong> será
+            removido permanentemente, incluindo a programação associada.
           </>
         }
         confirmLabel="Excluir evento"

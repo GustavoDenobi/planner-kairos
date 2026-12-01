@@ -1,4 +1,4 @@
-import type { RepertoireReportPeriod } from '@/domain/repertoire';
+import type { PerformanceRankingSort, RepertoireReportPeriod } from '@/domain/repertoire';
 
 export const REPERTOIRE_REPORT_PERIOD_LABELS: Record<RepertoireReportPeriod, string> = {
   last_3_months: 'Últimos 3 meses',
@@ -6,6 +6,11 @@ export const REPERTOIRE_REPORT_PERIOD_LABELS: Record<RepertoireReportPeriod, str
   last_12_months: 'Últimos 12 meses',
   this_year: 'Este ano',
   last_year: 'Ano passado',
+};
+
+export const PERFORMANCE_RANKING_SORT_LABELS: Record<PerformanceRankingSort, string> = {
+  most_performed: 'Mais tocadas',
+  last_performed: 'Última execução',
 };
 
 export const REPERTOIRE_REPORT_TABS = [

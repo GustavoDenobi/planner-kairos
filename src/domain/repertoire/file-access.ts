@@ -14,6 +14,7 @@ import {
   pieceFileMatchesUserParts,
   pieceMatchesUserParts,
   pieceRestrictsByPart,
+  userMatchesRestrictedPiece,
 } from '@/domain/repertoire/rules';
 
 export type PieceFileAccessSettings = {
@@ -222,7 +223,7 @@ export function filterPieceFilesForKindAccess(
 ): PieceFileWithLinks[] {
   const ofKind = files.filter((file) => file.kind === kind);
 
-  if (access.scope === 'all_files') {
+  if (access.scope === 'all_files' || userMatchesRestrictedPiece(piecePartLinks, userPartIds)) {
     return ofKind;
   }
 

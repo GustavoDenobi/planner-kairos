@@ -23,6 +23,28 @@ export type {
   PieceFilePartLink,
   PieceFileWithLinks,
 } from './piece-file';
+export type {
+  GradualReleaseSettings,
+  LessonGate,
+  LessonRef,
+  LessonReleaseSummary,
+  LessonUnit,
+  PieceLessonRelease,
+  PieceLessonReleaseTarget,
+} from './lesson-release';
+export {
+  DEFAULT_GRADUAL_RELEASE_SETTINGS,
+  buildLessonGate,
+  buildLessonSequence,
+  fileLessonProgress,
+  isFileFullyLocked,
+  isLessonReleased,
+  lessonKey,
+  lockedPagesForFile,
+  lockedTocEntryIds,
+  releaseMatchesTarget,
+  summarizeLessonReleases,
+} from './lesson-release';
 export type { PieceFileOrganization } from './piece-file-organization';
 export {
   PIECE_FILE_ORGANIZATIONS,
@@ -262,12 +284,14 @@ export {
   isRepertoireReportPeriod,
   listForgottenPieces,
   listNeverPerformedPieces,
+  PERFORMANCE_RANKING_SORTS,
   rankMostPerformedPieces,
   resolveRepertoireReportRange,
   summarizeProgramStatus,
   summarizeRepertoireReport,
 } from './repertoire-report';
 export type {
+  PerformanceRankingSort,
   RepertoireProgramStatusTotals,
   RepertoireReport,
   RepertoireReportFilters,

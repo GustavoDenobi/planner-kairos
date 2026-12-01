@@ -14,14 +14,20 @@ const pwaManifest = JSON.parse(
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  // `vite build --mode native`: bundle embutido no app Capacitor (sem service worker,
+  // sem middleware de prévia de convite).
+  const isNative = mode === 'native';
 
   return {
     plugins: [
       react(),
       tailwindcss(),
-      inviteOgPlugin(env),
+      ...(isNative ? [] : [inviteOgPlugin(env)]),
       pdfjsAssetsPlugin(),
       VitePWA({
+        // No app nativo o código vem embutido e é atualizado pela loja.
+        // `disable` mantém o módulo virtual `virtual:pwa-register` (vira no-op).
+        disable: isNative,
         registerType: 'prompt',
         includeAssets: [
           'logo.svg',

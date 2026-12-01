@@ -59,6 +59,7 @@ import {
   resolvePresetAppearance,
   resolvePresetStroke,
 } from '@/domain/repertoire';
+import { lockedPagesForFile, lockedTocEntryIds, type LessonGate } from '@/domain/repertoire';
 import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
 import { ReaderScoreHeading } from '@/ui/features/repertoire/ReaderScoreHeading';
 import { Modal } from '@/ui/components/Modal';
@@ -79,6 +80,7 @@ import {
   IconAlertTriangle,
   IconCheck,
   IconLoader,
+  IconLock,
   IconUndo,
   IconSun,
   IconZoomIn,
@@ -363,6 +365,8 @@ type PdfViewerProps = {
   /** Fecha o leitor enquanto o PDF ainda carrega (sem documento pré-carregado). */
   onLoadCancel?: () => void;
   allowDownload?: boolean;
+  /** Liberação gradual: páginas e lições ainda não liberadas aparecem bloqueadas. */
+  lessonLock?: { gate: LessonGate; pieceFileId: string } | null;
   audioPicker?: {
     visible: boolean;
     onOpenPicker: () => void;
@@ -892,10 +896,33 @@ const PdfPageFrame = memo(PdfPageFrameComponent);
 
 type PdfPageSlotProps = Omit<PdfPageFrameProps, 'layoutSize'> & {
   shouldRender: boolean;
+  locked?: boolean;
 };
+
+const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
+const EMPTY_LOCKED_TOC_IDS: ReadonlySet<string> = new Set();
+
+function LockedPagePlaceholder({ inverted }: { inverted: boolean }) {
+  return (
+    <div
+      className={`flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center shadow-sm ${
+        inverted ? 'bg-neutral-900 text-neutral-200' : 'bg-surface text-text'
+      }`}
+    >
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <IconLock className="h-7 w-7" />
+      </span>
+      <p className="text-base font-semibold">Lição ainda não liberada</p>
+      <p className={`max-w-xs text-sm ${inverted ? 'text-neutral-400' : 'text-muted'}`}>
+        Seu professor libera as próximas lições conforme você avança.
+      </p>
+    </div>
+  );
+}
 
 function PdfPageSlot({
   shouldRender,
+  locked = false,
   pdf,
   pageNumber,
   scale,
@@ -937,7 +964,9 @@ function PdfPageSlot({
         minHeight: layoutSize?.height,
       }}
     >
-      {shouldRender && layoutSize ? (
+      {locked && layoutSize ? (
+        <LockedPagePlaceholder inverted={inverted} />
+      ) : shouldRender && layoutSize ? (
         <PdfPageFrame
           pdf={pdf}
           pageNumber={pageNumber}
@@ -1076,6 +1105,7 @@ export function PdfViewer({
   preloadedPdf = null,
   onLoadCancel,
   allowDownload = true,
+  lessonLock = null,
   audioPicker,
   inlineAudioBar,
   onAnnotationCreateMany,
@@ -1266,6 +1296,18 @@ export function PdfViewer({
   const sortedTocEntries = useMemo(
     () => [...tocEntries].sort((a, b) => a.sortOrder - b.sortOrder),
     [tocEntries],
+  );
+
+  const lockedPages = useMemo<ReadonlySet<number>>(
+    () =>
+      lessonLock && numPages > 0
+        ? lockedPagesForFile(lessonLock.gate, lessonLock.pieceFileId, numPages)
+        : EMPTY_LOCKED_PAGES,
+    [lessonLock, numPages],
+  );
+  const lockedTocIds = useMemo<ReadonlySet<string>>(
+    () => (lessonLock ? lockedTocEntryIds(lessonLock.gate) : EMPTY_LOCKED_TOC_IDS),
+    [lessonLock],
   );
 
   useEffect(() => {
@@ -4703,6 +4745,7 @@ export function PdfViewer({
                 <PdfPageSlot
                   pageNumber={currentPage}
                   shouldRender
+                  locked={lockedPages.has(currentPage)}
                   annotations={annotationsByPage.get(currentPage) ?? EMPTY_PAGE_ANNOTATIONS}
                   {...pageFrameProps}
                 />
@@ -4727,6 +4770,7 @@ export function PdfViewer({
                   key={pageNumber}
                   pageNumber={pageNumber}
                   shouldRender={visiblePages.has(pageNumber)}
+                  locked={lockedPages.has(pageNumber)}
                   annotations={annotationsByPage.get(pageNumber) ?? EMPTY_PAGE_ANNOTATIONS}
                   {...pageFrameProps}
                 />
@@ -4747,6 +4791,7 @@ export function PdfViewer({
           }
           persistent={isAnnotating}
           showTocButton={showTocButton}
+          lockedPages={lockedPages}
           onGoHome={goToFirstPage}
           onOpenToc={openTocPanel}
           onPageChange={goToPage}
@@ -4804,6 +4849,7 @@ export function PdfViewer({
       <PieceFileTocPanel
         open={tocPanelOpen}
         entries={sortedTocEntries}
+        lockedEntryIds={lockedTocIds}
         canManage={canManageToc && Boolean(onTocEntryCreate)}
         onClose={() => setTocPanelOpen(false)}
         onEntryPress={goToTocEntry}

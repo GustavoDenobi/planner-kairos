@@ -4,7 +4,7 @@ import { supabase } from './client';
 
 function mapAbsence(row: {
   musician_id: string;
-  marked_by: string;
+  marked_by: string | null;
   marked_at: string;
 }): EventAbsence {
   return {

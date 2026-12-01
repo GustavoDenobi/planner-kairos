@@ -3,6 +3,7 @@ import type { PieceFileOrganization } from './piece-file-organization';
 import type { PieceCategory } from './piece-category';
 import type { PieceFilePartLink, PieceFileWithLinks } from './piece-file';
 import type { PieceTheme } from './piece-theme';
+import type { GradualReleaseSettings } from './lesson-release';
 
 export type PieceFileAccessScope = 'own_parts' | 'all_files';
 
@@ -52,6 +53,8 @@ export type PieceListItem = {
   themeIds: string[];
   createdAt: string;
   performancesThisYear: number;
+  /** Partes (ou divisões) a que a obra está vinculada, já com nome. */
+  partLabels?: string[];
 };
 
 export type PieceFileAccessSettingsInput = {
@@ -80,4 +83,6 @@ export type PieceDetail = Piece & {
   groups: PieceAudienceGroup[];
   musicians: PieceAudienceMusician[];
   partLinks: PiecePartLink[];
+  /** Liberação gradual de lições (métodos). */
+  gradualRelease: GradualReleaseSettings;
 };

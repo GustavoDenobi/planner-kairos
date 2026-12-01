@@ -5,6 +5,7 @@ import {
   type PwaInstallContextKind,
 } from '@/ui/features/pwa/detect-pwa-install-context';
 import { dismissPwaInstall, isPwaInstallDismissed } from '@/ui/features/pwa/pwa-install-storage';
+import { useDevice } from '@/ui/app/AppServicesContext';
 
 export type PwaInstallState = {
   kind: PwaInstallContextKind;
@@ -20,8 +21,14 @@ export type PwaInstallState = {
 };
 
 export function usePwaInstall(): PwaInstallState {
+  const { isNative } = useDevice();
+  // Dentro do app da loja o app já está instalado: nada de banner/atalho de instalação.
   const [kind, setKind] = useState<PwaInstallContextKind>(() =>
-    typeof window === 'undefined' ? 'unsupported' : detectPwaInstallContextFromWindow(),
+    isNative
+      ? 'installed'
+      : typeof window === 'undefined'
+        ? 'unsupported'
+        : detectPwaInstallContextFromWindow(),
   );
   const [dismissed, setDismissed] = useState(() =>
     typeof window === 'undefined' ? false : isPwaInstallDismissed(),
@@ -30,6 +37,10 @@ export function usePwaInstall(): PwaInstallState {
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
+    if (isNative) {
+      return;
+    }
+
     function handleBeforeInstallPrompt(event: BeforeInstallPromptEvent) {
       event.preventDefault();
       deferredPromptRef.current = event;
@@ -51,7 +62,7 @@ export function usePwaInstall(): PwaInstallState {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, []);
+  }, [isNative]);
 
   const openModal = useCallback(() => {
     setModalOpen(true);

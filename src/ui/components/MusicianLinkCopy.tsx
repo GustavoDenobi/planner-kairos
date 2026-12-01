@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
+import { usePublicUrl } from '@/ui/utils/public-url';
 
 type MusicianLinkCopyProps = {
   musicianId: string;
@@ -7,6 +8,7 @@ type MusicianLinkCopyProps = {
 
 export function MusicianLinkCopy({ musicianId }: MusicianLinkCopyProps) {
   const ensemble = useEnsemble();
+  const publicUrl = usePublicUrl();
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState('');
   const [error, setError] = useState(false);
@@ -25,13 +27,13 @@ export function MusicianLinkCopy({ musicianId }: MusicianLinkCopyProps) {
       }
 
       setError(false);
-      setUrl(`${window.location.origin}/reivindicar/${result.value}`);
+      setUrl(publicUrl(`/reivindicar/${result.value}`));
     });
 
     return () => {
       active = false;
     };
-  }, [ensemble, musicianId]);
+  }, [ensemble, musicianId, publicUrl]);
 
   async function handleCopy() {
     if (!url) {

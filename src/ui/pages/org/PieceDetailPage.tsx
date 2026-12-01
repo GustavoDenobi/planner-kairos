@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { defaultPieceFileTitle, isUserGroupWriterInLinkedGroups, pieceFileOrganizationDescription, pieceFileOrganizationLabel, resolvePieceFileMime } from '@/domain/repertoire';
+import { defaultPieceFileTitle, isUserGroupWriterInLinkedGroups, resolvePieceFileMime } from '@/domain/repertoire';
 import type {
   PieceCategory,
   PieceDetail,
-  PieceFileAccessScope,
-  PieceFileOrganization,
   PieceFilePartLink,
   PieceFileWithLinks,
   PieceTheme,
@@ -25,21 +23,27 @@ import { IconCalendar, IconPencil, IconTrash, IconArrowDown } from '@/ui/compone
 import { AddPieceToEventsModal } from '@/ui/features/repertoire/AddPieceToEventsModal';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { AudienceChips } from '@/ui/features/audience';
-import { PiecePermissionsModal } from '@/ui/features/repertoire/PiecePermissionsModal';
+import {
+  PieceEditModal,
+  type PieceAccessInput,
+  type PieceInfoInput,
+} from '@/ui/features/repertoire/PieceEditModal';
 import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-piece-access-for-viewer';
 import { isGroupWriterRole, type AssignmentWithDetails } from '@/domain/ensemble';
 import type { GroupFileAccessSettings } from '@/domain/ensemble';
 import type { AudienceGroupOption, AudienceMusicianOption } from '@/ui/features/audience';
-import { PieceAliasesField } from '@/ui/features/repertoire/PieceAliasesField';
 import { AudioPlayerModal } from '@/ui/features/repertoire/AudioPlayerModal';
 import { PieceFilesSection } from '@/ui/features/repertoire/PieceFilesSection';
 import { PieceHistorySection } from '@/ui/features/repertoire/PieceHistorySection';
+import { PieceLessonReleaseSection } from '@/ui/features/repertoire/PieceLessonReleaseSection';
+import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { isShareCancellation, sharePdfDocument } from '@/ui/features/repertoire/pdf-delivery';
 import {
   printPdfDocument,
   resolvePdfDocument,
   revokePdfObjectUrl,
 } from '@/ui/features/repertoire/pdf-load';
+import { PartLinkChecklist } from '@/ui/features/repertoire/PartLinkChecklist';
 import {
   PieceFileUploadEntries,
   type PartLinkSelection,
@@ -78,9 +82,6 @@ export function PieceDetailPage() {
   const [userMusicianId, setUserMusicianId] = useState<string | null>(null);
   const [allowFileDownload, setAllowFileDownload] = useState(true);
 
-  const [permissionsOpen, setPermissionsOpen] = useState(false);
-  const [permissionsError, setPermissionsError] = useState<string | null>(null);
-  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
   const [audienceGroups, setAudienceGroups] = useState<AudienceGroupOption[]>([]);
   const [audienceMusicians, setAudienceMusicians] = useState<AudienceMusicianOption[]>([]);
 
@@ -88,17 +89,7 @@ export function PieceDetailPage() {
   useLoadingBar('piece-detail', isLoading);
   const [fichaExpanded, setFichaExpanded] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [title, setTitle] = useState('');
-  const [composer, setComposer] = useState('');
-  const [aliases, setAliases] = useState<string[]>([]);
-  const [categoryId, setCategoryId] = useState('');
-  const [fileOrganization, setFileOrganization] = useState<PieceFileOrganization>('single');
-  const [description, setDescription] = useState('');
-  const [notes, setNotes] = useState('');
-  const [selectedThemeIds, setSelectedThemeIds] = useState<string[]>([]);
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -116,7 +107,6 @@ export function PieceDetailPage() {
   const [isSavingFile, setIsSavingFile] = useState(false);
   const [isRemovingFile, setIsRemovingFile] = useState(false);
 
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const [playingAudioFile, setPlayingAudioFile] = useState<PieceFileWithLinks | null>(null);
   const [printingFileId, setPrintingFileId] = useState<string | null>(null);
@@ -142,6 +132,18 @@ export function PieceDetailPage() {
     );
   }, [assignments, piece]);
 
+  const lessonGateState = usePieceLessonGate({
+    organizationId: org?.id ?? null,
+    pieceId: pieceId ?? null,
+    piece,
+    isAdmin,
+    userId: userId ?? null,
+    online,
+  });
+  const lessonGate = lessonGateState.gate;
+  const canManageLessonReleases =
+    (isAdmin || isGroupWriter) && Boolean(piece?.gradualRelease.enabled);
+
   const hasCollapsibleContent = useMemo(() => {
     if (!piece) {
       return false;
@@ -154,10 +156,9 @@ export function PieceDetailPage() {
         piece.aliases.length > 0 ||
         piece.groups.length > 0 ||
         piece.musicians.length > 0 ||
-        piece.partLinks.length > 0 ||
-        isAdmin,
+        piece.partLinks.length > 0,
     );
-  }, [piece, isAdmin]);
+  }, [piece]);
 
   useEffect(() => {
     if (editingFile) {
@@ -311,14 +312,6 @@ export function PieceDetailPage() {
 
     if (pieceResult.ok) {
       setPiece(pieceResult.value);
-      setTitle(pieceResult.value.title);
-      setComposer(pieceResult.value.composer ?? '');
-      setAliases(pieceResult.value.aliases);
-      setCategoryId(pieceResult.value.categoryId);
-      setFileOrganization(pieceResult.value.fileOrganization);
-      setDescription(pieceResult.value.description ?? '');
-      setNotes(pieceResult.value.notes ?? '');
-      setSelectedThemeIds(pieceResult.value.themes.map((theme) => theme.id));
       await refreshResolvedAccess(pieceResult.value);
     } else {
       setPiece(null);
@@ -368,116 +361,49 @@ export function PieceDetailPage() {
     );
   }
 
-  function resetEditForm() {
-    setTitle(piece!.title);
-    setComposer(piece!.composer ?? '');
-    setAliases(piece!.aliases);
-    setCategoryId(piece!.categoryId);
-    setFileOrganization(piece!.fileOrganization);
-    setDescription(piece!.description ?? '');
-    setNotes(piece!.notes ?? '');
-    setSelectedThemeIds(piece!.themes.map((theme) => theme.id));
-    setError(null);
-  }
-
-  function openPermissionsModal() {
-    setPermissionsError(null);
-    setPermissionsOpen(true);
-  }
-
-  async function handleSavePermissions(input: {
-    groupIds: string[];
-    musicianIds: string[];
-    partLinks: PieceDetail['partLinks'];
-    fileAccessScope: PieceFileAccessScope | null;
-    allowFileDownload: boolean | null;
-    audioAccessScope: PieceFileAccessScope | null;
-    audioAllowDownload: boolean | null;
-  }) {
-    if (!org || !piece) {
-      return false;
-    }
-    setPermissionsError(null);
-    setIsSavingPermissions(true);
-    const result = await repertoire.updatePieceAccess(org.id, piece.id, input);
-    setIsSavingPermissions(false);
-    if (!result.ok) {
-      setPermissionsError(repertoireErrorMessage(result.error));
-      return false;
-    }
-    setPiece(result.value);
-    await refreshResolvedAccess(result.value);
-    return true;
-  }
-
   function openEditModal() {
-    resetEditForm();
     setEditOpen(true);
   }
 
-  async function handleSave(event: React.FormEvent) {
-    event.preventDefault();
+  async function handleSaveInfo(input: PieceInfoInput): Promise<string | null> {
     if (!org || !piece) {
-      return;
+      return null;
     }
-    setError(null);
-    setIsSaving(true);
-
-    const result = await repertoire.updatePiece(org.id, piece.id, {
-      title,
-      categoryId,
-      composer: composer || null,
-      description: description || null,
-      notes: notes || null,
-      aliases,
-      themeIds: selectedThemeIds,
-      fileOrganization,
-    });
-
-    setIsSaving(false);
-
+    const result = await repertoire.updatePiece(org.id, piece.id, input);
     if (!result.ok) {
-      setError(repertoireErrorMessage(result.error));
-      return;
+      return repertoireErrorMessage(result.error);
     }
-
     setPiece(result.value);
-    setEditOpen(false);
+    return null;
   }
 
-  function toggleTheme(themeId: string) {
-    setSelectedThemeIds((prev) =>
-      prev.includes(themeId) ? prev.filter((id) => id !== themeId) : [...prev, themeId],
-    );
+  async function handleSaveAccess(input: PieceAccessInput): Promise<string | null> {
+    if (!org || !piece) {
+      return null;
+    }
+    const { gradualReleaseEnabled, ...accessInput } = input;
+    const result = await repertoire.updatePieceAccess(org.id, piece.id, accessInput);
+    if (!result.ok) {
+      return repertoireErrorMessage(result.error);
+    }
+    let updated = result.value;
+    if (gradualReleaseEnabled !== piece.gradualRelease.enabled) {
+      const releaseResult = await repertoire.updatePieceGradualRelease(org.id, piece.id, {
+        enabled: gradualReleaseEnabled,
+      });
+      if (!releaseResult.ok) {
+        setPiece(updated);
+        return repertoireErrorMessage(releaseResult.error);
+      }
+      updated = { ...updated, gradualRelease: releaseResult.value };
+    }
+    setPiece(updated);
+    await refreshResolvedAccess(updated);
+    return null;
   }
 
   function partLinkKey(link: PartLinkSelection): string {
     return `${link.partId}:${link.partDivisionId ?? 'all'}`;
-  }
-
-  function isPartLinkSelectedIn(
-    links: PartLinkSelection[],
-    partId: string,
-    partDivisionId: string | null,
-  ): boolean {
-    return links.some(
-      (link) => link.partId === partId && link.partDivisionId === partDivisionId,
-    );
-  }
-
-  function togglePartLinkIn(
-    setLinks: React.Dispatch<React.SetStateAction<PartLinkSelection[]>>,
-    partId: string,
-    partDivisionId: string | null,
-  ) {
-    const key = partLinkKey({ partId, partDivisionId });
-    setLinks((prev) => {
-      const exists = prev.some((link) => partLinkKey(link) === key);
-      if (exists) {
-        return prev.filter((link) => partLinkKey(link) !== key);
-      }
-      return [...prev, { partId, partDivisionId }];
-    });
   }
 
   function partLinksEqual(
@@ -664,7 +590,14 @@ export function PieceDetailPage() {
   }
 
   async function handlePdfOutput(file: PieceFileWithLinks, action: 'share' | 'print') {
-    if (!org || !piece || file.kind !== 'score' || printingFileId || !allowFileDownload) {
+    if (
+      !org ||
+      !piece ||
+      file.kind !== 'score' ||
+      printingFileId ||
+      !allowFileDownload ||
+      lessonGate
+    ) {
       return;
     }
 
@@ -744,20 +677,16 @@ export function PieceDetailPage() {
     await loadPiece();
   }
 
-  async function handleSoftDelete() {
+  async function handleSoftDelete(): Promise<string | null> {
     if (!org || !piece) {
-      return;
+      return null;
     }
-    setIsDeleting(true);
     const result = await repertoire.softDeletePiece(org.id, piece.id);
-    setIsDeleting(false);
-
     if (!result.ok) {
-      setError(repertoireErrorMessage(result.error));
-      return;
+      return repertoireErrorMessage(result.error);
     }
-
     navigate(repertoirePath(orgSlug!, 'pieces'));
+    return null;
   }
 
   return (
@@ -778,19 +707,33 @@ export function PieceDetailPage() {
             slug={piece.category.slug}
             className="shrink-0"
           />
-          {canAddToEvents && (
-            <button
-              type="button"
-              onClick={() => setAddToEventsOpen(true)}
-              aria-label="Adicionar à programação de eventos"
-              title="Adicionar à programação de eventos"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white"
-            >
-              <IconCalendar className="h-4 w-4" />
-              <span className="hidden sm:inline">Adicionar a eventos</span>
-            </button>
-          )}
         </div>
+
+        {(isAdmin || canAddToEvents) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={openEditModal}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text shadow-sm hover:bg-bg"
+              >
+                <IconPencil className="h-4 w-4" />
+                Editar
+              </button>
+            )}
+            {canAddToEvents && (
+              <button
+                type="button"
+                onClick={() => setAddToEventsOpen(true)}
+                title="Adicionar à programação de eventos"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white"
+              >
+                <IconCalendar className="h-4 w-4" />
+                Adicionar a eventos
+              </button>
+            )}
+          </div>
+        )}
 
         {hasCollapsibleContent && (
           <div
@@ -872,26 +815,6 @@ export function PieceDetailPage() {
                   </div>
                 )}
 
-                {isAdmin && (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={openEditModal}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm"
-                    >
-                      <IconPencil className="h-4 w-4" />
-                      Editar obra
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openPermissionsModal}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm"
-                    >
-                      <IconPencil className="h-4 w-4" />
-                      Editar permissões
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -938,7 +861,8 @@ export function PieceDetailPage() {
                 userPartIds={userPartIds}
                 isGroupWriter={isGroupWriter}
                 piecePartLinks={piece.partLinks}
-                allowDownload={allowFileDownload}
+                allowDownload={allowFileDownload && !lessonGate}
+                lessonGate={lessonGate}
                 onOpen={handleOpen}
                 onShare={(file) => void handlePdfOutput(file, 'share')}
                 onPrint={(file) => void handlePdfOutput(file, 'print')}
@@ -971,6 +895,21 @@ export function PieceDetailPage() {
               />
             ),
           },
+          ...(canManageLessonReleases
+            ? [
+                {
+                  id: 'licoes',
+                  label: 'Lições',
+                  content: (
+                    <PieceLessonReleaseSection
+                      organizationId={org.id}
+                      piece={piece}
+                      online={online}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             id: 'historico',
             label: 'Histórico',
@@ -1003,137 +942,21 @@ export function PieceDetailPage() {
         />
       )}
 
-      <Modal
-        open={editOpen}
-        onClose={() => !isSaving && !isDeleting && setEditOpen(false)}
-        title="Editar obra"
-      >
-        <form onSubmit={handleSave} className="space-y-4">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Título</span>
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              required
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Compositor</span>
-            <input
-              value={composer}
-              onChange={(event) => setComposer(event.target.value)}
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            />
-          </label>
-          <PieceAliasesField value={aliases} onChange={setAliases} />
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Categoria</span>
-            <select
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            >
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Organização dos arquivos</span>
-            <select
-              value={fileOrganization}
-              onChange={(event) =>
-                setFileOrganization(event.target.value as PieceFileOrganization)
-              }
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            >
-              <option value="distributed">{pieceFileOrganizationLabel('distributed')}</option>
-              <option value="sequential">{pieceFileOrganizationLabel('sequential')}</option>
-              <option value="single">{pieceFileOrganizationLabel('single')}</option>
-            </select>
-            <p className="text-xs text-muted">{pieceFileOrganizationDescription(fileOrganization)}</p>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Descrição</span>
-            <textarea
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={3}
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-text">Notas</span>
-            <textarea
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={2}
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"
-            />
-          </label>
-          {themes.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-text">Temas</legend>
-              <div className="flex flex-wrap gap-2">
-                {themes.map((theme) => {
-                  const checked = selectedThemeIds.includes(theme.id);
-                  return (
-                    <label
-                      key={theme.id}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${
-                        checked ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={checked}
-                        onChange={() => toggleTheme(theme.id)}
-                      />
-                      {theme.name}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          )}
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={handleSoftDelete}
-              disabled={isSaving || isDeleting}
-              className="inline-flex items-center gap-1 text-sm text-red-600 hover:underline disabled:opacity-60"
-            >
-              <IconTrash className="h-4 w-4" />
-              {isDeleting ? 'Arquivando…' : 'Arquivar obra'}
-            </button>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditOpen(false);
-                  setError(null);
-                }}
-                disabled={isSaving || isDeleting}
-                className="rounded-lg border border-border px-3 py-2 text-sm"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isSaving || isDeleting}
-                className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-              >
-                {isSaving ? 'Salvando…' : 'Salvar'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </Modal>
+      {isAdmin && (
+        <PieceEditModal
+          open={editOpen}
+          piece={piece}
+          categories={categories}
+          themes={themes}
+          parts={parts}
+          groups={audienceGroups}
+          musicians={audienceMusicians}
+          onClose={() => setEditOpen(false)}
+          onSaveInfo={handleSaveInfo}
+          onSaveAccess={handleSaveAccess}
+          onArchive={handleSoftDelete}
+        />
+      )}
 
       <Modal
         open={uploadOpen}
@@ -1210,41 +1033,12 @@ export function PieceDetailPage() {
                 <legend className="text-sm font-medium text-text">
                   Partes (instrumentos ou vozes)
                 </legend>
-                <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-                  {parts.map((part) => (
-                    <div key={part.id} className="space-y-1">
-                      <label className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={isPartLinkSelectedIn(editFilePartLinks, part.id, null)}
-                          onChange={() => togglePartLinkIn(setEditFilePartLinks, part.id, null)}
-                          disabled={isSavingFile || isRemovingFile}
-                        />
-                        {part.name}
-                      </label>
-                      {part.divisions.map((division) => (
-                        <label
-                          key={division.id}
-                          className="ml-6 flex items-center gap-2 text-sm text-muted"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isPartLinkSelectedIn(
-                              editFilePartLinks,
-                              part.id,
-                              division.id,
-                            )}
-                            onChange={() =>
-                              togglePartLinkIn(setEditFilePartLinks, part.id, division.id)
-                            }
-                            disabled={isSavingFile || isRemovingFile}
-                          />
-                          {division.name}
-                        </label>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <PartLinkChecklist
+                  parts={parts}
+                  links={editFilePartLinks}
+                  onChange={setEditFilePartLinks}
+                  disabled={isSavingFile || isRemovingFile}
+                />
               </fieldset>
             )}
             <div className="flex justify-center">
@@ -1297,20 +1091,6 @@ export function PieceDetailPage() {
           </div>
         )}
       </Modal>
-
-      {isAdmin && (
-        <PiecePermissionsModal
-          open={permissionsOpen}
-          piece={piece}
-          parts={parts}
-          groups={audienceGroups}
-          musicians={audienceMusicians}
-          onClose={() => !isSavingPermissions && setPermissionsOpen(false)}
-          onSave={handleSavePermissions}
-          isSaving={isSavingPermissions}
-          error={permissionsError}
-        />
-      )}
 
       <AudioPlayerModal
         open={playingAudioFile !== null}

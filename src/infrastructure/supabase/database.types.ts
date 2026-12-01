@@ -255,7 +255,7 @@ export type Database = {
           event_id: string
           id: string
           marked_at: string
-          marked_by: string
+          marked_by: string | null
           musician_id: string
           organization_id: string
         }
@@ -263,7 +263,7 @@ export type Database = {
           event_id: string
           id?: string
           marked_at?: string
-          marked_by: string
+          marked_by?: string | null
           musician_id: string
           organization_id: string
         }
@@ -271,7 +271,7 @@ export type Database = {
           event_id?: string
           id?: string
           marked_at?: string
-          marked_by?: string
+          marked_by?: string | null
           musician_id?: string
           organization_id?: string
         }
@@ -696,7 +696,7 @@ export type Database = {
       group_invites: {
         Row: {
           created_at: string
-          created_by_user_id: string
+          created_by_user_id: string | null
           expires_at: string
           group_id: string
           id: string
@@ -711,7 +711,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          created_by_user_id: string
+          created_by_user_id?: string | null
           expires_at: string
           group_id: string
           id?: string
@@ -726,7 +726,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          created_by_user_id?: string
+          created_by_user_id?: string | null
           expires_at?: string
           group_id?: string
           id?: string
@@ -1587,6 +1587,42 @@ export type Database = {
           },
         ]
       }
+      piece_lesson_releases: {
+        Row: {
+          group_id: string | null
+          id: string
+          musician_id: string | null
+          organization_id: string
+          piece_file_id: string
+          piece_id: string
+          released_at: string
+          released_by: string | null
+          toc_entry_id: string | null
+        }
+        Insert: {
+          group_id?: string | null
+          id?: string
+          musician_id?: string | null
+          organization_id: string
+          piece_file_id: string
+          piece_id: string
+          released_at?: string
+          released_by?: string | null
+          toc_entry_id?: string | null
+        }
+        Update: {
+          group_id?: string | null
+          id?: string
+          musician_id?: string | null
+          organization_id?: string
+          piece_file_id?: string
+          piece_id?: string
+          released_at?: string
+          released_by?: string | null
+          toc_entry_id?: string | null
+        }
+        Relationships: []
+      }
       piece_musicians: {
         Row: {
           created_at: string
@@ -1787,6 +1823,7 @@ export type Database = {
             | Database["public"]["Enums"]["piece_file_access_scope"]
             | null
           file_organization: Database["public"]["Enums"]["piece_file_organization"]
+          gradual_release_enabled: boolean
           id: string
           notes: string | null
           organization_id: string
@@ -1809,6 +1846,7 @@ export type Database = {
             | Database["public"]["Enums"]["piece_file_access_scope"]
             | null
           file_organization?: Database["public"]["Enums"]["piece_file_organization"]
+          gradual_release_enabled?: boolean
           id?: string
           notes?: string | null
           organization_id: string
@@ -1831,6 +1869,7 @@ export type Database = {
             | Database["public"]["Enums"]["piece_file_access_scope"]
             | null
           file_organization?: Database["public"]["Enums"]["piece_file_organization"]
+          gradual_release_enabled?: boolean
           id?: string
           notes?: string | null
           organization_id?: string
@@ -2716,6 +2755,10 @@ export type Database = {
         Args: { p_piece_file_id: string }
         Returns: boolean
       }
+      can_manage_piece_lesson_releases: {
+        Args: { p_piece_id: string }
+        Returns: boolean
+      }
       can_see_annotation_set: { Args: { p_set_id: string }; Returns: boolean }
       can_see_event: { Args: { p_event_id: string }; Returns: boolean }
       can_see_piece: { Args: { p_piece_id: string }; Returns: boolean }
@@ -2869,6 +2912,10 @@ export type Database = {
         Args: { p_org_id: string; p_section_id: string }
         Returns: boolean
       }
+      is_lesson_released_to_me: {
+        Args: { p_piece_file_id: string; p_toc_entry_id: string | null }
+        Returns: boolean
+      }
       is_org_member: { Args: { p_org_id: string }; Returns: boolean }
       is_platform_admin: { Args: never; Returns: boolean }
       is_section_lead_for: {
@@ -2918,6 +2965,10 @@ export type Database = {
         Returns: boolean
       }
       piece_allows_override: { Args: { p_piece_id: string }; Returns: boolean }
+      piece_file_lesson_locked: {
+        Args: { p_piece_file_id: string }
+        Returns: boolean
+      }
       piece_has_audience: { Args: { p_piece_id: string }; Returns: boolean }
       piece_has_part_restrictions: { Args: { p_piece_id: string }; Returns: boolean }
       platform_add_org_billing_note: {

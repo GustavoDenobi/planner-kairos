@@ -36,6 +36,8 @@ export function formatPartLinks(
 
 export const REPERTOIRE_ERROR_MESSAGES: Record<string, string> = {
   invalid_title: 'Informe o título da obra antes de salvar.',
+  invalid_initial_lessons: 'Informe quantas lições ficam liberadas desde o início (0 ou mais).',
+  invalid_released_count: 'Número de lições liberadas inválido.',
   invalid_file_title: 'Informe o título do arquivo antes de salvar.',
   invalid_category: 'Selecione uma categoria para continuar.',
   invalid_name: 'Informe um nome válido antes de salvar.',

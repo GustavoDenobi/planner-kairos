@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSignOut } from '@/ui/app/auth/AuthProvider';
-import { IconLogOut } from '@/ui/components/icons';
+import { IconLogOut, IconUser } from '@/ui/components/icons';
 import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
 import { UserAvatar } from '@/ui/components/UserAvatar';
 import { useUserProfile } from '@/ui/hooks/useUserProfile';
@@ -62,6 +62,14 @@ export function UserMenuDropdown() {
             <DisplayPreferencesControls variant="menu-item" />
           </div>
           <div className="p-1">
+            <Link
+              to="/conta"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-text hover:bg-bg"
+            >
+              <IconUser className="h-5 w-5" />
+              <span>Minha conta</span>
+            </Link>
             <button
               type="button"
               onClick={handleSignOut}

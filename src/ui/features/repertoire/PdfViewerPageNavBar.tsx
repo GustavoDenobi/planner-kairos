@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
-import { IconChevronLeft, IconChevronRight, IconHome, IconList } from '@/ui/components/icons';
+import { IconChevronLeft, IconChevronRight, IconHome, IconList, IconLock } from '@/ui/components/icons';
 import { PdfPageThumbnail } from '@/ui/features/repertoire/PdfPageThumbnail';
 
 const AUTO_HIDE_MS = 3000;
@@ -19,6 +19,8 @@ type PdfViewerPageNavBarProps = {
   showTocButton?: boolean;
   visible: boolean;
   persistent?: boolean;
+  /** Páginas de lições ainda não liberadas: a miniatura não mostra o conteúdo. */
+  lockedPages?: ReadonlySet<number>;
 };
 
 export function PdfViewerPageNavBar({
@@ -33,6 +35,7 @@ export function PdfViewerPageNavBar({
   showTocButton = false,
   visible,
   persistent = false,
+  lockedPages,
 }: PdfViewerPageNavBarProps) {
   const hideTimeoutRef = useRef<number | null>(null);
   const onRequestCloseRef = useRef(onRequestClose);
@@ -156,12 +159,22 @@ export function PdfViewerPageNavBar({
     >
       {isScrubbing && (
         <div className={thumbnailClass} aria-hidden>
-          <PdfPageThumbnail
-            pdf={pdf}
-            pageNumber={thumbnailPage}
-            maxWidth={THUMBNAIL_MAX_WIDTH_PX}
-            inverted={inverted}
-          />
+          {lockedPages?.has(thumbnailPage) ? (
+            <div
+              className="flex aspect-[3/4] flex-col items-center justify-center gap-1 bg-surface text-muted"
+              style={{ width: THUMBNAIL_MAX_WIDTH_PX }}
+            >
+              <IconLock className="h-6 w-6" />
+              <span className="text-xs">Bloqueada</span>
+            </div>
+          ) : (
+            <PdfPageThumbnail
+              pdf={pdf}
+              pageNumber={thumbnailPage}
+              maxWidth={THUMBNAIL_MAX_WIDTH_PX}
+              inverted={inverted}
+            />
+          )}
         </div>
       )}
 

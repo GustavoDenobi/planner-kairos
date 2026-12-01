@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { isPieceFileScore } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { IconChevronLeft, IconChevronRight, IconAlertTriangle } from '@/ui/components/icons';
+import {
+  PartLinkChecklist,
+  type PartLinkSelection,
+} from '@/ui/features/repertoire/PartLinkChecklist';
 
-export type PartLinkSelection = {
-  partId: string;
-  partDivisionId: string | null;
-};
+export type { PartLinkSelection } from '@/ui/features/repertoire/PartLinkChecklist';
 
 export type UploadFileEntry = {
   id: string;
@@ -24,33 +25,6 @@ type PieceFileUploadEntriesProps = {
   onEntryChange: (id: string, patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks'>>) => void;
   onRemoveEntry: (id: string) => void;
 };
-
-function partLinkKey(link: PartLinkSelection): string {
-  return `${link.partId}:${link.partDivisionId ?? 'all'}`;
-}
-
-function isPartLinkSelected(
-  links: PartLinkSelection[],
-  partId: string,
-  partDivisionId: string | null,
-): boolean {
-  return links.some(
-    (link) => link.partId === partId && link.partDivisionId === partDivisionId,
-  );
-}
-
-function togglePartLink(
-  links: PartLinkSelection[],
-  partId: string,
-  partDivisionId: string | null,
-): PartLinkSelection[] {
-  const key = partLinkKey({ partId, partDivisionId });
-  const exists = links.some((link) => partLinkKey(link) === key);
-  if (exists) {
-    return links.filter((link) => partLinkKey(link) !== key);
-  }
-  return [...links, { partId, partDivisionId }];
-}
 
 function UploadEntryCard({
   entry,
@@ -117,43 +91,13 @@ function UploadEntryCard({
       {supportsPartLinks && (
         <fieldset className="space-y-2 mt-4">
           <legend className="text-sm font-medium text-text">Partes</legend>
-          <div className="min-h-48 max-h-80 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-            {parts.map((part) => (
-              <div key={part.id} className="space-y-1">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    disabled={disabled}
-                    checked={isPartLinkSelected(entry.partLinks, part.id, null)}
-                    onChange={() =>
-                      onEntryChange(entry.id, {
-                        partLinks: togglePartLink(entry.partLinks, part.id, null),
-                      })
-                    }
-                  />
-                  {part.name}
-                </label>
-                {part.divisions.map((division) => (
-                  <label
-                    key={division.id}
-                    className="ml-6 flex items-center gap-2 text-sm text-muted"
-                  >
-                    <input
-                      type="checkbox"
-                      disabled={disabled}
-                      checked={isPartLinkSelected(entry.partLinks, part.id, division.id)}
-                      onChange={() =>
-                        onEntryChange(entry.id, {
-                          partLinks: togglePartLink(entry.partLinks, part.id, division.id),
-                        })
-                      }
-                    />
-                    {division.name}
-                  </label>
-                ))}
-              </div>
-            ))}
-          </div>
+          <PartLinkChecklist
+            parts={parts}
+            links={entry.partLinks}
+            disabled={disabled}
+            heightClassName="min-h-48 max-h-80"
+            onChange={(partLinks) => onEntryChange(entry.id, { partLinks })}
+          />
         </fieldset>
       )}
     </div>

@@ -28,6 +28,7 @@ import { ENSEMBLE_ROLE_OPTIONS, formatAssignmentSummaryLabel } from '@/ui/featur
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
 import { normalizeSearchText } from '@/ui/utils/normalize-search-text';
+import { PartSelect } from '@/ui/components/PartSelect';
 
 const PAGE_SIZE = 30;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -522,19 +523,14 @@ export function MusiciansPage() {
                 </label>
                 <label className="min-w-0">
                   <span className="sr-only">Parte</span>
-                  <select
+                  <PartSelect
                     aria-label="Parte"
                     value={filterPartId}
-                    onChange={(event) => setFilterPartId(event.target.value)}
+                    onChange={setFilterPartId}
+                    options={parts}
+                    emptyLabel="Todas as partes"
                     className={filterSelectClass}
-                  >
-                    <option value="">Todas as partes</option>
-                    {parts.map((part) => (
-                      <option key={part.id} value={part.id}>
-                        {part.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
                 <label className="min-w-0">
                   <span className="sr-only">Papel</span>

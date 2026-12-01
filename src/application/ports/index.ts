@@ -4,6 +4,11 @@ export type { OrganizationRepository, OrganizationWithRole } from './organizatio
 export type { MembershipRepository } from './membership-repository';
 export type { GroupInviteRepository } from './group-invite-repository';
 export type { PasswordRecoveryGateway } from './password-recovery-gateway';
+export type {
+  AccountDeletionError,
+  AccountDeletionGateway,
+  AccountDeletionResult,
+} from './account-deletion-gateway';
 export type { FileStorage } from './file-storage';
 export type { LegalAcceptanceRepository } from './legal-acceptance-repository';
 export type { GroupRepository, GroupInput } from './group-repository';
@@ -43,3 +48,4 @@ export type {
   CreatePracticeSubmissionInput,
   PracticeSubmissionRepository,
 } from './practice-submission-repository';
+export type { DevicePlatform, DeviceOs } from './device-platform';

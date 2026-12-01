@@ -532,16 +532,16 @@ describe('partitionPieceFilesForViewer', () => {
     expect(result.otherFiles.map((file) => file.id)).toEqual(['file-violin']);
   });
 
-  it('treats unlinked scores as the piece part when the work is restricted', () => {
+  it('gives every score of a restricted work to musicians of its part', () => {
     const result = partitionPieceFilesForViewer(
       [generalFile, violinFile],
       [saxPartId],
       false,
       [{ partId: saxPartId, partDivisionId: null }],
     );
-    expect(result.userFiles.map((file) => file.id)).toEqual(['file-general']);
+    expect(result.userFiles.map((file) => file.id)).toEqual(['file-general', 'file-violin']);
     expect(result.generalFiles).toEqual([]);
-    expect(result.otherFiles.map((file) => file.id)).toEqual(['file-violin']);
+    expect(result.otherFiles).toEqual([]);
   });
 
   it('hides unlinked scores when the piece is restricted to another part', () => {

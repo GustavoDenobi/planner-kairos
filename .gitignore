@@ -35,3 +35,11 @@ client_secret_850553217091-c9erojv41qsfe1ovd4m57rnemvv17dtp.apps.googleuserconte
 supabase/.temp/
 supabase/.branches/
 .vercel
+
+# App nativo (Capacitor) — segredos de assinatura e configs do Firebase
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+.env.native.local

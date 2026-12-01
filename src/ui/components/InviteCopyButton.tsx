@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePublicUrl } from '@/ui/utils/public-url';
 
 type InviteCopyButtonProps = {
   token: string;
@@ -7,7 +8,8 @@ type InviteCopyButtonProps = {
 
 export function InviteCopyButton({ token, className }: InviteCopyButtonProps) {
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/convite/${token}`;
+  const publicUrl = usePublicUrl();
+  const url = publicUrl(`/convite/${token}`);
 
   async function handleCopy() {
     await navigator.clipboard.writeText(url);

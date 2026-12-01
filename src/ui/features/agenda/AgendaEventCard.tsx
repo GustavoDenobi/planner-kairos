@@ -9,6 +9,7 @@ import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatEventTime } from '@/ui/features/agenda/agenda-date';
 import { eventTypeBadgeStyle } from '@/ui/features/agenda/event-type-color';
 import { EventAudienceChips } from '@/ui/features/agenda/EventAudienceChips';
+import { IconMusic } from '@/ui/components/icons';
 
 type AgendaEventCardProps = {
   orgSlug: string;
@@ -25,6 +26,7 @@ export function AgendaEventCard({ orgSlug, event, variant = 'list' }: AgendaEven
     color: event.typeColor,
     name: event.typeName,
   });
+  const programLabel = `${event.programCount} ${event.programCount === 1 ? 'obra' : 'obras'} na programação`;
 
   return (
     <Link
@@ -73,14 +75,22 @@ export function AgendaEventCard({ orgSlug, event, variant = 'list' }: AgendaEven
             )}
           </div>
         </div>
-        <p className="mt-0.5 text-sm text-muted">
-          {formatEventTime(event.startsAt, event.endsAt)}
+        <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
+          <span>{formatEventTime(event.startsAt, event.endsAt)}</span>
+          {event.programCount > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className="inline-flex items-center gap-0.5"
+                title={programLabel}
+                aria-label={programLabel}
+              >
+                <IconMusic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span aria-hidden="true">{event.programCount}</span>
+              </span>
+            </>
+          )}
         </p>
-        {event.programCount > 0 && (
-          <p className="mt-1 text-xs text-muted">
-            {event.programCount} {event.programCount === 1 ? 'obra' : 'obras'} na programação
-          </p>
-        )}
         <EventAudienceChips groups={event.groups} musicians={event.musicians} singleLine />
       </div>
     </Link>

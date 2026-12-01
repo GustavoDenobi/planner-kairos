@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FieldHelp } from '@/ui/components/FieldHelp';
 
 type PieceAliasesFieldProps = {
   value: string[];
@@ -34,7 +35,13 @@ export function PieceAliasesField({ value, onChange }: PieceAliasesFieldProps) {
 
   return (
     <div className="space-y-2">
-      <span className="text-sm font-medium text-text">Apelidos</span>
+      <span className="flex items-center gap-1.5 text-sm font-medium text-text">
+        Apelidos
+        <FieldHelp label="Apelidos">
+          Outros nomes pelos quais a obra é conhecida. A busca do repertório também encontra a
+          obra por eles.
+        </FieldHelp>
+      </span>
       <div className="flex gap-2">
         <input
           type="text"

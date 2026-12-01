@@ -64,6 +64,39 @@ type RepertoirePiecesSectionProps = {
   onOpenCategoryPicker?: () => void;
 };
 
+const MAX_VISIBLE_PART_BADGES = 2;
+
+const partBadgeClass =
+  'inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary';
+
+function PiecePartBadges({ labels }: { labels: string[] }) {
+  if (labels.length === 0) {
+    return null;
+  }
+
+  const visible = labels.slice(0, MAX_VISIBLE_PART_BADGES);
+  const hidden = labels.slice(MAX_VISIBLE_PART_BADGES);
+
+  return (
+    <>
+      {visible.map((label) => (
+        <span key={label} className={partBadgeClass}>
+          {label}
+        </span>
+      ))}
+      {hidden.length > 0 && (
+        <span
+          className={partBadgeClass}
+          title={hidden.join(', ')}
+          aria-label={`Mais ${hidden.length}: ${hidden.join(', ')}`}
+        >
+          +{hidden.length}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function RepertoirePiecesSection({
   orgSlug,
   pieces,
@@ -293,12 +326,14 @@ export function RepertoirePiecesSection({
                         </div>
                       )}
                     </div>
-                    <CategoryBadge
-                      label={piece.category.name}
-                      color={piece.category.color}
-                      slug={piece.category.slug}
-                      className="shrink-0"
-                    />
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <CategoryBadge
+                        label={piece.category.name}
+                        color={piece.category.color}
+                        slug={piece.category.slug}
+                      />
+                      <PiecePartBadges labels={piece.partLabels ?? []} />
+                    </div>
                   </div>
                 </Link>
               </li>

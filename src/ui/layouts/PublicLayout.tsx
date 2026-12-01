@@ -4,7 +4,8 @@ import { PublicPrivacyFooter } from '@/ui/components/PublicPrivacyFooter';
 
 export function PublicLayout() {
   const { pathname } = useLocation();
-  const isLegalDocumentPage = pathname === '/privacidade' || pathname === '/termos';
+  const isLegalDocumentPage =
+    pathname === '/privacidade' || pathname === '/termos' || pathname === '/excluir-conta';
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">

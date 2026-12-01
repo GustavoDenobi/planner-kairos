@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { PlatformUseCases } from '@/application/platform';
+import type { DevicePlatform } from '@/application/ports/device-platform';
 import type { OfflineUseCases } from '@/application/offline';
 import type { AgendaUseCases } from '@/application/agenda';
 import type { EnsembleUseCases } from '@/application/ensemble';
@@ -15,6 +16,7 @@ export type AppServices = {
   offline: OfflineUseCases;
   platform: PlatformUseCases;
   practice: PracticeUseCases;
+  device: DevicePlatform;
 };
 
 const AppServicesContext = createContext<AppServices | null>(null);
@@ -65,4 +67,9 @@ export function usePlatform() {
 
 export function usePractice() {
   return useAppServices().practice;
+}
+
+/** Navegador/PWA ou app nativo. */
+export function useDevice() {
+  return useAppServices().device;
 }

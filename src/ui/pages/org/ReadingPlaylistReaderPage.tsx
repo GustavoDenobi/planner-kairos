@@ -37,6 +37,7 @@ import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
 
 import { BackLink } from '@/ui/components/BackButton';
 
+import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { PdfViewer, PdfViewerPlaylistNav, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
 
@@ -443,6 +444,23 @@ export function ReadingPlaylistReaderPage() {
       cancelled = true;
     };
   }, [organizationId, currentItem?.pieceId, online, repertoire]);
+
+  const lessonGateState = usePieceLessonGate({
+    organizationId: organizationId ?? null,
+    pieceId: currentItem?.pieceId ?? null,
+    piece: pieceDetailForInfo,
+    isAdmin,
+    userId: userId ?? null,
+    online,
+  });
+  const lessonGate = lessonGateState.gate;
+  const lessonLock = useMemo(
+    () =>
+      lessonGate && currentItem?.pieceFileId
+        ? { gate: lessonGate, pieceFileId: currentItem.pieceFileId }
+        : null,
+    [lessonGate, currentItem?.pieceFileId],
+  );
 
   const backTo = useMemo(() => {
 
@@ -2697,6 +2715,10 @@ export function ReadingPlaylistReaderPage() {
       <PdfViewer
 
         key={currentItem.id}
+
+        lessonLock={lessonLock}
+
+        allowDownload={!lessonGate}
 
         url={downloadUrl ?? ''}
 

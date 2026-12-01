@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   calendarMonthsSince,
   listForgottenPieces,
   listNeverPerformedPieces,
   rankMostPerformedPieces,
   summarizeProgramStatus,
+  type PerformanceRankingSort,
   type PieceCategory,
   type RepertoireReport,
 } from '@/domain/repertoire';
@@ -15,6 +16,7 @@ import {
 } from '@/ui/features/repertoire/repertoire-report-labels';
 import {
   ForgottenThresholdSelect,
+  PerformanceRankingSortSelect,
   PieceStatList,
   ReportCard,
   StatTile,
@@ -37,9 +39,12 @@ export function RepertoireReportPerformancesTab({
   forgottenThreshold,
   onForgottenThresholdChange,
 }: RepertoireReportPerformancesTabProps) {
-
+  const [rankingSort, setRankingSort] = useState<PerformanceRankingSort>('most_performed');
   const statusTotals = useMemo(() => summarizeProgramStatus(report.pieces), [report]);
-  const ranking = useMemo(() => rankMostPerformedPieces(report.pieces), [report]);
+  const ranking = useMemo(
+    () => rankMostPerformedPieces(report.pieces, rankingSort),
+    [report, rankingSort],
+  );
   const forgotten = useMemo(
     () => listForgottenPieces(report.pieces, forgottenThreshold),
     [report, forgottenThreshold],
@@ -60,7 +65,10 @@ export function RepertoireReportPerformancesTab({
         </div>
       </ReportCard>
 
-      <ReportCard title="Ranking de execuções">
+      <ReportCard
+        title="Ranking de execuções"
+        action={<PerformanceRankingSortSelect value={rankingSort} onChange={setRankingSort} />}
+      >
         <PieceStatList
           orgSlug={orgSlug}
           pieces={ranking}
@@ -73,7 +81,11 @@ export function RepertoireReportPerformancesTab({
                 {formatPerformanceCount(piece.performances)}
               </span>
               {piece.lastPerformedAt && (
-                <span className="ml-2 hidden sm:inline">
+                <span
+                  className={
+                    rankingSort === 'last_performed' ? 'ml-2' : 'ml-2 hidden sm:inline'
+                  }
+                >
                   última em {formatEventDateNumeric(piece.lastPerformedAt)}
                 </span>
               )}

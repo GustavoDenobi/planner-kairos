@@ -70,6 +70,16 @@ describe('rankMostPerformedPieces', () => {
   it('ordena por execuções e desempata pelo título', () => {
     expect(rankMostPerformedPieces(pieces).map((p) => p.pieceId)).toEqual(['a', 'b']);
   });
+
+  it('ordena pela última execução, da mais recente para a mais antiga', () => {
+    const withRecent = [
+      ...pieces,
+      row({ pieceId: 'f', title: 'Fé', performances: 1, lastPerformedAt: '2026-11-10T13:00:00Z' }),
+    ];
+    expect(
+      rankMostPerformedPieces(withRecent, 'last_performed').map((p) => p.pieceId),
+    ).toEqual(['f', 'a', 'b']);
+  });
 });
 
 describe('countPerformancesByCategory', () => {

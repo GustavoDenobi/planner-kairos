@@ -20,6 +20,7 @@ import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
 import { InviteLinkCopy } from '@/ui/components/InviteLinkCopy';
+import { usePublicUrl } from '@/ui/utils/public-url';
 import { Modal } from '@/ui/components/Modal';
 import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
 import { Tabs } from '@/ui/components/Tabs';
@@ -32,6 +33,9 @@ import { GroupFileAccessSettingsForm } from '@/ui/features/repertoire/PieceAcces
 import type { PieceFileAccessScope } from '@/domain/repertoire';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { PartSelect } from '@/ui/components/PartSelect';
+import { PartFilterInput } from '@/ui/components/PartFilterInput';
+import { filterPartsByName, shouldShowPartFilter } from '@/ui/utils/filter-parts';
 function toDateInputValue(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -107,6 +111,7 @@ export function GroupDetailPage() {
   const { orgSlug, groupId } = useParams();
   const ensemble = useEnsemble();
   const identity = useIdentity();
+  const publicUrl = usePublicUrl();
   const offline = useOffline();
   const { userId } = useAuth();
   const online = useOnlineStatus();
@@ -138,6 +143,7 @@ export function GroupDetailPage() {
   const [sections, setSections] = useState<SectionListItem[]>([]);
   const [orgParts, setOrgParts] = useState<PartWithDivisions[]>([]);
   const [sectionPartIds, setSectionPartIds] = useState<string[]>([]);
+  const [sectionPartQuery, setSectionPartQuery] = useState('');
   const [sectionModalOpen, setSectionModalOpen] = useState(false);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionName, setSectionName] = useState('');
@@ -345,10 +351,13 @@ export function GroupDetailPage() {
     await refreshAssignments();
   }
 
+  const visibleSectionParts = filterPartsByName(orgParts, sectionPartQuery);
+
   function resetSectionForm() {
     setEditingSectionId(null);
     setSectionName('');
     setSectionPartIds([]);
+    setSectionPartQuery('');
     setSectionError(null);
   }
 
@@ -360,6 +369,7 @@ export function GroupDetailPage() {
   async function openEditSectionModal(section: Section) {
     setEditingSectionId(section.id);
     setSectionName(section.name);
+    setSectionPartQuery('');
     setSectionError(null);
     setSectionModalOpen(true);
 
@@ -1098,7 +1108,7 @@ export function GroupDetailPage() {
                             <input
                               type="text"
                               readOnly
-                              value={`${window.location.origin}/convite/${invite.token}`}
+                              value={publicUrl(`/convite/${invite.token}`)}
                               className="min-w-0 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-muted"
                             />
                           )}
@@ -1240,8 +1250,23 @@ export function GroupDetailPage() {
               <p className="text-muted">
                 Selecione as partes que pertencem a este naipe. Usado para validar atribuições de músicos.
               </p>
-              <ul className="flex flex-col gap-2 rounded-lg border border-border bg-bg p-3">
-                {orgParts.map((part) => (
+              {shouldShowPartFilter(orgParts.length) && (
+                <div className="flex items-center gap-2">
+                  <PartFilterInput value={sectionPartQuery} onChange={setSectionPartQuery} />
+                  {sectionPartIds.length > 0 && (
+                    <span className="shrink-0 text-xs text-muted">
+                      {sectionPartIds.length === 1
+                        ? '1 marcada'
+                        : `${sectionPartIds.length} marcadas`}
+                    </span>
+                  )}
+                </div>
+              )}
+              <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-bg p-3">
+                {visibleSectionParts.length === 0 && (
+                  <li className="text-muted">Nenhuma parte encontrada.</li>
+                )}
+                {visibleSectionParts.map((part) => (
                   <li key={part.id}>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -1322,19 +1347,15 @@ export function GroupDetailPage() {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-text">Parte (opcional)</span>
-            <select
+            <PartSelect
+              panel="inline"
               value={assignmentForm.partId}
-              onChange={(e) =>
-                setAssignmentForm((prev) => ({ ...prev, partId: e.target.value }))
-              }
+              onChange={(partId) => setAssignmentForm((prev) => ({ ...prev, partId }))}
+              options={partsForAssignment}
+              emptyLabel="Nenhuma"
               disabled={assignmentForm.sectionId !== '' && partsForAssignment.length === 0}
               className="rounded-lg border border-border bg-bg px-3 py-2 text-text disabled:opacity-50"
-            >
-              <option value="">Nenhuma</option>
-              {partsForAssignment.map((part) => (
-                <option key={part.id} value={part.id}>{part.name}</option>
-              ))}
-            </select>
+            />
             {assignmentForm.sectionId && partsForAssignment.length === 0 && (
               <p className="text-xs text-muted">
                 Este naipe não tem partes configuradas. Edite o naipe no grupo para adicionar partes.
@@ -1453,21 +1474,15 @@ export function GroupDetailPage() {
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-text">Parte (opcional)</span>
-            <select
+            <PartSelect
+              panel="inline"
               value={addMusicianForm.partId}
-              onChange={(e) =>
-                setAddMusicianForm((prev) => ({ ...prev, partId: e.target.value }))
-              }
+              onChange={(partId) => setAddMusicianForm((prev) => ({ ...prev, partId }))}
+              options={partsForAddMusician}
+              emptyLabel="Nenhuma"
               disabled={addMusicianForm.sectionId !== '' && partsForAddMusician.length === 0}
               className="rounded-lg border border-border bg-bg px-3 py-2 text-text disabled:opacity-50"
-            >
-              <option value="">Nenhuma</option>
-              {partsForAddMusician.map((part) => (
-                <option key={part.id} value={part.id}>
-                  {part.name}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-text">Papel</span>

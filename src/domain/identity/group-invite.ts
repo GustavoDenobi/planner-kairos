@@ -7,7 +7,7 @@ export type GroupInvite = {
   revokedAt: Date | null;
   redeemedAt: Date | null;
   redeemedByUserId: string | null;
-  createdByUserId: string;
+  createdByUserId: string | null;
 };
 
 import type { OrganizationRules } from './legal-documents';
