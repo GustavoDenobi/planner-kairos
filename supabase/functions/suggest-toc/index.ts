@@ -11,9 +11,11 @@
 //   413 { error: 'too_large' }
 //   429 { error: 'rate_limited' }
 //   500 { error: 'not_configured' | 'ai_failed' | 'internal_error' }
+//   503 { error: 'ai_busy' }               -- Gemini overloaded even after retries
 //
 // Nothing is saved here: the client shows the suggestions as a draft that the teacher reviews.
-// Secrets: GEMINI_API_KEY (required), GEMINI_MODEL (optional, default below).
+// Secrets: GEMINI_API_KEY (required), GEMINI_MODEL (optional, default below),
+// GEMINI_FALLBACK_MODEL (optional: tried when the main model stays overloaded).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { consumeRateLimit } from '../_shared/rate-limit.ts';
 
@@ -62,6 +64,12 @@ For each lesson:
 - lesson_number: the printed lesson number, when there is one.
 - pdf_page: the 1-based page index inside this PDF file where the lesson starts (not the printed page number).
 - title_center_1000: [y, x] of the center of the lesson title on that page, normalized to 0-1000, with y measured from the top.`;
+
+/** Gemini answers 429/5xx when overloaded ("high demand"); those are worth retrying. */
+const RETRYABLE_STATUSES = new Set([429, 500, 503, 504]);
+const RETRY_DELAYS_MS = [0, 2000, 5000];
+
+class GeminiBusyError extends Error {}
 
 type GeminiLesson = {
   lesson_title?: unknown;
@@ -199,7 +207,11 @@ async function uploadToGemini(apiKey: string, bytes: Uint8Array<ArrayBuffer>): P
   return { name: file.name, uri: file.uri };
 }
 
-async function suggestLessons(apiKey: string, model: string, bytes: Uint8Array<ArrayBuffer>) {
+async function suggestLessons(
+  apiKey: string,
+  models: string[],
+  bytes: Uint8Array<ArrayBuffer>,
+) {
   let uploadedName: string | null = null;
   try {
     let pdfPart: Record<string, unknown>;
@@ -211,25 +223,50 @@ async function suggestLessons(apiKey: string, model: string, bytes: Uint8Array<A
       pdfPart = { file_data: { mime_type: 'application/pdf', file_uri: uploaded.uri } };
     }
 
-    const response = await fetch(`${GEMINI_BASE}/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [pdfPart, { text: PROMPT }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: 'minimal' },
-          mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
-        },
-      }),
+    const requestBody = JSON.stringify({
+      contents: [{ role: 'user', parts: [pdfPart, { text: PROMPT }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
+        thinkingConfig: { thinkingLevel: 'minimal' },
+        mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+      },
     });
-    const body = (await response.json().catch(() => null)) as {
+
+    type GeminiBody = {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
       error?: { message?: string };
     } | null;
-    if (!response.ok) {
-      throw new Error(`gemini_${response.status}: ${body?.error?.message ?? 'unknown'}`);
+    let body: GeminiBody = null;
+    let lastBusy = '';
+    attempts: for (const candidateModel of models) {
+      for (const delay of RETRY_DELAYS_MS) {
+        if (delay > 0) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+        const response = await fetch(
+          `${GEMINI_BASE}/v1beta/models/${candidateModel}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+            body: requestBody,
+          },
+        );
+        const responseBody = (await response.json().catch(() => null)) as GeminiBody;
+        if (response.ok) {
+          body = responseBody;
+          break attempts;
+        }
+        const detail = `${candidateModel} ${response.status}: ${responseBody?.error?.message ?? 'unknown'}`;
+        if (!RETRYABLE_STATUSES.has(response.status)) {
+          throw new Error(`gemini_${detail}`);
+        }
+        lastBusy = detail;
+        console.warn('suggest-toc retry', detail);
+      }
+    }
+    if (!body) {
+      throw new GeminiBusyError(lastBusy);
     }
 
     const text = (body?.candidates?.[0]?.content?.parts ?? [])
@@ -264,7 +301,11 @@ Deno.serve(async (req) => {
     if (!apiKey) {
       return jsonResponse({ error: 'not_configured' }, 500);
     }
-    const model = Deno.env.get('GEMINI_MODEL') || DEFAULT_MODEL;
+    const fallbackModel = Deno.env.get('GEMINI_FALLBACK_MODEL');
+    const models = [Deno.env.get('GEMINI_MODEL') || DEFAULT_MODEL];
+    if (fallbackModel && !models.includes(fallbackModel)) {
+      models.push(fallbackModel);
+    }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -344,9 +385,13 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const lessons = await suggestLessons(apiKey, model, bytes);
+      const lessons = await suggestLessons(apiKey, models, bytes);
       return jsonResponse({ lessons });
     } catch (error) {
+      if (error instanceof GeminiBusyError) {
+        console.error('suggest-toc busy', error.message);
+        return jsonResponse({ error: 'ai_busy' }, 503);
+      }
       console.error('suggest-toc', error instanceof Error ? error.message : error);
       return jsonResponse({ error: 'ai_failed' }, 500);
     }

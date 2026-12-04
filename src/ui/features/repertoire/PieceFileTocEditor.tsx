@@ -37,6 +37,8 @@ const TOC_SUGGESTION_ERRORS: Record<string, string> = {
   not_a_pdf: 'Só dá para sugerir lições para arquivos PDF.',
   too_large: 'O PDF é grande demais para a análise automática (máximo de 50 MB).',
   rate_limited: 'Muitas análises seguidas. Tente de novo em alguns minutos.',
+  ai_busy:
+    'O serviço de IA está sobrecarregado neste momento. Tente de novo em alguns minutos ou adicione as lições manualmente.',
   not_configured: 'A sugestão de lições ainda não está configurada no servidor.',
   not_authenticated: 'Sua sessão expirou. Entre de novo para continuar.',
 };

@@ -17,6 +17,8 @@ export type TocSuggestionError =
   | 'not_a_pdf'
   | 'too_large'
   | 'rate_limited'
+  /** O serviço de IA está sobrecarregado; costuma passar em alguns minutos. */
+  | 'ai_busy'
   | 'not_configured'
   | 'not_authenticated'
   | 'suggestion_failed';

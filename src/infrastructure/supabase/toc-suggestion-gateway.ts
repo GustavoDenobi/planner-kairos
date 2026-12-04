@@ -12,6 +12,7 @@ const KNOWN_ERRORS: readonly TocSuggestionError[] = [
   'not_a_pdf',
   'too_large',
   'rate_limited',
+  'ai_busy',
   'not_configured',
   'not_authenticated',
 ];

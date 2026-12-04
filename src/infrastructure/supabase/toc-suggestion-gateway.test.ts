@@ -41,6 +41,10 @@ describe('mapTocSuggestionResponse', () => {
       ok: false,
       error: 'rate_limited',
     });
+    expect(mapTocSuggestionResponse({ error: 'ai_busy' })).toEqual({
+      ok: false,
+      error: 'ai_busy',
+    });
     expect(mapTocSuggestionResponse({ error: 'ai_failed' })).toEqual({
       ok: false,
       error: 'suggestion_failed',
