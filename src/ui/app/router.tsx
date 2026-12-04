@@ -136,6 +136,8 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/', element: <HomeRedirect /> },
+      // Entrada do app: a landing (site/index.html) manda usuários logados para cá.
+      { path: '/inicio', element: <HomeRedirect /> },
       { path: '*', element: <HomeRedirect /> },
     ],
   },

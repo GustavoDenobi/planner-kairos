@@ -1,5 +1,5 @@
 import type * as pdfjs from 'pdfjs-dist';
-import type { PdfAnnotation, PdfNavigationShortcut, PieceFileTocEntry, ReadingPlaylistItemDetail } from '@/domain/repertoire';
+import type { PdfAnnotation, PdfNavigationShortcut, PieceFileOpenFailure, PieceFileTocEntry, ReadingPlaylistItemDetail } from '@/domain/repertoire';
 import type {
   AnnotationReadingOptions,
   AnnotationViewerContext,
@@ -56,12 +56,12 @@ export async function loadPlaylistItemData(
     abortSignal,
   );
 
-  if (pdfLoad.error === 'aborted') {
+  if (pdfLoad.aborted) {
     return null;
   }
 
   if (!pdfLoad.pdfDocument) {
-    return null;
+    throw new PlaylistItemOpenError(pdfLoad.failure ?? { reason: 'unknown' });
   }
 
   const resolvedViewer = readViewer(viewer);
@@ -111,6 +111,17 @@ export async function loadPlaylistItemData(
   };
 }
 
+/** A partitura do item não abriu; `failure` diz por quê. */
+export class PlaylistItemOpenError extends Error {
+  readonly failure: PieceFileOpenFailure;
+
+  constructor(failure: PieceFileOpenFailure) {
+    super(`playlist_item_open_failed:${failure.reason}`);
+    this.name = 'PlaylistItemOpenError';
+    this.failure = failure;
+  }
+}
+
 type InflightPlaylistLoad = {
   promise: Promise<CachedPlaylistItem | null>;
   signal?: AbortSignal;
@@ -120,6 +131,12 @@ type InflightPlaylistLoad = {
 export class PlaylistItemCache {
   private readonly entries = new Map<number, CachedPlaylistItem>();
   private readonly inflight = new Map<number, InflightPlaylistLoad>();
+  private readonly failures = new Map<number, PieceFileOpenFailure>();
+
+  /** Motivo da última falha ao abrir o item (null se abriu ou não falhou). */
+  failureFor(index: number): PieceFileOpenFailure | null {
+    return this.failures.get(index) ?? null;
+  }
 
   get(index: number): CachedPlaylistItem | undefined {
     return this.entries.get(index);
@@ -159,6 +176,7 @@ export class PlaylistItemCache {
     }
 
     const generation = (pending?.generation ?? 0) + 1;
+    this.failures.delete(index);
     const promise = loader()
       .then((result) => {
         if (this.inflight.get(index)?.generation !== generation) {
@@ -170,9 +188,13 @@ export class PlaylistItemCache {
         }
         return result;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (this.inflight.get(index)?.generation === generation) {
           this.inflight.delete(index);
+          this.failures.set(
+            index,
+            error instanceof PlaylistItemOpenError ? error.failure : { reason: 'unknown' },
+          );
         }
         return null;
       });

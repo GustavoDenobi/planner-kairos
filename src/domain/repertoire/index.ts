@@ -300,3 +300,17 @@ export type {
   RepertoireReportPieceRow,
   RepertoireReportSummary,
 } from './repertoire-report';
+export {
+  PIECE_FILE_ACCESS_DENIAL_REASONS,
+  failureFromAccessExplanation,
+  isPieceFileAccessDenial,
+  isPieceFileAccessExplanationReason,
+} from './file-open-failure';
+export type {
+  PieceFileAccessDenialReason,
+  PieceFileAccessExplanation,
+  PieceFileAccessExplanationReason,
+  PieceFileOpenFailure,
+  PieceFileOpenFailureReason,
+  PieceFileTechnicalFailureReason,
+} from './file-open-failure';

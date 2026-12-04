@@ -2817,6 +2817,18 @@ export type Database = {
         }[]
       }
       current_musician_id: { Args: { p_org_id: string }; Returns: string }
+      explain_piece_file_access: {
+        Args: {
+          p_organization_id: string
+          p_piece_file_id: string
+          p_piece_id: string
+        }
+        Returns: {
+          file_part_names: string[]
+          my_part_names: string[]
+          reason: string
+        }[]
+      }
       get_invite_preview: {
         Args: { p_token: string }
         Returns: {

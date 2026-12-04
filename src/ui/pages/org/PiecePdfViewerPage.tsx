@@ -12,12 +12,11 @@ import {
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackLink } from '@/ui/components/BackButton';
+import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenErrorPanel';
 import { PdfViewer, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
 import { DirectedAnnotationSetModal } from '@/ui/features/repertoire/DirectedAnnotationSetModal';
 import { DirectedAnnotationSetManageModal } from '@/ui/features/repertoire/DirectedAnnotationSetManageModal';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
-import { repertoireErrorMessage } from '@/ui/features/repertoire/repertoire-labels';
 import { resolvePdfDocument, revokePdfObjectUrl } from '@/ui/features/repertoire/pdf-load';
 import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
 import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
@@ -35,7 +34,7 @@ import { PieceAudioPickerModal } from '@/ui/features/repertoire/PieceAudioPicker
 import { PdfViewerInlineAudioBar } from '@/ui/features/repertoire/PdfViewerInlineAudioBar';
 import { loadPieceViewerAudioContext } from '@/ui/features/repertoire/piece-viewer-audio';
 import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-piece-access-for-viewer';
-import type { PieceDetail } from '@/domain/repertoire';
+import type { PieceDetail, PieceFileOpenFailure } from '@/domain/repertoire';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { ReaderScoreHeading } from '@/ui/features/repertoire/ReaderScoreHeading';
 import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
@@ -86,7 +85,8 @@ export function PiecePdfViewerPage() {
   const { progress: readerLoadProgress, reportDownloadProgress, completeProgress } =
     useHybridLoadProgress(isLoading);
   useLoadingBar('piece-pdf-viewer', isLoading);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<PieceFileOpenFailure | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [isCachedLocally, setIsCachedLocally] = useState(false);
   const [allowFileDownload, setAllowFileDownload] = useState(true);
   const [pieceDetail, setPieceDetail] = useState<PieceDetail | null>(null);
@@ -213,7 +213,7 @@ export function PiecePdfViewerPage() {
 
     if (!organizationId) {
       setIsLoading(false);
-      setError('Organização não encontrada. Volte e selecione outra organização.');
+      setFailure({ reason: 'not_member' });
       return;
     }
 
@@ -231,7 +231,7 @@ export function PiecePdfViewerPage() {
 
     async function load() {
       setIsLoading(true);
-      setError(null);
+      setFailure(null);
       setFile(null);
       setPieceDetail(null);
       setDownloadUrl(null);
@@ -255,22 +255,12 @@ export function PiecePdfViewerPage() {
         return;
       }
 
-      if (pdfLoad.error === 'aborted') {
+      if (pdfLoad.aborted) {
         return;
       }
 
-      if (pdfLoad.error === 'offline_not_cached') {
-        setError('Partitura não disponível offline. Toque em "Manter no dispositivo" com conexão ativa.');
-        setIsLoading(false);
-        return;
-      }
-
-      if (pdfLoad.error || !pdfLoad.pdfDocument) {
-        setError(
-          pdfLoad.error === 'not_found'
-            ? 'Arquivo não encontrado nesta obra. Volte à obra e escolha outra partitura.'
-            : repertoireErrorMessage(pdfLoad.error ?? 'load_failed'),
-        );
+      if (pdfLoad.failure || !pdfLoad.pdfDocument) {
+        setFailure(pdfLoad.failure ?? { reason: 'unknown' });
         setIsLoading(false);
         return;
       }
@@ -283,12 +273,12 @@ export function PiecePdfViewerPage() {
           pieceDetailForAccess = pieceResult.value;
           const found = pieceResult.value.files.find((item) => item.id === currentFileId);
           if (!found) {
-            setError('Arquivo não encontrado nesta obra. Volte à obra e escolha outra partitura.');
+            setFailure({ reason: 'file_not_found' });
             setIsLoading(false);
             return;
           }
           if (found.kind !== 'score') {
-            setError('Este arquivo não é uma partitura PDF. Abra um arquivo do tipo partitura.');
+            setFailure({ reason: 'not_a_score' });
             setIsLoading(false);
             return;
           }
@@ -438,6 +428,7 @@ export function PiecePdfViewerPage() {
     userId,
     reportDownloadProgress,
     completeProgress,
+    reloadNonce,
   ]);
 
   useEffect(() => {
@@ -1104,18 +1095,17 @@ export function PiecePdfViewerPage() {
     );
   }
 
-  if (error || !file || !preloadedPdf) {
+  if (failure || !file || !preloadedPdf) {
     return (
-      <ReaderLayout title="Erro" backTo={detailPath}>
-        <div className="space-y-4 p-4">
-          <p className="text-sm text-red-600">{error ?? 'Não foi possível abrir o arquivo.'}</p>
-          <BackLink
-            fallbackTo={detailPath}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Voltar para a obra
-          </BackLink>
-        </div>
+      <ReaderLayout title="Partitura indisponível" backTo={detailPath}>
+        <PieceFileOpenErrorPanel
+          failure={failure ?? { reason: 'unknown' }}
+          backTo={detailPath}
+          onRetry={() => {
+            loadedKeyRef.current = null;
+            setReloadNonce((value) => value + 1);
+          }}
+        />
       </ReaderLayout>
     );
   }

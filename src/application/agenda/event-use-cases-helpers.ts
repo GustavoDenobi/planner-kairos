@@ -16,14 +16,90 @@ export type EventWriterContext = {
   musicianGroupIdsByMusicianId: Record<string, string[]>;
 };
 
-export async function loadWriterContext(
+type WriterContextResult = Result<EventWriterContext, 'not_a_member'>;
+
+// Quase todo caso de uso de agenda, prática e anotações começa carregando este
+// contexto (membership, platform admin, músico, assignments). Ele muda pouco, então
+// fica em memória por um curto período. O cache é por instância de repositório:
+// cada conjunto de repositórios (app ou teste) tem o seu.
+// Escritas feitas pelo próprio app chamam invalidateWriterContextCache(); o TTL
+// cobre mudanças feitas por outras pessoas (ex.: admin muda o papel do usuário).
+const WRITER_CONTEXT_TTL_MS = 60_000;
+
+type WriterContextCacheEntry = {
+  generation: number;
+  expiresAt: number;
+  promise: Promise<WriterContextResult>;
+};
+
+const writerContextCache = new WeakMap<AssignmentRepository, Map<string, WriterContextCacheEntry>>();
+let writerContextGeneration = 0;
+
+export function invalidateWriterContextCache(): void {
+  writerContextGeneration += 1;
+}
+
+export function loadWriterContext(
   membershipRepo: MembershipRepository,
   musicianRepo: MusicianRepository,
   assignmentRepo: AssignmentRepository,
   orgRepo: OrganizationRepository,
   organizationId: string,
   userId: string,
-): Promise<Result<EventWriterContext, 'not_a_member'>> {
+): Promise<WriterContextResult> {
+  let byKey = writerContextCache.get(assignmentRepo);
+  if (!byKey) {
+    byKey = new Map();
+    writerContextCache.set(assignmentRepo, byKey);
+  }
+
+  const key = `${organizationId}:${userId}`;
+  const now = Date.now();
+  const cached = byKey.get(key);
+  if (cached && cached.generation === writerContextGeneration && cached.expiresAt > now) {
+    return cached.promise;
+  }
+
+  const entry: WriterContextCacheEntry = {
+    generation: writerContextGeneration,
+    expiresAt: now + WRITER_CONTEXT_TTL_MS,
+    promise: fetchWriterContext(
+      membershipRepo,
+      musicianRepo,
+      assignmentRepo,
+      orgRepo,
+      organizationId,
+      userId,
+    ),
+  };
+  byKey.set(key, entry);
+
+  const cache = byKey;
+  // Só guarda sucesso: "não é membro" e erros são buscados de novo na próxima vez.
+  entry.promise.then(
+    (result) => {
+      if (!result.ok && cache.get(key) === entry) {
+        cache.delete(key);
+      }
+    },
+    () => {
+      if (cache.get(key) === entry) {
+        cache.delete(key);
+      }
+    },
+  );
+
+  return entry.promise;
+}
+
+async function fetchWriterContext(
+  membershipRepo: MembershipRepository,
+  musicianRepo: MusicianRepository,
+  assignmentRepo: AssignmentRepository,
+  orgRepo: OrganizationRepository,
+  organizationId: string,
+  userId: string,
+): Promise<WriterContextResult> {
   const [membership, isPlatformAdmin] = await Promise.all([
     membershipRepo.getByUserAndOrg(organizationId, userId),
     orgRepo.isPlatformAdmin(userId),

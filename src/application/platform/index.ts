@@ -8,7 +8,7 @@ import type {
   PlatformBillingSettings,
   RecordPaymentInput,
 } from '@/domain/platform/billing';
-import type { AccessRole } from '@/domain/identity';
+import { isReservedOrganizationSlug, type AccessRole } from '@/domain/identity';
 import { Result } from '@/domain/shared';
 
 export type PlatformDeps = {
@@ -26,7 +26,13 @@ export function createPlatformUseCases(deps: PlatformDeps) {
       slug: string;
       ownerUserId: string;
       planId: string;
-    }) => wrap(() => deps.platformRepo.createOrganization(input)),
+    }) =>
+      wrap(async () => {
+        if (isReservedOrganizationSlug(input.slug)) {
+          throw new Error('slug_reserved');
+        }
+        return deps.platformRepo.createOrganization(input);
+      }),
     assignOrganizationPlan: (
       organizationId: string,
       planId: string,

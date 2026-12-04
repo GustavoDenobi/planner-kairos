@@ -168,8 +168,284 @@ describe('resolvePieceFileForReading', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toBe('offline_not_cached');
+      expect(result.error).toEqual({ reason: 'offline_not_cached' });
     }
+  });
+
+  it('reports a damaged local copy when offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const fileCache = createFileCache();
+    await fileCache.put({
+      pieceFileId: 'file-1',
+      organizationId: 'org-1',
+      pieceId: 'piece-1',
+      contentHash: 'abc',
+      byteSize: 0,
+      title: 'Score',
+      cachedAt: new Date().toISOString(),
+      blob: new Blob([], { type: 'application/pdf' }),
+    });
+
+    const result = await resolvePieceFileForReading(
+      {} as PieceRepository,
+      {} as PieceFileRepository,
+      {} as FileStorage,
+      fileCache,
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'offline_copy_damaged' } });
+  });
+
+  it('discards the local copy and goes to the server when asked', async () => {
+    const fileCache = createFileCache();
+    const blob = new Blob(['pdf'], { type: 'application/pdf' });
+    await fileCache.put({
+      pieceFileId: 'file-1',
+      organizationId: 'org-1',
+      pieceId: 'piece-1',
+      contentHash: 'abc',
+      byteSize: blob.size,
+      title: 'Score',
+      cachedAt: new Date().toISOString(),
+      blob,
+    });
+    const fileStorage = {
+      getSignedUrl: vi.fn(async () => 'https://files.test/score.pdf'),
+    } as unknown as FileStorage;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      createFileRepo(),
+      fileStorage,
+      fileCache,
+      'org-1',
+      'piece-1',
+      'file-1',
+      { discardLocalCopy: true },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: { source: 'remote', url: 'https://files.test/score.pdf' },
+    });
+    expect(await fileCache.getBlob('file-1')).toBeNull();
+  });
+
+  it('asks the server why the file is hidden when it is not visible', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => null),
+      explainAccess: vi.fn(async () => ({
+        reason: 'file_other_parts' as const,
+        filePartNames: ['Violino 2'],
+        myPartNames: ['Viola'],
+      })),
+    } as unknown as PieceFileRepository;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      {} as FileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { reason: 'file_other_parts', filePartNames: ['Violino 2'], myPartNames: ['Viola'] },
+    });
+    expect(fileRepo.explainAccess).toHaveBeenCalledWith('org-1', 'piece-1', 'file-1');
+  });
+
+  it('explains a hidden piece without querying the file', async () => {
+    const fileRepo = {
+      getById: vi.fn(),
+      explainAccess: vi.fn(async () => ({
+        reason: 'not_in_audience' as const,
+        filePartNames: [],
+        myPartNames: [],
+      })),
+    } as unknown as PieceFileRepository;
+    const pieceRepo = { getById: vi.fn(async () => null) } as unknown as PieceRepository;
+
+    const result = await resolvePieceFileForReading(
+      pieceRepo,
+      fileRepo,
+      {} as FileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.reason).toBe('not_in_audience');
+    }
+    expect(fileRepo.getById).not.toHaveBeenCalled();
+  });
+
+  it('maps an expired session to session_expired', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => null),
+      explainAccess: vi.fn(async () => ({
+        reason: 'not_authenticated' as const,
+        filePartNames: [],
+        myPartNames: [],
+      })),
+    } as unknown as PieceFileRepository;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      {} as FileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'session_expired' } });
+  });
+
+  it('reports a network failure when not even the explanation arrives', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => null),
+      explainAccess: vi.fn(async () => 'unreachable' as const),
+    } as unknown as PieceFileRepository;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      {} as FileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'network' } });
+  });
+
+  it('does not guess a reason when the server cannot explain', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => sampleFile),
+      explainAccess: vi.fn(async () => 'unavailable' as const),
+    } as unknown as PieceFileRepository;
+    const fileStorage = {
+      getSignedUrl: vi.fn(async () => {
+        throw new Error('Object not found');
+      }),
+    } as unknown as FileStorage;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      fileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'unknown' } });
+  });
+
+  it('reports a locked lesson when storage refuses the file', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => sampleFile),
+      explainAccess: vi.fn(async () => ({
+        reason: 'lesson_locked' as const,
+        filePartNames: [],
+        myPartNames: [],
+      })),
+    } as unknown as PieceFileRepository;
+    const fileStorage = {
+      getSignedUrl: vi.fn(async () => {
+        throw new Error('Object not found');
+      }),
+    } as unknown as FileStorage;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      fileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.reason).toBe('lesson_locked');
+    }
+  });
+
+  it('reports a missing object when access is fine but storage has no file', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => sampleFile),
+      explainAccess: vi.fn(async () => ({ reason: 'ok' as const, filePartNames: [], myPartNames: [] })),
+    } as unknown as PieceFileRepository;
+    const fileStorage = {
+      getSignedUrl: vi.fn(async () => {
+        throw new Error('Object not found');
+      }),
+    } as unknown as FileStorage;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      fileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'storage_missing' } });
+  });
+
+  it('reports a network failure when the signed URL request fails with access fine', async () => {
+    const fileRepo = {
+      getById: vi.fn(async () => sampleFile),
+      explainAccess: vi.fn(async () => ({ reason: 'ok' as const, filePartNames: [], myPartNames: [] })),
+    } as unknown as PieceFileRepository;
+    const fileStorage = {
+      getSignedUrl: vi.fn(async () => {
+        throw new Error('Failed to fetch');
+      }),
+    } as unknown as FileStorage;
+
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      fileRepo,
+      fileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'network' } });
+  });
+
+  it('refuses a file that is not a score', async () => {
+    const result = await resolvePieceFileForReading(
+      createPieceRepo(),
+      createFileRepo({ ...sampleFile, kind: 'audio' }),
+      {} as FileStorage,
+      createFileCache(),
+      'org-1',
+      'piece-1',
+      'file-1',
+    );
+
+    expect(result).toEqual({ ok: false, error: { reason: 'not_a_score' } });
   });
 });
 

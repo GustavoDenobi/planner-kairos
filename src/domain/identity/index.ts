@@ -1,4 +1,5 @@
 export type { Organization } from './organization';
+export { RESERVED_ORGANIZATION_SLUGS, isReservedOrganizationSlug } from './organization';
 export type { ThemePreference } from './user-profile';
 export type { UserProfile } from './user-profile';
 export type { Membership, AccessRole } from './membership';

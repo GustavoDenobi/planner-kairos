@@ -10,7 +10,11 @@ vi.mock('@/ui/features/repertoire/pdf-load', () => ({
   openPdfDocument: vi.fn(),
 }));
 
-import { PlaylistItemCache, type CachedPlaylistItem } from './playlist-reader-item-cache';
+import {
+  PlaylistItemCache,
+  PlaylistItemOpenError,
+  type CachedPlaylistItem,
+} from './playlist-reader-item-cache';
 
 function fakeItem(numPages: number): CachedPlaylistItem {
   return {
@@ -75,5 +79,29 @@ describe('PlaylistItemCache', () => {
     expect(calls).toBe(1);
     expect(first).toEqual(fakeItem(1));
     expect(second).toEqual(fakeItem(1));
+  });
+});
+
+describe('PlaylistItemCache failures', () => {
+  it('remembers why an item did not open and clears it on the next load', async () => {
+    const cache = new PlaylistItemCache();
+
+    const failed = await cache.load(0, async () => {
+      throw new PlaylistItemOpenError({ reason: 'lesson_locked' });
+    });
+    expect(failed).toBeNull();
+    expect(cache.failureFor(0)).toEqual({ reason: 'lesson_locked' });
+
+    const opened = await cache.load(0, async () => fakeItem(2));
+    expect(opened).toEqual(fakeItem(2));
+    expect(cache.failureFor(0)).toBeNull();
+  });
+
+  it('records unexpected errors as unknown', async () => {
+    const cache = new PlaylistItemCache();
+    await cache.load(3, async () => {
+      throw new Error('boom');
+    });
+    expect(cache.failureFor(3)).toEqual({ reason: 'unknown' });
   });
 });

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { inviteOgPlugin } from './src/og/inviteOgPlugin';
 import { pdfjsAssetsPlugin } from './vite.pdfjs-assets';
+import { landingEntryPlugin } from './vite.landing';
 
 const pwaManifest = JSON.parse(
   readFileSync(path.resolve(__dirname, 'public/manifest.webmanifest'), 'utf-8'),
@@ -24,6 +25,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       ...(isNative ? [] : [inviteOgPlugin(env)]),
       pdfjsAssetsPlugin(),
+      ...(isNative ? [] : [landingEntryPlugin()]),
       VitePWA({
         // No app nativo o código vem embutido e é atualizado pela loja.
         // `disable` mantém o módulo virtual `virtual:pwa-register` (vira no-op).
@@ -39,11 +41,21 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,webmanifest,wasm}'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-          navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/pdfjs\//],
+          // No build web o app é `app.html`; `index.html` é a landing pública (site/index.html).
+          navigateFallback: 'app.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/pdfjs\//, /^\/$/, /^\/site\//],
         },
       }),
     ],
+    build: {
+      rollupOptions: {
+        // A landing pública só existe na web; o bundle nativo leva apenas o app.
+        input: {
+          app: path.resolve(__dirname, 'index.html'),
+          ...(isNative ? {} : { site: path.resolve(__dirname, 'site/index.html') }),
+        } as Record<string, string>,
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),

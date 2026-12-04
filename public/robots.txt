@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /orgs
+Disallow: /conta
+Disallow: /convite/
+Disallow: /reivindicar/
+Disallow: /reaceitar-termos
+Disallow: /auth/
+Disallow: /inicio
+Disallow: /app.html
+Disallow: /api/
+
+Sitemap: https://planner.d9digital.com/sitemap.xml

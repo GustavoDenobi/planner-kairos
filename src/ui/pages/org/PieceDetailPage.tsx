@@ -43,6 +43,7 @@ import {
   resolvePdfDocument,
   revokePdfObjectUrl,
 } from '@/ui/features/repertoire/pdf-load';
+import { describePieceFileOpenFailure } from '@/ui/features/repertoire/file-open-failure-labels';
 import { PartLinkChecklist } from '@/ui/features/repertoire/PartLinkChecklist';
 import {
   PieceFileUploadEntries,
@@ -606,18 +607,14 @@ export function PieceDetailPage() {
 
     const pdfLoad = await resolvePdfDocument(offline, org.id, piece.id, file.id);
 
-    if (pdfLoad.error === 'offline_not_cached') {
-      setError('Partitura não disponível offline. Toque em "Manter no dispositivo" com conexão ativa.');
+    if (pdfLoad.aborted) {
       setPrintingFileId(null);
       return;
     }
 
-    if (pdfLoad.error || !pdfLoad.pdfDocument) {
-      setError(
-        pdfLoad.error === 'not_found'
-          ? 'Arquivo não encontrado.'
-          : repertoireErrorMessage(pdfLoad.error ?? 'load_failed'),
-      );
+    if (pdfLoad.failure || !pdfLoad.pdfDocument) {
+      const copy = describePieceFileOpenFailure(pdfLoad.failure ?? { reason: 'unknown' });
+      setError(`${copy.title}. ${copy.nextStep}`);
       setPrintingFileId(null);
       return;
     }

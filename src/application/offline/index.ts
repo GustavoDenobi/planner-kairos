@@ -73,6 +73,7 @@ import {
   getFileOfflineStatus,
   removeCachedPieceFile,
   resolvePieceFileForReading,
+  type ResolvePieceFileForReadingOptions,
 } from './file-cache-use-cases';
 import {
   cacheReadingPlaylistForOffline,
@@ -230,6 +231,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
       organizationId: string,
       pieceId: string,
       fileId: string,
+      options?: ResolvePieceFileForReadingOptions,
     ) =>
       resolvePieceFileForReading(
         deps.pieceRepo,
@@ -239,6 +241,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         organizationId,
         pieceId,
         fileId,
+        options,
       ),
 
     listAnnotationsForReading: (

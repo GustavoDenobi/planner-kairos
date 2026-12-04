@@ -20,6 +20,7 @@ export function platformErrorMessage(error: string): string {
     not_authenticated: 'Sessão expirada. Faça login novamente.',
     invalid_input: 'Preencha os campos obrigatórios.',
     slug_taken: 'Este identificador (slug) já está em uso.',
+    slug_reserved: 'Este identificador (slug) é reservado pelo sistema. Escolha outro.',
     owner_not_found: 'Usuário owner não encontrado.',
     plan_not_found: 'Plano não encontrado.',
     org_not_found: 'Organização não encontrada.',

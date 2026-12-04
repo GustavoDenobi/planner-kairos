@@ -35,7 +35,7 @@ function getSiteOrigin(req: VercelRequest): string {
 }
 
 async function fetchIndexHtml(siteOrigin: string): Promise<string | null> {
-  const response = await fetch(`${siteOrigin}/index.html`);
+  const response = await fetch(`${siteOrigin}/app.html`);
   if (!response.ok) {
     return null;
   }

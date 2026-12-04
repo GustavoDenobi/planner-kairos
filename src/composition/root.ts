@@ -1,4 +1,4 @@
-import { createAgendaUseCases } from '@/application/agenda';
+import { createAgendaUseCases, invalidateWriterContextCache } from '@/application/agenda';
 import { createOfflineUseCases } from '@/application/offline';
 import { createRepertoireUseCases } from '@/application/repertoire';
 import { createEnsembleUseCases } from '@/application/ensemble';
@@ -44,21 +44,53 @@ import { createPracticeTaskRepository } from '@/infrastructure/supabase/practice
 import { createOfflineStorage } from '@/infrastructure/pwa';
 import { createDevicePlatform } from '@/infrastructure/device/device-platform';
 
+// Depois de uma escrita que muda papéis, músicos ou assignments, o contexto de
+// escrita guardado em memória (loadWriterContext) deixa de valer.
+function invalidatingWriterContext<T extends object, K extends keyof T>(repo: T, methods: K[]): T {
+  const wrapped = { ...repo };
+  for (const method of methods) {
+    const original = repo[method];
+    if (typeof original !== 'function') {
+      continue;
+    }
+    wrapped[method] = (async (...args: unknown[]) => {
+      try {
+        return await original.apply(repo, args);
+      } finally {
+        invalidateWriterContextCache();
+      }
+    }) as T[K];
+  }
+  return wrapped;
+}
+
 export function createAppServices() {
   const auth = createAuthGateway();
   const profileRepo = createProfileRepository();
   const orgRepo = createOrganizationRepository();
-  const membershipRepo = createMembershipRepository();
+  const membershipRepo = invalidatingWriterContext(createMembershipRepository(), [
+    'grantAdmin',
+    'revokeAdmin',
+  ]);
   const legalRepo = createLegalAcceptanceRepository();
-  const inviteRepo = createGroupInviteRepository();
-  const musicianClaimRepo = createMusicianClaimRepository();
+  const inviteRepo = invalidatingWriterContext(createGroupInviteRepository(), ['redeem']);
+  const musicianClaimRepo = invalidatingWriterContext(createMusicianClaimRepository(), ['claim']);
   const recoveryGateway = createPasswordRecoveryGateway();
   const fileStorage = createFileStorage();
-  const groupRepo = createGroupRepository();
-  const musicianRepo = createMusicianRepository();
+  const groupRepo = invalidatingWriterContext(createGroupRepository(), ['delete']);
+  const musicianRepo = invalidatingWriterContext(createMusicianRepository(), [
+    'create',
+    'update',
+    'merge',
+    'delete',
+  ]);
   const partRepo = createPartRepository();
   const sectionRepo = createSectionRepository();
-  const assignmentRepo = createAssignmentRepository();
+  const assignmentRepo = invalidatingWriterContext(createAssignmentRepository(), [
+    'create',
+    'update',
+    'remove',
+  ]);
   const categoryRepo = createPieceCategoryRepository();
   const themeRepo = createPieceThemeRepository();
   const pieceRepo = createPieceRepository();

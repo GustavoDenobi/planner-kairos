@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useReaderPracticeTaskUi } from '@/ui/features/practice/useReaderPracticeTaskUi';
 
-import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePdfNavigationShortcutInput, PdfAnnotation, PdfNavigationShortcut, PieceDetail, PieceFileTocEntry, PieceFileWithLinks, ReadingPlaylistDetail, UpdateAnnotationSetInput, UpdatePdfNavigationShortcutInput, AnnotationSet } from '@/domain/repertoire';
+import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePdfNavigationShortcutInput, PdfAnnotation, PdfNavigationShortcut, PieceDetail, PieceFileOpenFailure, PieceFileTocEntry, PieceFileWithLinks, ReadingPlaylistDetail, UpdateAnnotationSetInput, UpdatePdfNavigationShortcutInput, AnnotationSet } from '@/domain/repertoire';
 
 import {
   annotationSetAudienceFingerprint,
@@ -72,6 +72,8 @@ import {
 } from '@/ui/features/repertoire/playlist-reader-item-cache';
 
 import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
+
+import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenErrorPanel';
 
 import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
 
@@ -275,6 +277,8 @@ export function ReadingPlaylistReaderPage() {
   useLoadingBar('reading-playlist-reader', isLoadingPlaylist || isLoadingItem);
 
   const [error, setError] = useState<string | null>(null);
+
+  const [itemFailure, setItemFailure] = useState<PieceFileOpenFailure | null>(null);
 
   const [skipUnavailable, setSkipUnavailable] = useState(false);
 
@@ -692,6 +696,8 @@ export function ReadingPlaylistReaderPage() {
 
       const loadId = ++activeItemLoadRef.current;
 
+      setItemFailure(null);
+
       itemLoadAbortRef.current?.abort();
 
       const abortController = new AbortController();
@@ -817,13 +823,11 @@ export function ReadingPlaylistReaderPage() {
 
         setSkipUnavailable(false);
 
-        setError(
+        setItemFailure(
 
-          online
+          itemCacheRef.current.failureFor(index) ??
 
-            ? 'Não foi possível abrir esta partitura. Verifique a conexão e tente novamente.'
-
-            : 'Não foi possível abrir a partitura salva neste dispositivo.',
+            (online ? { reason: 'unknown' } : { reason: 'offline_not_cached' }),
 
         );
 
@@ -2445,6 +2449,54 @@ export function ReadingPlaylistReaderPage() {
 
 
 
+  if (itemFailure && playlist && currentItem && !error) {
+
+    const nextAvailableIndex = findNextAvailableIndex(playlist, itemIndex);
+
+    return (
+
+      <ReaderLayout title={currentItem.fileTitle} backTo={backTo} subtitle={playlist.name}>
+
+        <PieceFileOpenErrorPanel
+
+          failure={itemFailure}
+
+          backTo={backTo}
+
+          backLabel="Voltar"
+
+          onRetry={() => void loadItemAtIndex(itemIndex)}
+
+          extraActions={
+
+            nextAvailableIndex !== null ? (
+
+              <button
+
+                type="button"
+
+                onClick={() => goToItem(nextAvailableIndex)}
+
+                className="rounded-lg border border-border bg-bg px-4 py-2 text-sm font-medium text-text shadow-sm hover:bg-surface"
+
+              >
+
+                Próxima partitura
+
+              </button>
+
+            ) : null
+
+          }
+
+        />
+
+      </ReaderLayout>
+
+    );
+
+  }
+
   if (error || !playlist || !currentItem) {
 
     return (
@@ -2491,57 +2543,47 @@ export function ReadingPlaylistReaderPage() {
 
       >
 
-        <div className="space-y-4 p-4">
+        <PieceFileOpenErrorPanel
 
-          <p className="text-sm text-muted">
+          failure={{ reason: currentItem.pieceDeleted ? 'piece_deleted' : 'file_not_found' }}
 
-            Esta partitura não está disponível (obra removida ou arquivo indisponível).
+          backTo={backTo}
 
-          </p>
+          backLabel="Voltar"
 
-          {findNextAvailableIndex(playlist, itemIndex) !== null ? (
+          extraActions={
 
-            <button
+            findNextAvailableIndex(playlist, itemIndex) !== null ? (
 
-              type="button"
+              <button
 
-              onClick={() => {
+                type="button"
 
-                const nextIndex = findNextAvailableIndex(playlist, itemIndex);
+                onClick={() => {
 
-                if (nextIndex !== null) {
+                  const nextIndex = findNextAvailableIndex(playlist, itemIndex);
 
-                  goToItem(nextIndex);
+                  if (nextIndex !== null) {
 
-                }
+                    goToItem(nextIndex);
 
-              }}
+                  }
 
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"
+                }}
 
-            >
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-sm hover:opacity-90"
 
-              Próxima obra
+              >
 
-            </button>
+                Próxima partitura
 
-          ) : (
+              </button>
 
-            <BackLink
+            ) : null
 
-              fallbackTo={backTo}
+          }
 
-              className="text-sm font-medium text-primary hover:underline"
-
-            >
-
-              Voltar
-
-            </BackLink>
-
-          )}
-
-        </div>
+        />
 
       </ReaderLayout>
 

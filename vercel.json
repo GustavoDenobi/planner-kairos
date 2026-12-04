@@ -1,6 +1,6 @@
 {
   "rewrites": [
     { "source": "/convite/:token", "destination": "/api/convite/:token" },
-    { "source": "/((?!assets/|api/).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|api/|site/).*)", "destination": "/app.html" }
   ]
 }

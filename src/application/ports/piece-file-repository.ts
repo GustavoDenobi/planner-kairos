@@ -1,4 +1,9 @@
-import type { PieceFileKind, PieceFilePartLink, PieceFileWithLinks } from '@/domain/repertoire';
+import type {
+  PieceFileAccessExplanation,
+  PieceFileKind,
+  PieceFilePartLink,
+  PieceFileWithLinks,
+} from '@/domain/repertoire';
 
 export type CreatePieceFileInput = {
   id: string;
@@ -46,4 +51,14 @@ export type PieceFileRepository = {
     orderedFileIds: string[],
   ): Promise<PieceFileWithLinks[]>;
   remove(organizationId: string, pieceId: string, fileId: string): Promise<PieceFileWithLinks | null>;
+  /**
+   * Por que o usuário atual não abre este arquivo.
+   * `unreachable`: a consulta não chegou ao servidor (sem conexão).
+   * `unavailable`: o servidor respondeu com erro (ex.: função ainda não criada).
+   */
+  explainAccess(
+    organizationId: string,
+    pieceId: string,
+    fileId: string,
+  ): Promise<PieceFileAccessExplanation | 'unreachable' | 'unavailable'>;
 };

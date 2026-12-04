@@ -1,5 +1,6 @@
 import type { CreatePieceFileInput, PieceFileRepository, UpdatePieceFileInput } from '@/application/ports/piece-file-repository';
 import type { PieceFilePartLink, PieceFileWithLinks } from '@/domain/repertoire';
+import { isPieceFileAccessExplanationReason } from '@/domain/repertoire';
 import { supabase } from './client';
 
 const FILE_COLUMNS =
@@ -324,6 +325,37 @@ export function createPieceFileRepository(): PieceFileRepository {
       }
 
       return existing;
+    },
+
+    async explainAccess(organizationId, pieceId, fileId) {
+      const { data, error } = await supabase.rpc('explain_piece_file_access', {
+        p_organization_id: organizationId,
+        p_piece_id: pieceId,
+        p_piece_file_id: fileId,
+      });
+
+      if (error) {
+        // Token rejeitado pelo servidor: a sessão expirou.
+        if (error.code === 'PGRST301' || error.code === 'PGRST303' || /jwt/i.test(error.message)) {
+          return { reason: 'not_authenticated', filePartNames: [], myPartNames: [] };
+        }
+        // Sem código do PostgREST: a requisição nem chegou ao servidor.
+        if (!error.code && /fetch|network|load failed/i.test(error.message)) {
+          return 'unreachable';
+        }
+        return 'unavailable';
+      }
+
+      const row = data?.[0];
+      if (!row || !isPieceFileAccessExplanationReason(row.reason)) {
+        return 'unavailable';
+      }
+
+      return {
+        reason: row.reason,
+        filePartNames: row.file_part_names ?? [],
+        myPartNames: row.my_part_names ?? [],
+      };
     },
   };
 }

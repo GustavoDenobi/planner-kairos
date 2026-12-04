@@ -111,7 +111,7 @@ export function LoginPage() {
           className="mx-auto mb-3 h-16 w-16"
         />
         <h1 className="font-brand text-2xl font-bold text-text">Planner Musical</h1>
-        <p className="mt-1 text-sm text-muted">Gestão de repertório e agenda</p>
+        <p className="mt-1 text-sm text-muted">Gestão de músicos, repertório, agenda e instrumentos</p>
       </div>
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>

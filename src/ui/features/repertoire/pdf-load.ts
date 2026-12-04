@@ -1,7 +1,12 @@
 import type { OfflineUseCases } from '@/application/offline';
 import { OFFLINE_SIZE_WARNING_BYTES } from '@/application/offline/types';
 import type { ResolvedPieceFile } from '@/application/offline';
+import type { PieceFileOpenFailure } from '@/domain/repertoire';
 import type { PdfDownloadProgressHandler } from '@/ui/features/repertoire/hybrid-load-progress';
+import {
+  classifyPdfLoadError,
+  isPdfReaderSupported,
+} from '@/ui/features/repertoire/pdf-load-errors';
 import * as pdfjs from 'pdfjs-dist';
 
 const pdfjsAssetBase = `${import.meta.env.BASE_URL}pdfjs/`;
@@ -91,38 +96,36 @@ export function openPdfDocument(
   });
 }
 
-export async function resolvePdfDocument(
-  offline: OfflineUseCases,
-  organizationId: string,
-  pieceId: string,
-  fileId: string,
-  onDownloadProgress?: PdfDownloadProgressHandler,
-  abortSignal?: AbortSignal,
-): Promise<{
+export type PdfDocumentLoad = {
   resolved: ResolvedPieceFile | null;
   pdfDocument: pdfjs.PDFDocumentProxy | null;
   downloadUrl: string | null;
-  error: string | null;
-}> {
-  const result = await offline.resolvePieceFileForReading(organizationId, pieceId, fileId);
-  if (abortSignal?.aborted) {
-    return {
-      resolved: null,
-      pdfDocument: null,
-      downloadUrl: null,
-      error: 'aborted',
-    };
-  }
-  if (!result.ok) {
-    return {
-      resolved: null,
-      pdfDocument: null,
-      downloadUrl: null,
-      error: result.error,
-    };
-  }
+  /** O carregamento foi cancelado (troca de arquivo, saída do leitor). */
+  aborted: boolean;
+  /** Motivo da falha, quando não abriu e não foi cancelado. */
+  failure: PieceFileOpenFailure | null;
+};
 
-  const resolved = result.value;
+const ABORTED_LOAD: PdfDocumentLoad = {
+  resolved: null,
+  pdfDocument: null,
+  downloadUrl: null,
+  aborted: true,
+  failure: null,
+};
+
+function failedLoad(
+  failure: PieceFileOpenFailure,
+  resolved: ResolvedPieceFile | null = null,
+): PdfDocumentLoad {
+  return { resolved, pdfDocument: null, downloadUrl: null, aborted: false, failure };
+}
+
+async function openResolvedPdf(
+  resolved: ResolvedPieceFile,
+  onDownloadProgress?: PdfDownloadProgressHandler,
+  abortSignal?: AbortSignal,
+): Promise<PdfDocumentLoad> {
   let localDownloadUrl: string | null = null;
   try {
     if (resolved.source === 'local') {
@@ -135,7 +138,8 @@ export async function resolvePdfDocument(
         resolved,
         pdfDocument,
         downloadUrl: localDownloadUrl,
-        error: null,
+        aborted: false,
+        failure: null,
       };
     }
 
@@ -146,25 +150,58 @@ export async function resolvePdfDocument(
       resolved,
       pdfDocument,
       downloadUrl: resolved.url,
-      error: null,
+      aborted: false,
+      failure: null,
     };
-  } catch {
+  } catch (error) {
     revokePdfObjectUrl(localDownloadUrl);
     if (abortSignal?.aborted) {
-      return {
-        resolved,
-        pdfDocument: null,
-        downloadUrl: null,
-        error: 'aborted',
-      };
+      return ABORTED_LOAD;
     }
-    return {
-      resolved,
-      pdfDocument: null,
-      downloadUrl: resolved.source === 'remote' ? resolved.url : null,
-      error: 'load_failed',
-    };
+    return failedLoad({ reason: classifyPdfLoadError(error) }, resolved);
   }
+}
+
+/**
+ * Abre a partitura para leitura: cópia do aparelho ou servidor. Em caso de
+ * falha, `failure` diz o motivo (permissão, conexão, PDF, navegador).
+ */
+export async function resolvePdfDocument(
+  offline: OfflineUseCases,
+  organizationId: string,
+  pieceId: string,
+  fileId: string,
+  onDownloadProgress?: PdfDownloadProgressHandler,
+  abortSignal?: AbortSignal,
+): Promise<PdfDocumentLoad> {
+  if (!isPdfReaderSupported()) {
+    return failedLoad({ reason: 'browser_unsupported' });
+  }
+
+  const result = await offline.resolvePieceFileForReading(organizationId, pieceId, fileId);
+  if (abortSignal?.aborted) {
+    return ABORTED_LOAD;
+  }
+  if (!result.ok) {
+    return failedLoad(result.error);
+  }
+
+  const load = await openResolvedPdf(result.value, onDownloadProgress, abortSignal);
+  if (load.aborted || !load.failure || result.value.source !== 'local') {
+    return load;
+  }
+
+  // A cópia salva no aparelho não abriu: apaga e tenta pelo servidor.
+  const remote = await offline.resolvePieceFileForReading(organizationId, pieceId, fileId, {
+    discardLocalCopy: true,
+  });
+  if (abortSignal?.aborted) {
+    return ABORTED_LOAD;
+  }
+  if (!remote.ok) {
+    return failedLoad(remote.error);
+  }
+  return openResolvedPdf(remote.value, onDownloadProgress, abortSignal);
 }
 
 export function formatBytes(bytes: number): string {

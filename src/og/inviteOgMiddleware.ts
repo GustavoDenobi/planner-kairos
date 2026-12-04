@@ -37,7 +37,7 @@ export function createInviteOgMiddleware(options: InviteOgMiddlewareOptions): Co
   let productionAssets: { js: string; css?: string } | undefined;
 
   if (options.mode === 'production' && options.distDir) {
-    const indexPath = path.join(options.distDir, 'index.html');
+    const indexPath = path.join(options.distDir, 'app.html');
     if (fs.existsSync(indexPath)) {
       productionAssets = parseProductionAssets(fs.readFileSync(indexPath, 'utf-8'));
     }

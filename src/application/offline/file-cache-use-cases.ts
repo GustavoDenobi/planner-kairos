@@ -2,6 +2,7 @@ import type { FileStorage } from '@/application/ports/file-storage';
 import type { OfflineFileCache } from '@/application/ports/offline-file-cache';
 import type { PieceFileRepository } from '@/application/ports/piece-file-repository';
 import type { PieceRepository } from '@/application/ports/piece-repository';
+import { failureFromAccessExplanation, type PieceFileOpenFailure } from '@/domain/repertoire';
 import { computeFileSha256Hex, Result } from '@/domain/shared';
 import type { OfflineFileStatus, ResolvedPieceFile } from './types';
 
@@ -108,6 +109,37 @@ async function cachePieceFileForOfflineOnce(
   }
 }
 
+export type ResolvePieceFileForReadingOptions = {
+  /**
+   * Ignora (e apaga) a cópia salva no aparelho. Usado quando a cópia local
+   * não abriu como PDF e o leitor tenta de novo pelo servidor.
+   */
+  discardLocalCopy?: boolean;
+};
+
+/**
+ * Descobre por que o arquivo não pôde ser lido. Pergunta ao banco o motivo de
+ * permissão; se a permissão está certa, a falha é técnica (`fallback`).
+ */
+async function explainReadingFailure(
+  fileRepo: PieceFileRepository,
+  organizationId: string,
+  pieceId: string,
+  fileId: string,
+  fallback: PieceFileOpenFailure,
+): Promise<PieceFileOpenFailure> {
+  const explanation = await fileRepo.explainAccess(organizationId, pieceId, fileId);
+  if (explanation === 'unreachable') {
+    // Nem a explicação chegou: o servidor está inacessível.
+    return { reason: 'network' };
+  }
+  if (explanation === 'unavailable') {
+    // Sem explicação do servidor, não dá para afirmar o motivo.
+    return { reason: 'unknown' };
+  }
+  return failureFromAccessExplanation(explanation) ?? fallback;
+}
+
 export async function resolvePieceFileForReading(
   pieceRepo: PieceRepository,
   fileRepo: PieceFileRepository,
@@ -116,38 +148,64 @@ export async function resolvePieceFileForReading(
   organizationId: string,
   pieceId: string,
   fileId: string,
-): Promise<Result<ResolvedPieceFile, string>> {
-  const cachedBlob = await fileCache.getBlob(fileId);
-  if (cachedBlob && cachedBlob.size > 0) {
-    try {
-      const buffer = await new Response(cachedBlob).arrayBuffer();
-      if (buffer.byteLength > 0) {
-        return Result.ok({ source: 'local', data: buffer });
+  options: ResolvePieceFileForReadingOptions = {},
+): Promise<Result<ResolvedPieceFile, PieceFileOpenFailure>> {
+  let hadDamagedLocalCopy = false;
+
+  if (options.discardLocalCopy) {
+    hadDamagedLocalCopy = true;
+    await fileCache.remove(fileId);
+  } else {
+    const cachedBlob = await fileCache.getBlob(fileId);
+    if (cachedBlob && cachedBlob.size > 0) {
+      try {
+        const buffer = await new Response(cachedBlob).arrayBuffer();
+        if (buffer.byteLength > 0) {
+          return Result.ok({ source: 'local', data: buffer });
+        }
+      } catch {
+        /* Cópia ilegível: segue para o servidor. */
       }
-    } catch {
-      /* Fall through to a remote URL when the local blob cannot be read. */
+      hadDamagedLocalCopy = true;
+    } else if (cachedBlob) {
+      // Cópia vazia: download interrompido ao salvar no aparelho.
+      hadDamagedLocalCopy = true;
     }
   }
 
   if (!isBrowserOnline()) {
-    return Result.fail('offline_not_cached');
+    return Result.fail({
+      reason: hadDamagedLocalCopy ? 'offline_copy_damaged' : 'offline_not_cached',
+    });
   }
 
   const piece = await pieceRepo.getById(organizationId, pieceId);
-  if (!piece) {
-    return Result.fail('not_found');
+  const file = piece ? await fileRepo.getById(organizationId, pieceId, fileId) : null;
+  if (!piece || !file) {
+    return Result.fail(
+      await explainReadingFailure(fileRepo, organizationId, pieceId, fileId, {
+        reason: 'unknown',
+      }),
+    );
   }
 
-  const file = await fileRepo.getById(organizationId, pieceId, fileId);
-  if (!file) {
-    return Result.fail('not_found');
+  if (file.kind !== 'score') {
+    return Result.fail({ reason: 'not_a_score' });
   }
 
   try {
     const url = await fileStorage.getSignedUrl(file.storageKey);
     return Result.ok({ source: 'remote', url });
-  } catch {
-    return Result.fail('signed_url_failed');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    // O Storage responde "not found" tanto para objeto ausente quanto para
+    // acesso negado: a explicação do banco desempata.
+    const fallback: PieceFileOpenFailure = /not.?found/i.test(message)
+      ? { reason: 'storage_missing' }
+      : { reason: 'network' };
+    return Result.fail(
+      await explainReadingFailure(fileRepo, organizationId, pieceId, fileId, fallback),
+    );
   }
 }
 

@@ -350,6 +350,7 @@ export function createAgendaUseCases(deps: AgendaDeps) {
 }
 
 export type AgendaUseCases = ReturnType<typeof createAgendaUseCases>;
+export { invalidateWriterContextCache } from './event-use-cases-helpers';
 export type { PreviousEventProgram } from './program-use-cases';
 export type {
   AssociableAudience,

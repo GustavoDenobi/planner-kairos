@@ -1,8 +1,8 @@
 {
   "name": "Planner Musical",
   "short_name": "Planner Musical",
-  "description": "Gestão de repertório e agenda",
-  "start_url": "/",
+  "description": "Gestão de músicos, repertório, agenda e instrumentos para bandas e orquestras",
+  "start_url": "/inicio",
   "id": "/",
   "scope": "/",
   "display": "standalone",

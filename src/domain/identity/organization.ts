@@ -9,3 +9,33 @@ export type Organization = {
   timeZone: string;
   rules: OrganizationRules | null;
 };
+
+/**
+ * Primeiros segmentos de URL usados pelo site e pelo app; uma organização com
+ * um desses slugs ficaria inacessível em `/:orgSlug`.
+ */
+export const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
+  'admin',
+  'api',
+  'assets',
+  'auth',
+  'conta',
+  'convite',
+  'excluir-conta',
+  'fonts',
+  'inicio',
+  'login',
+  'musico',
+  'og',
+  'orgs',
+  'pdfjs',
+  'privacidade',
+  'reaceitar-termos',
+  'reivindicar',
+  'site',
+  'termos',
+]);
+
+export function isReservedOrganizationSlug(slug: string): boolean {
+  return RESERVED_ORGANIZATION_SLUGS.has(slug.trim().toLowerCase());
+}
