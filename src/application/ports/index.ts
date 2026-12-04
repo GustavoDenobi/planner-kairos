@@ -49,3 +49,8 @@ export type {
   PracticeSubmissionRepository,
 } from './practice-submission-repository';
 export type { DevicePlatform, DeviceOs } from './device-platform';
+export type {
+  SuggestedTocEntry,
+  TocSuggestionError,
+  TocSuggestionGateway,
+} from './toc-suggestion-gateway';

@@ -1,3 +1,4 @@
+import type { TocSuggestionGateway } from '@/application/ports/toc-suggestion-gateway';
 import type { FileStorage } from '@/application/ports/file-storage';
 import type { AssignmentRepository } from '@/application/ports/assignment-repository';
 import type { MembershipRepository } from '@/application/ports/membership-repository';
@@ -109,6 +110,7 @@ export type RepertoireDeps = {
   annotationSetRepo: AnnotationSetRepository;
   navigationShortcutRepo: PieceFileNavigationShortcutRepository;
   tocEntryRepo: PieceFileTocEntryRepository;
+  tocSuggestionGateway: TocSuggestionGateway;
   lessonReleaseRepo: PieceLessonReleaseRepository;
   playlistRepo: ReadingPlaylistRepository;
   reportRepo: RepertoireReportRepository;
@@ -350,6 +352,9 @@ export function createRepertoireUseCases(deps: RepertoireDeps) {
       listPieceFileTocEntries(deps.tocEntryRepo, organizationId, pieceFileId),
     listPieceTocEntries: (organizationId: string, pieceId: string) =>
       listPieceTocEntries(deps.tocEntryRepo, organizationId, pieceId),
+    /** Sugestões de lições feitas pela IA; nada é gravado até o professor confirmar. */
+    suggestPieceFileTocEntries: (pieceFileId: string) =>
+      deps.tocSuggestionGateway.suggestForFile(pieceFileId),
 
     updatePieceGradualRelease: (
       organizationId: string,

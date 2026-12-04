@@ -1232,6 +1232,9 @@ export function PiecePdfViewerPage() {
         onTocEntryUpdate={handleTocEntryUpdate}
         onTocEntryDelete={handleTocEntryDelete}
         onTocEntryReorder={handleTocEntryReorder}
+        onTocSuggest={
+          file && online ? () => repertoire.suggestPieceFileTocEntries(file.id) : undefined
+        }
       />
 
       {org && file && (

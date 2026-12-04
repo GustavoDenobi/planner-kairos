@@ -1,3 +1,4 @@
+import type { SuggestedTocEntry } from '@/application/ports';
 import {
   memo,
   useCallback,
@@ -404,6 +405,10 @@ type PdfViewerProps = {
   ) => Promise<PieceFileTocEntry | null>;
   onTocEntryDelete?: (id: string) => Promise<void>;
   onTocEntryReorder?: (orderedIds: string[]) => Promise<void>;
+  /** Sugestão de lições por IA no editor de sumário. */
+  onTocSuggest?: () => Promise<
+    { ok: true; value: SuggestedTocEntry[] } | { ok: false; error: string }
+  >;
   readerInfo?: {
     open: boolean;
     onClose: () => void;
@@ -1126,6 +1131,7 @@ export function PdfViewer({
   onTocEntryUpdate,
   onTocEntryDelete,
   onTocEntryReorder,
+  onTocSuggest,
   readerInfo,
   transposePartOptions = [],
   filePartLinks = [],
@@ -4890,6 +4896,26 @@ export function PdfViewer({
             if (onTocEntryReorder) {
               await onTocEntryReorder(orderedIds);
             }
+          }}
+          onSuggest={onTocSuggest}
+          onCreateMany={async (inputs) => {
+            const created: PieceFileTocEntry[] = [];
+            for (const input of inputs) {
+              const entry = await onTocEntryCreate(input);
+              if (entry) {
+                created.push(entry);
+              }
+            }
+            // Com entradas já existentes, mantém o sumário na ordem das páginas.
+            if (created.length > 0 && sortedTocEntries.length > 0 && onTocEntryReorder) {
+              const ordered = [...sortedTocEntries, ...created].sort(
+                (left, right) =>
+                  left.targetPageNumber - right.targetPageNumber ||
+                  (left.targetY ?? 0) - (right.targetY ?? 0),
+              );
+              await onTocEntryReorder(ordered.map((entry) => entry.id));
+            }
+            return created.length;
           }}
         />
       )}

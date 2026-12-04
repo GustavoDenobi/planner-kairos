@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import type { SuggestedTocEntry } from '@/application/ports';
 import type {
   CreatePieceFileTocEntryInput,
   PieceFileTocEntry,
   UpdatePieceFileTocEntryInput,
 } from '@/domain/repertoire';
 
-import { IconLock } from '@/ui/components/icons';
+import { FieldHelp } from '@/ui/components/FieldHelp';
+import { IconCheck, IconCrosshair, IconLock, IconSparkles } from '@/ui/components/icons';
 import { IntegerInput } from '@/ui/components/IntegerInput';
 import { Modal } from '@/ui/components/Modal';
 import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
@@ -25,6 +27,49 @@ type DraftTocEntry = {
   endPageNumber: string;
 };
 
+type TocSuggestionResult =
+  | { ok: true; value: SuggestedTocEntry[] }
+  | { ok: false; error: string };
+
+const TOC_SUGGESTION_ERRORS: Record<string, string> = {
+  forbidden: 'Você não tem permissão para editar o sumário desta partitura.',
+  not_found: 'Arquivo não encontrado.',
+  not_a_pdf: 'Só dá para sugerir lições para arquivos PDF.',
+  too_large: 'O PDF é grande demais para a análise automática (máximo de 50 MB).',
+  rate_limited: 'Muitas análises seguidas. Tente de novo em alguns minutos.',
+  not_configured: 'A sugestão de lições ainda não está configurada no servidor.',
+  not_authenticated: 'Sua sessão expirou. Entre de novo para continuar.',
+};
+
+type SuggestionRow = SuggestedTocEntry & {
+  key: string;
+  selected: boolean;
+  /** Já existe uma entrada igual no sumário. */
+  duplicate: boolean;
+};
+
+function normalizeLabel(label: string): string {
+  return label.trim().toLocaleLowerCase('pt-BR');
+}
+
+function buildSuggestionRows(
+  suggestions: SuggestedTocEntry[],
+  entries: PieceFileTocEntry[],
+  numPages: number,
+): SuggestionRow[] {
+  const existing = new Set(
+    entries.map((entry) => `${entry.targetPageNumber}:${normalizeLabel(entry.label)}`),
+  );
+  return suggestions
+    .filter((suggestion) => numPages < 1 || suggestion.pageNumber <= numPages)
+    .map((suggestion, index) => {
+      const duplicate = existing.has(
+        `${suggestion.pageNumber}:${normalizeLabel(suggestion.label)}`,
+      );
+      return { ...suggestion, key: String(index), selected: !duplicate, duplicate };
+    });
+}
+
 type PieceFileTocEditorProps = {
   open: boolean;
   entries: PieceFileTocEntry[];
@@ -39,6 +84,12 @@ type PieceFileTocEditorProps = {
   onUpdate: (id: string, input: UpdatePieceFileTocEntryInput) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onReorder: (orderedIds: string[]) => Promise<void>;
+  /** Pede à IA as lições do PDF. Sem esta função, o botão de sugestão não aparece. */
+  onSuggest?: () => Promise<TocSuggestionResult>;
+  /** Cria várias entradas de uma vez e devolve quantas foram criadas. */
+  onCreateMany?: (
+    inputs: Omit<CreatePieceFileTocEntryInput, 'pieceFileId'>[],
+  ) => Promise<number>;
 };
 
 function emptyDraft(currentPage: number): DraftTocEntry {
@@ -65,8 +116,12 @@ export function PieceFileTocEditor({
   onUpdate,
   onDelete,
   onReorder,
+  onSuggest,
+  onCreateMany,
 }: PieceFileTocEditorProps) {
-  const [mode, setMode] = useState<'list' | 'add' | 'edit'>('list');
+  const [mode, setMode] = useState<'list' | 'add' | 'edit' | 'suggest'>('list');
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestions, setSuggestions] = useState<SuggestionRow[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftTocEntry>(() => emptyDraft(currentPage));
   const [busy, setBusy] = useState(false);
@@ -92,9 +147,75 @@ export function PieceFileTocEditor({
       setEditingId(null);
       setDraft(emptyDraft(currentPage));
       setError(null);
+      setSuggestions([]);
       onRequestPick(false);
     }
   }, [open, currentPage, onRequestPick]);
+
+  const handleSuggest = async () => {
+    if (!onSuggest) {
+      return;
+    }
+    setMode('suggest');
+    setSuggesting(true);
+    setSuggestions([]);
+    setError(null);
+    try {
+      const result = await onSuggest();
+      if (!result.ok) {
+        setError(
+          TOC_SUGGESTION_ERRORS[result.error] ??
+            'Não foi possível analisar o PDF agora. Tente de novo.',
+        );
+        return;
+      }
+      const rows = buildSuggestionRows(result.value, entries, numPages);
+      setSuggestions(rows);
+      if (rows.length === 0) {
+        setError('A IA não encontrou lições neste PDF. Adicione as entradas manualmente.');
+      }
+    } catch {
+      setError('Não foi possível analisar o PDF agora. Tente de novo.');
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const handleAddSuggestions = async () => {
+    const selected = suggestions.filter((row) => row.selected);
+    if (selected.length === 0) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const inputs = selected.map((row) => ({
+        label: row.label,
+        targetPageNumber: row.pageNumber,
+        targetX: row.targetY != null ? row.targetX : null,
+        targetY: row.targetY,
+        endPageNumber: null,
+      }));
+      let created = 0;
+      if (onCreateMany) {
+        created = await onCreateMany(inputs);
+      } else {
+        for (const input of inputs) {
+          await onCreate(input);
+          created += 1;
+        }
+      }
+      if (created < inputs.length) {
+        setError(`${created} de ${inputs.length} lições foram adicionadas. Confira o sumário.`);
+      }
+      setSuggestions([]);
+      setMode('list');
+    } catch {
+      setError('Não foi possível adicionar as lições.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const startAdd = () => {
     setDraft(emptyDraft(currentPage));
@@ -236,13 +357,14 @@ export function PieceFileTocEditor({
           <button
             type="button"
             onClick={() => onRequestPick(true)}
-            className={`rounded-lg border px-3 py-2 text-sm ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${
               pickActive
                 ? 'border-primary bg-primary/10 text-primary'
                 : 'border-border text-text'
             }`}
           >
-            {pickActive ? 'Toque na partitura…' : 'Toque para marcar posição'}
+            <IconCrosshair className="h-4 w-4" />
+            {pickActive ? 'Toque na partitura…' : 'Definir posição na página'}
           </button>
         </div>
         {draft.targetY != null && (
@@ -303,8 +425,122 @@ export function PieceFileTocEditor({
     </div>
   );
 
+  const selectedCount = suggestions.filter((row) => row.selected).length;
+  const suggestView = (
+    <div className="space-y-4">
+      {suggesting ? (
+        <div className="space-y-1 rounded-lg bg-bg px-3 py-4 text-center">
+          <p className="text-sm font-medium text-text">Analisando o PDF…</p>
+          <p className="text-xs text-muted">Isso costuma levar alguns segundos.</p>
+        </div>
+      ) : (
+        suggestions.length > 0 && (
+          <>
+            <p className="text-sm text-muted">
+              Confira as lições encontradas e desmarque o que não for lição.
+            </p>
+            <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto">
+              {suggestions.map((row) => (
+                <li key={row.key}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${
+                      row.selected ? 'bg-primary/10' : 'bg-bg'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={row.selected}
+                      onChange={(event) =>
+                        setSuggestions((current) =>
+                          current.map((item) =>
+                            item.key === row.key
+                              ? { ...item, selected: event.target.checked }
+                              : item,
+                          ),
+                        )
+                      }
+                      className="rounded border-border text-primary focus:ring-primary"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-text">
+                        {row.label}
+                      </span>
+                      <span className="block text-xs text-muted">
+                        p. {row.pageNumber}
+                        {row.targetY != null ? ' · posição marcada' : ''}
+                        {row.duplicate ? ' · já está no sumário' : ''}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      )}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('list');
+            setSuggestions([]);
+            setError(null);
+          }}
+          disabled={busy}
+          className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+        >
+          Voltar
+        </button>
+        {!suggesting && suggestions.length === 0 && error && (
+          <button
+            type="button"
+            onClick={() => void handleSuggest()}
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+          >
+            Tentar de novo
+          </button>
+        )}
+        {suggestions.length > 0 && (
+          <button
+            type="button"
+            disabled={busy || selectedCount === 0}
+            onClick={() => void handleAddSuggestions()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+          >
+            <IconCheck className="h-4 w-4" />
+            {busy
+              ? 'Adicionando…'
+              : `Adicionar ${selectedCount} ${selectedCount === 1 ? 'lição' : 'lições'}`}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const listView = (
     <div className="space-y-4">
+      {onSuggest && (
+        <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => void handleSuggest()}
+            disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+          >
+            <IconSparkles className="h-4 w-4" />
+            Sugerir lições com IA
+          </button>
+          <FieldHelp label="Sugerir lições com IA">
+            <p>
+              A IA lê o PDF e sugere onde cada lição começa, ignorando capa, prefácio e índice.
+            </p>
+            <p className="mt-1">Nada é salvo antes de você revisar e confirmar.</p>
+          </FieldHelp>
+        </div>
+      )}
       {entries.length === 0 ? (
         <p className="text-sm text-muted">
           Nenhuma entrada no sumário. Adicione entradas para indexar este PDF.
@@ -356,7 +592,15 @@ export function PieceFileTocEditor({
     <Modal
       open={open && !pickActive}
       onClose={onClose}
-      title={mode === 'list' ? 'Editar sumário' : mode === 'add' ? 'Nova entrada' : 'Editar entrada'}
+      title={
+        mode === 'list'
+          ? 'Editar sumário'
+          : mode === 'add'
+            ? 'Nova entrada'
+            : mode === 'suggest'
+              ? 'Lições sugeridas'
+              : 'Editar entrada'
+      }
       headerActions={
         mode === 'list' ? (
           <button
@@ -369,7 +613,7 @@ export function PieceFileTocEditor({
         ) : undefined
       }
     >
-      {mode === 'list' ? listView : formView}
+      {mode === 'list' ? listView : mode === 'suggest' ? suggestView : formView}
     </Modal>
   );
 }

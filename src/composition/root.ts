@@ -35,6 +35,7 @@ import { createPieceRepository } from '@/infrastructure/supabase/piece-repositor
 import { createPieceThemeRepository } from '@/infrastructure/supabase/piece-theme-repository';
 import { createSectionRepository } from '@/infrastructure/supabase/section-repository';
 import { createAccountDeletionGateway } from '@/infrastructure/supabase/account-deletion-gateway';
+import { createTocSuggestionGateway } from '@/infrastructure/supabase/toc-suggestion-gateway';
 import { createPasswordRecoveryGateway } from '@/infrastructure/supabase/password-recovery-gateway';
 import { createPreviewAssetGateway } from '@/infrastructure/supabase/preview-asset-gateway';
 import { createProfileRepository } from '@/infrastructure/supabase/profile-repository';
@@ -138,6 +139,7 @@ export function createAppServices() {
     annotationSetRepo,
     navigationShortcutRepo,
     tocEntryRepo,
+    tocSuggestionGateway: createTocSuggestionGateway(),
     lessonReleaseRepo: createPieceLessonReleaseRepository(),
     playlistRepo,
     reportRepo: createRepertoireReportRepository(),
