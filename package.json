@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "seed:test": "node scripts/seed-test-data.mjs",
+    "seed:demo": "node scripts/seed-demo-data.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:native": "tsc -b && vite build --mode native && cap sync",
