@@ -69,17 +69,34 @@ async function readErrorBody(error: unknown): Promise<unknown> {
   return null;
 }
 
+async function invokeSuggestToc(
+  pieceFileId: string,
+): Promise<Result<SuggestedTocEntry[], TocSuggestionError>> {
+  const { data, error } = await supabase.functions.invoke('suggest-toc', {
+    body: { pieceFileId },
+  });
+  if (error) {
+    return mapTocSuggestionResponse(await readErrorBody(error));
+  }
+  return mapTocSuggestionResponse(data);
+}
+
 export function createTocSuggestionGateway(): TocSuggestionGateway {
   return {
     async suggestForFile(pieceFileId) {
       try {
-        const { data, error } = await supabase.functions.invoke('suggest-toc', {
-          body: { pieceFileId },
-        });
-        if (error) {
-          return mapTocSuggestionResponse(await readErrorBody(error));
+        const result = await invokeSuggestToc(pieceFileId);
+        if (result.ok || result.error !== 'not_authenticated') {
+          return result;
         }
-        return mapTocSuggestionResponse(data);
+        // Token ainda válido, mas sessão encerrada no servidor: renova e tenta
+        // uma vez. Se a renovação falhar, o supabase-js encerra a sessão local
+        // e o app volta para o login.
+        const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError || !refreshed.session) {
+          return result;
+        }
+        return await invokeSuggestToc(pieceFileId);
       } catch {
         return Result.fail('suggestion_failed');
       }

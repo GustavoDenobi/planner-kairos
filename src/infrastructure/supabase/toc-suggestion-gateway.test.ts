@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockFunctionsInvoke = vi.fn();
+const mockRefreshSession = vi.fn();
 
 vi.mock('./client', () => ({
   supabase: {
+    auth: {
+      refreshSession: (...args: unknown[]) => mockRefreshSession(...args),
+    },
     functions: {
       invoke: (...args: unknown[]) => mockFunctionsInvoke(...args),
     },
@@ -54,7 +58,17 @@ describe('mapTocSuggestionResponse', () => {
 });
 
 describe('createTocSuggestionGateway', () => {
-  beforeEach(() => mockFunctionsInvoke.mockReset());
+  beforeEach(() => {
+    mockFunctionsInvoke.mockReset();
+    mockRefreshSession.mockReset();
+  });
+
+  const notAuthenticated = () => ({
+    data: null,
+    error: {
+      context: new Response(JSON.stringify({ error: 'not_authenticated' }), { status: 401 }),
+    },
+  });
 
   it('calls the suggest-toc function with the file id', async () => {
     mockFunctionsInvoke.mockResolvedValue({ data: { lessons: [] }, error: null });
@@ -72,5 +86,24 @@ describe('createTocSuggestionGateway', () => {
     });
     const result = await createTocSuggestionGateway().suggestForFile('file-1');
     expect(result).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('refreshes the session and retries once when the session is gone', async () => {
+    mockFunctionsInvoke
+      .mockResolvedValueOnce(notAuthenticated())
+      .mockResolvedValueOnce({ data: { lessons: [] }, error: null });
+    mockRefreshSession.mockResolvedValue({ data: { session: { access_token: 't' } }, error: null });
+    const result = await createTocSuggestionGateway().suggestForFile('file-1');
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+    expect(mockFunctionsInvoke).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ ok: true, value: [] });
+  });
+
+  it('gives up when the refresh fails', async () => {
+    mockFunctionsInvoke.mockResolvedValue(notAuthenticated());
+    mockRefreshSession.mockResolvedValue({ data: { session: null }, error: new Error('gone') });
+    const result = await createTocSuggestionGateway().suggestForFile('file-1');
+    expect(mockFunctionsInvoke).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: false, error: 'not_authenticated' });
   });
 });

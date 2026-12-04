@@ -147,7 +147,10 @@ export function createAuthGateway(): AuthGateway {
 
     async signOut() {
       lastKnownSession = null;
-      await supabase.auth.signOut();
+      // Só este aparelho: o padrão ('global') encerra a sessão do usuário em
+      // todos os aparelhos, e os outros seguem com um token sem sessão que as
+      // edge functions recusam até expirar.
+      await supabase.auth.signOut({ scope: 'local' });
     },
 
     async getSession() {
