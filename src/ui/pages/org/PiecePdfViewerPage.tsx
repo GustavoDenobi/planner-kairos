@@ -16,7 +16,10 @@ import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenE
 import { PdfViewer, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
 import { DirectedAnnotationSetModal } from '@/ui/features/repertoire/DirectedAnnotationSetModal';
 import { DirectedAnnotationSetManageModal } from '@/ui/features/repertoire/DirectedAnnotationSetManageModal';
-import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
+import {
+  PDF_VIEWER_TOC_EDITOR_PARAM,
+  pieceDetailPath,
+} from '@/ui/features/repertoire/piece-file-routes';
 import { resolvePdfDocument, revokePdfObjectUrl } from '@/ui/features/repertoire/pdf-load';
 import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
 import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
@@ -1140,6 +1143,7 @@ export function PiecePdfViewerPage() {
         key={fileId}
         url={downloadUrl ?? ''}
         initialPage={initialPage}
+        initialTocEditorOpen={searchParams.get(PDF_VIEWER_TOC_EDITOR_PARAM) === 'editar'}
         controlsBarExtra={practiceTaskUi.controlsBarExtra}
         toolbarExtraActions={practiceTaskUi.toolbarExtraActions}
         pageRequest={practiceTaskUi.pageRequest}

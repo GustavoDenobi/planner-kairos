@@ -360,6 +360,8 @@ type PdfViewerProps = {
   onManageDirectedSet?: (context?: { activeDirectedSetId?: string | null }) => void;
   playlist?: PdfViewerPlaylistContext;
   initialPage?: number;
+  /** Abre o editor de sumário assim que o leitor carrega (ex.: vindo da aba Liberações). */
+  initialTocEditorOpen?: boolean;
   entryDirection?: 'next' | 'prev';
   preloadedPdf?: pdfjs.PDFDocumentProxy | null;
   /** Fecha o leitor enquanto o PDF ainda carrega (sem documento pré-carregado). */
@@ -1101,6 +1103,7 @@ export function PdfViewer({
   onManageDirectedSet,
   playlist,
   initialPage = 1,
+  initialTocEditorOpen = false,
   entryDirection,
   preloadedPdf = null,
   onLoadCancel,
@@ -1283,7 +1286,7 @@ export function PdfViewer({
   const [shortcutPulseToken, setShortcutPulseToken] = useState(0);
   const shortcutPulseTimeoutRef = useRef<number | null>(null);
   const [tocPanelOpen, setTocPanelOpen] = useState(false);
-  const [tocEditorOpen, setTocEditorOpen] = useState(false);
+  const [tocEditorOpen, setTocEditorOpen] = useState(initialTocEditorOpen);
   const [tocPickActive, setTocPickActive] = useState(false);
   const [tocPickResult, setTocPickResult] = useState<TocPickResult | null>(null);
   const [pageNavBarVisible, setPageNavBarVisible] = useState(false);

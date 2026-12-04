@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   LessonUnit,
   PieceDetail,
@@ -13,10 +13,13 @@ import {
   summarizeLessonReleases,
 } from '@/domain/repertoire';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
+import { FieldHelp } from '@/ui/components/FieldHelp';
 import {
   IconCheck,
   IconChevronRight,
+  IconList,
   IconLock,
+  IconPlus,
   IconUnlock,
   IconUsers,
 } from '@/ui/components/icons';
@@ -28,6 +31,12 @@ type PieceLessonReleaseSectionProps = {
   organizationId: string;
   piece: PieceDetail;
   online: boolean;
+  /** Pode adicionar partituras e editar o sumário (de onde as lições saem). */
+  canEditLessons: boolean;
+  onAddScores: (files: File[]) => void;
+  isAddingScores: boolean;
+  onOpenScore: (pieceFileId: string) => void;
+  onEditToc: (pieceFileId: string) => void;
 };
 
 type StudentRow = {
@@ -287,10 +296,162 @@ function LessonReleaseModal({
   );
 }
 
+/** As lições da obra, agrupadas pela partitura de onde saem. */
+function LessonSourcesCard({
+  piece,
+  lessons,
+  loading,
+  canEditLessons,
+  online,
+  onAddScores,
+  isAddingScores,
+  onOpenScore,
+  onEditToc,
+}: {
+  piece: PieceDetail;
+  lessons: LessonUnit[];
+  loading: boolean;
+  canEditLessons: boolean;
+  online: boolean;
+  onAddScores: (files: File[]) => void;
+  isAddingScores: boolean;
+  onOpenScore: (pieceFileId: string) => void;
+  onEditToc: (pieceFileId: string) => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileTitleById = new Map(piece.files.map((file) => [file.id, file.title]));
+  const groups: { pieceFileId: string; title: string; lessons: LessonUnit[]; hasToc: boolean }[] =
+    [];
+  for (const lesson of lessons) {
+    const last = groups[groups.length - 1];
+    if (last && last.pieceFileId === lesson.pieceFileId) {
+      last.lessons.push(lesson);
+      continue;
+    }
+    groups.push({
+      pieceFileId: lesson.pieceFileId,
+      title: fileTitleById.get(lesson.pieceFileId) ?? 'Partitura',
+      lessons: [lesson],
+      hasToc: lesson.tocEntryId !== null,
+    });
+  }
+
+  return (
+    <section className={cardClass}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h3 className="flex items-center gap-1.5 font-semibold text-text">
+            Lições desta obra
+            <FieldHelp label="De onde vêm as lições">
+              <p>As lições seguem a ordem das partituras da obra:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                <li>Partitura sem sumário: a partitura inteira é uma lição.</li>
+                <li>
+                  Partitura com sumário: cada entrada do sumário é uma lição. Use “Dividir em
+                  lições” para marcar no PDF onde cada lição começa.
+                </li>
+              </ul>
+              <p className="mt-1">
+                Para mudar a ordem ou o nome das partituras, use a aba Arquivos.
+              </p>
+            </FieldHelp>
+          </h3>
+          <p className="text-sm text-muted">
+            {loading
+              ? 'Carregando lições…'
+              : lessons.length === 0
+                ? 'Nenhuma lição ainda. Adicione a primeira partitura.'
+                : `${lessons.length} ${lessons.length === 1 ? 'lição' : 'lições'} em ${groups.length} ${groups.length === 1 ? 'partitura' : 'partituras'}`}
+          </p>
+        </div>
+        {canEditLessons && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf"
+              multiple
+              className="hidden"
+              onChange={(event) => {
+                const selected = Array.from(event.target.files ?? []);
+                event.target.value = '';
+                if (selected.length > 0) {
+                  onAddScores(selected);
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!online || isAddingScores}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+            >
+              <IconPlus className="h-4 w-4" />
+              Adicionar partitura
+            </button>
+          </>
+        )}
+      </div>
+
+      {groups.length > 0 && (
+        <ul className="space-y-2">
+          {groups.map((group) => (
+            <li key={group.pieceFileId} className="space-y-1.5 rounded-lg bg-bg px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenScore(group.pieceFileId)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p className="truncate font-medium text-text">{group.title}</p>
+                  <p className="text-xs text-muted">
+                    {group.hasToc
+                      ? `${group.lessons.length} ${group.lessons.length === 1 ? 'lição' : 'lições'} pelo sumário`
+                      : `Lição ${group.lessons[0]!.index + 1} · partitura inteira`}
+                  </p>
+                </button>
+                {canEditLessons && (
+                  <button
+                    type="button"
+                    onClick={() => onEditToc(group.pieceFileId)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-primary hover:bg-surface-muted"
+                  >
+                    <IconList className="h-4 w-4" />
+                    {group.hasToc ? 'Editar sumário' : 'Dividir em lições'}
+                  </button>
+                )}
+              </div>
+              {group.hasToc && (
+                <ol className="space-y-0.5 border-l-2 border-border pl-3">
+                  {group.lessons.map((lesson) => {
+                    const pages = lessonPagesLabel(lesson);
+                    return (
+                      <li key={lessonKey(lesson)} className="flex items-baseline gap-2 text-sm">
+                        <span className="shrink-0 text-muted">{lesson.index + 1}.</span>
+                        <span className="truncate text-text">{lesson.label}</span>
+                        {pages && <span className="shrink-0 text-xs text-muted">{pages}</span>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function PieceLessonReleaseSection({
   organizationId,
   piece,
   online,
+  canEditLessons,
+  onAddScores,
+  isAddingScores,
+  onOpenScore,
+  onEditToc,
 }: PieceLessonReleaseSectionProps) {
   const repertoire = useRepertoire();
   const ensemble = useEnsemble();
@@ -489,19 +650,19 @@ export function PieceLessonReleaseSection({
 
   return (
     <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto ${scrollContentEndPaddingClass}`}>
-      {loading ? (
-        <section className={cardClass}>
-          <p className="text-sm text-muted">Carregando lições…</p>
-        </section>
-      ) : total === 0 ? (
-        <section className={cardClass}>
-          <h3 className="font-semibold text-text">Nenhuma lição encontrada</h3>
-          <p className="text-sm text-muted">
-            Adicione partituras na aba Arquivos ou configure o sumário do PDF no leitor (botão de
-            sumário na barra de páginas). Cada entrada do sumário vira uma lição.
-          </p>
-        </section>
-      ) : (
+      <LessonSourcesCard
+        piece={piece}
+        lessons={lessons}
+        loading={loading}
+        canEditLessons={canEditLessons}
+        online={online}
+        onAddScores={onAddScores}
+        isAddingScores={isAddingScores}
+        onOpenScore={onOpenScore}
+        onEditToc={onEditToc}
+      />
+
+      {!loading && total > 0 && (
         <>
           {loadError && (
             <section className={cardClass}>

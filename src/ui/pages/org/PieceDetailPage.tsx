@@ -51,7 +51,10 @@ import {
   type UploadFileEntry,
 } from '@/ui/features/repertoire/PieceFileUploadEntries';
 import { repertoirePath } from '@/ui/features/repertoire/repertoire-routes';
-import { piecePdfViewerPath } from '@/ui/features/repertoire/piece-file-routes';
+import {
+  piecePdfViewerPath,
+  piecePdfViewerTocEditorPath,
+} from '@/ui/features/repertoire/piece-file-routes';
 import { locationPath } from '@/ui/navigation/return-to';
 import {
   orgListPageHeightClass,
@@ -895,13 +898,27 @@ export function PieceDetailPage() {
           ...(canManageLessonReleases
             ? [
                 {
-                  id: 'licoes',
-                  label: 'Lições',
+                  id: 'liberacoes',
+                  label: 'Liberações',
                   content: (
                     <PieceLessonReleaseSection
                       organizationId={org.id}
                       piece={piece}
                       online={online}
+                      canEditLessons={isAdmin}
+                      onAddScores={handleAddFiles}
+                      isAddingScores={isPreparingUpload}
+                      onOpenScore={(fileId) => {
+                        const file = piece.files.find((item) => item.id === fileId);
+                        if (file) {
+                          void handleOpen(file);
+                        }
+                      }}
+                      onEditToc={(fileId) =>
+                        navigate(piecePdfViewerTocEditorPath(orgSlug!, piece.id, fileId), {
+                          state: { returnTo: locationPath(location) },
+                        })
+                      }
                     />
                   ),
                 },

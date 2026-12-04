@@ -455,7 +455,7 @@ export function PieceEditModal({
               </li>
               <li>Partitura com sumário: cada entrada do sumário é uma lição.</li>
             </ul>
-            <p className="mt-1">As liberações ficam na aba Lições da obra.</p>
+            <p className="mt-1">Quem pode abrir cada lição é definido na aba Liberações da obra.</p>
           </FieldHelp>
         </legend>
         <label className="flex items-start gap-2 text-sm text-text">
