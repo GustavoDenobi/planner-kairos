@@ -33,7 +33,17 @@ export function formatProgramUnitsSummary(units: ProgramItemUnitDetail[]): strin
   if (units.length === 0) {
     return null;
   }
-  return units.map(formatProgramUnitDetail).join(', ');
+  return units.map(formatProgramUnitSummaryPart).join(', ');
+}
+
+/** Como formatProgramUnitDetail, mas inclui as páginas dos itens do sumário. */
+function formatProgramUnitSummaryPart(unit: ProgramItemUnitDetail): string {
+  const detail = formatProgramUnitDetail(unit);
+  if (!unit.pieceFileTocEntryId || !unit.pieceFileTocEntryLabel) {
+    return detail;
+  }
+  const pages = formatPageRange(unit.pieceFileTocEntryTargetPage, unit.pieceFileTocEntryEndPage);
+  return pages ? `${detail} (${pages})` : detail;
 }
 
 export function formatProgramUnitSegment(unit: ProgramItemUnitDetail): string | null {

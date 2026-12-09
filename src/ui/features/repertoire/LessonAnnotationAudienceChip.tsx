@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReadingPlaylistSourceEventAudience } from '@/domain/repertoire';
 import { formatSourceEventAudienceLabel } from '@/domain/repertoire';
+import { IconPencil } from '@/ui/components/icons';
 
 export type LessonAudiencePreset = {
   id: string;
@@ -46,16 +47,21 @@ export function LessonAnnotationAudienceChip({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative min-w-0 max-w-[9rem] xl:max-w-[14rem]">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Contexto de anotação da aula"
+        aria-label={`Anotando para: ${activeLabel}`}
+        title={`Anotando para: ${activeLabel}`}
       >
-        <span className="truncate">Anotando para: {activeLabel}</span>
+        <IconPencil className="h-3.5 w-3.5 shrink-0 xl:hidden" aria-hidden />
+        <span className="hidden min-w-0 truncate sm:inline-block">
+          <span className="hidden xl:inline">Anotando para: </span>
+          {activeLabel}
+        </span>
         <span className="text-[10px] opacity-70">▾</span>
       </button>
 

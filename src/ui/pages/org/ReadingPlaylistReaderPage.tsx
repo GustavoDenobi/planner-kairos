@@ -1623,7 +1623,9 @@ export function ReadingPlaylistReaderPage() {
     [playlist?.sourceEventAudience],
   );
 
-  const lessonMode = Boolean(playlistSourceAudience);
+  // Modo aula = camadas dirigidas para a audiência da aula; só existe para quem cria camadas
+  // dirigidas. Aluno não vê o chip de audiência nem o aviso de "sem camada".
+  const lessonMode = Boolean(playlistSourceAudience) && canEditDirectedLayer;
 
   useEffect(() => {
     if (!playlist?.id || !playlistSourceAudience) {
@@ -2690,10 +2692,15 @@ export function ReadingPlaylistReaderPage() {
             type="button"
             onClick={() => setPlaylistItemsOpen(true)}
             aria-label="Itens da playlist"
-            className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
+            title={playlist.name}
+            className="inline-flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
           >
             <IconPlaylist className="h-6 w-6 shrink-0" />
-            <span className="hidden max-w-[8rem] truncate sm:inline-block">{playlist.name}</span>
+            <span
+              className={`hidden max-w-[8rem] truncate ${lessonMode ? '2xl:inline-block' : 'sm:inline-block'}`}
+            >
+              {playlist.name}
+            </span>
           </button>
           {lessonMode && lessonSession ? (
             <LessonAnnotationAudienceChip
@@ -2715,7 +2722,7 @@ export function ReadingPlaylistReaderPage() {
             />
           ) : null}
           <span
-            className="hidden shrink-0 text-xs font-medium tabular-nums text-muted md:inline"
+            className={`hidden shrink-0 text-xs font-medium tabular-nums text-muted ${lessonMode ? 'xl:inline' : 'md:inline'}`}
             aria-label={`Item ${itemIndex + 1} de ${playlist.items.length}`}
           >
             {itemIndex + 1} / {playlist.items.length}
@@ -2732,6 +2739,7 @@ export function ReadingPlaylistReaderPage() {
             pieceId={currentItem.pieceId}
             fileId={currentItem.pieceFileId}
             allowRemove={false}
+            compact
           />
         ) : null
       }

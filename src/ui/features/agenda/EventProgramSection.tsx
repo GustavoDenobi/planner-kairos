@@ -30,6 +30,7 @@ import { EventProgramPiecePicker } from '@/ui/features/agenda/EventProgramPieceP
 import { EventPreviousProgramSection } from '@/ui/features/agenda/EventPreviousProgramSection';
 
 const PROGRAM_ITEM_STATUSES: ProgramItemStatus[] = ['planned', 'performed', 'skipped'];
+const NO_UNITS: ProgramItemUnitInput[] = [];
 
 type ProgramRow = {
   id: string;
@@ -75,6 +76,18 @@ type EventProgramSectionProps = {
   ) => Promise<Result<PreviousEventProgram | null>>;
 };
 
+function toUnitInputs(units: ProgramItemDetail['units']): ProgramItemUnitInput[] {
+  return units.map((unit) => ({
+    pieceFileId: unit.pieceFileId,
+    sortOrder: unit.sortOrder,
+    startPage: unit.startPage,
+    endPage: unit.endPage,
+    navigationShortcutId: unit.navigationShortcutId,
+    pieceFileTocEntryId: unit.pieceFileTocEntryId,
+    label: unit.label,
+  }));
+}
+
 function toRows(program: ProgramItemDetail[]): ProgramRow[] {
   return program.map((item) => ({
     id: item.id,
@@ -85,14 +98,7 @@ function toRows(program: ProgramItemDetail[]): ProgramRow[] {
     pieceCategory: item.pieceCategory,
     notes: item.notes ?? '',
     status: item.status,
-    units: item.units.map((unit) => ({
-      pieceFileId: unit.pieceFileId,
-      sortOrder: unit.sortOrder,
-      startPage: unit.startPage,
-      endPage: unit.endPage,
-      navigationShortcutId: unit.navigationShortcutId,
-      label: unit.label,
-    })),
+    units: toUnitInputs(item.units),
   }));
 }
 
@@ -418,14 +424,7 @@ export function EventProgramSection({
       pieceCategory: item.pieceCategory,
       notes: item.notes ?? '',
       status: 'planned',
-      units: item.units.map((unit) => ({
-        pieceFileId: unit.pieceFileId,
-        sortOrder: unit.sortOrder,
-        startPage: unit.startPage,
-        endPage: unit.endPage,
-        navigationShortcutId: unit.navigationShortcutId,
-        label: unit.label,
-      })),
+      units: toUnitInputs(item.units),
     }));
     setRows(nextRows);
     return saveProgram(nextRows);
@@ -562,9 +561,28 @@ export function EventProgramSection({
                 {(() => {
                   const item = program.find((entry) => entry.id === row.id);
                   const summary = item ? formatProgramUnitsSummary(item.units) : null;
-                  return summary ? (
-                    <p className="mt-1 text-xs text-muted">{summary}</p>
-                  ) : null;
+                  const canPickUnits =
+                    row.fileOrganization === 'sequential' ||
+                    row.fileOrganization === 'single' ||
+                    row.fileOrganization === 'distributed';
+                  if (!summary && !canPickUnits) {
+                    return null;
+                  }
+                  return (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {summary && <p className="min-w-0 text-sm text-muted">{summary}</p>}
+                      {canPickUnits && (
+                        <button
+                          type="button"
+                          onClick={() => void openUnitsEditorForRow(row)}
+                          disabled={isLoadingUnitsEditor || isSaving}
+                          className="shrink-0 rounded-lg border border-border bg-bg px-2 py-0.5 text-xs font-medium text-text hover:bg-border/60"
+                        >
+                          {summary ? 'Alterar trecho' : 'Selecionar trecho'}
+                        </button>
+                      )}
+                    </div>
+                  );
                 })()}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <ProgramItemStatusControl
@@ -572,18 +590,6 @@ export function EventProgramSection({
                     disabled={isSaving}
                     onChange={(status) => void handleStatusChange(row.id, status)}
                   />
-                  {(row.fileOrganization === 'sequential' ||
-                    row.fileOrganization === 'single' ||
-                    row.fileOrganization === 'distributed') && (
-                    <button
-                      type="button"
-                      onClick={() => void openUnitsEditorForRow(row)}
-                      disabled={isLoadingUnitsEditor || isSaving}
-                      className="rounded-lg border border-border px-2 py-0.5 text-xs font-medium text-text hover:bg-bg"
-                    >
-                      {row.units.length > 0 ? 'Selecionar trecho' : 'Selecionar trecho'}
-                    </button>
-                  )}
                 </div>
                 <input
                   type="text"
@@ -689,8 +695,8 @@ export function EventProgramSection({
         tocEntriesByFileId={editorTocEntries}
         initialUnits={
           unitsEditorRowId
-            ? rows.find((row) => row.id === unitsEditorRowId)?.units ?? []
-            : []
+            ? rows.find((row) => row.id === unitsEditorRowId)?.units ?? NO_UNITS
+            : NO_UNITS
         }
         onConfirm={handleUnitsEditorConfirm}
       />

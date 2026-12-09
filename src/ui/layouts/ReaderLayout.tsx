@@ -38,11 +38,12 @@ export function ReaderLayout({
           paddingRight: 'max(1rem, var(--safe-area-right))',
         }}
       >
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 shrink items-center gap-2">
           <BackButton fallbackTo={backTo} variant="close" />
           {leadingActions}
         </div>
-        <div className="min-w-0 flex-1 text-center">
+        {/* O título é o essencial: os itens da esquerda encolhem antes dele. */}
+        <div className="min-w-[8rem] flex-1 text-center">
           {centerContent ?? (
             <>
               {title && (
