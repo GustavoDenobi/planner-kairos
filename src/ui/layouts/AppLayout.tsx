@@ -17,7 +17,7 @@ function isOfflineAllowedPath(pathname: string): boolean {
   if (pathname.includes('/agenda')) {
     return true;
   }
-  if (pathname.includes('/eventos/') && !pathname.includes('/preparar-partituras')) {
+  if (pathname.includes('/eventos/')) {
     return true;
   }
   if (pathname.includes('/musicos')) {

@@ -29,6 +29,7 @@ import { IconPlus, IconScoreSheet, IconTrash } from '@/ui/components/icons';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
+import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
 import { readingPlaylistErrorMessage } from '@/ui/features/repertoire/reading-playlist-labels';
 import {
   readingPlaylistReaderPath,
@@ -73,7 +74,42 @@ type EditableItem = PlaylistItemReference & {
   notes: string;
   pieceCategory: ReadingPlaylistPieceCategory | null;
   partLinks: PieceFilePartLink[];
+  /** Páginas da lição ou do atalho, só para exibição (não são salvas). */
+  referencePages?: { start: number | null; end: number | null } | null;
 };
+
+/** Trecho de uma partitura acrescentada à playlist. */
+type AddFileReference = Partial<
+  PlaylistItemReference & {
+    label?: string;
+    referencePages?: EditableItem['referencePages'];
+  }
+>;
+
+function formatPages(start: number | null, end: number | null): string | null {
+  if (start == null && end == null) {
+    return null;
+  }
+  if (start != null && end != null && end !== start) {
+    return `p. ${start}–${end}`;
+  }
+  return `p. ${start ?? end}`;
+}
+
+/** Onde o item abre: lição, atalho ou páginas. Null quando é a partitura inteira. */
+function playlistItemPosition(item: EditableItem): string | null {
+  const label = item.label.trim() || null;
+  const pages =
+    item.referenceKind === 'page'
+      ? formatPages(item.startPage, item.endPage)
+      : item.referenceKind === 'toc' || item.referenceKind === 'shortcut'
+        ? formatPages(item.referencePages?.start ?? null, item.referencePages?.end ?? null)
+        : null;
+  if (label && pages) {
+    return `${label} · ${pages}`;
+  }
+  return label ?? pages;
+}
 
 type PlaylistSnapshot = {
   name: string;
@@ -375,6 +411,12 @@ export function ReadingPlaylistEditPage() {
       navigationShortcutId: item.navigationShortcutId,
       pieceCategory: item.pieceCategory,
       partLinks: item.partLinks,
+      referencePages:
+        item.referenceKind === 'toc'
+          ? { start: item.pieceFileTocEntryTargetPage, end: item.pieceFileTocEntryEndPage }
+          : item.referenceKind === 'shortcut'
+            ? { start: item.navigationShortcutTargetPage, end: null }
+            : null,
     }));
     setItems(nextItems);
     setBaseline(toSnapshot(playlist.name, nextItems));
@@ -562,10 +604,10 @@ export function ReadingPlaylistEditPage() {
     pieceCategory: ReadingPlaylistPieceCategory | null,
     options?: {
       syncToEventProgram?: boolean;
-      reference?: Partial<PlaylistItemReference & { label?: string }>;
+      reference?: AddFileReference;
     },
   ) {
-    const reference = options?.reference ?? EMPTY_REFERENCE;
+    const reference: AddFileReference = options?.reference ?? EMPTY_REFERENCE;
     const startPage = reference.startPage ?? null;
     const endPage = reference.endPage ?? null;
     const newItem: EditableItem = {
@@ -586,6 +628,7 @@ export function ReadingPlaylistEditPage() {
       navigationShortcutId: reference.navigationShortcutId ?? null,
       pieceCategory,
       partLinks: file.partLinks,
+      referencePages: reference.referencePages ?? null,
     };
     const nextItems = [...items, newItem];
     setItems(nextItems);
@@ -731,7 +774,7 @@ type PlaylistEditorShellProps = {
     pieceCategory: ReadingPlaylistPieceCategory | null,
     options?: {
       syncToEventProgram?: boolean;
-      reference?: Partial<PlaylistItemReference & { label?: string }>;
+      reference?: AddFileReference;
     },
   ) => void | Promise<void>;
   orgId: string;
@@ -946,6 +989,14 @@ function PlaylistEditorShell({
                 className="space-y-2"
                 renderItem={(item, handle) => {
                   const itemIndex = items.findIndex((entry) => entry.id === item.id);
+                  const position = playlistItemPosition(item);
+                  const notes = item.notes.trim();
+                  // Arquivo e parte só aparecem quando acrescentam algo ao título da obra.
+                  const pieceKey = item.pieceTitle.trim().toLocaleLowerCase('pt-BR');
+                  const details = distinctTitleParts([
+                    formatPartLinks(item.partLinks, parts),
+                    item.fileTitle,
+                  ]).filter((part) => part.toLocaleLowerCase('pt-BR') !== pieceKey);
 
                   return (
                     <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2">
@@ -953,11 +1004,14 @@ function PlaylistEditorShell({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-medium text-text">{item.fileTitle}</p>
-                            <p className="text-sm text-muted">{item.pieceTitle}</p>
-                            <p className="mt-0.5 text-sm text-muted">
-                              {formatPartLinks(item.partLinks, parts)}
+                            <p className="font-medium text-text">{item.pieceTitle}</p>
+                            <p className="text-sm text-text">
+                              {position ?? <span className="text-muted">Partitura inteira</span>}
                             </p>
+                            {notes && <p className="text-sm text-muted">{notes}</p>}
+                            {details.length > 0 && (
+                              <p className="mt-0.5 text-xs text-muted">{details.join(' · ')}</p>
+                            )}
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-2">
                             {item.pieceCategory && (
@@ -1141,7 +1195,7 @@ type AddScoreFileModalProps = {
     pieceCategory: ReadingPlaylistPieceCategory | null,
     options?: {
       syncToEventProgram?: boolean;
-      reference?: Partial<PlaylistItemReference & { label?: string }>;
+      reference?: AddFileReference;
     },
   ) => void | Promise<void>;
 };

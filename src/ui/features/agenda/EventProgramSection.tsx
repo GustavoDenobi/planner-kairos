@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { PreviousEventProgram } from '@/application/agenda';
 import type { EventDetail, ProgramItemDetail, ProgramItemStatus, ProgramItemUnitInput } from '@/domain/agenda';
 import { formatProgramUnitsSummary } from '@/domain/agenda';
 import type { Result } from '@/domain/shared';
-import type { PieceFileOrganization, PieceFileWithLinks, PieceListItem, PdfNavigationShortcut, PieceFileTocEntry, ReadingPlaylist } from '@/domain/repertoire';
+import type { PieceFileOrganization, PieceFileWithLinks, PieceListItem, PdfNavigationShortcut, PieceFileTocEntry } from '@/domain/repertoire';
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { CategoryBadge } from '@/ui/components/CategoryBadge';
+import { FieldHelp } from '@/ui/components/FieldHelp';
 import { SortableList } from '@/ui/components/SortableList';
 import { IconCheck, IconGripVertical, IconPlus, IconTrash, IconPlay } from '@/ui/components/icons';
-import { EventReadingPlaylistPickerModal } from '@/ui/features/agenda/EventReadingPlaylistPickerModal';
-import {
-  prepareReadingPlaylistPath,
-  readingPlaylistEditPath,
-} from '@/ui/features/repertoire/reading-playlist-routes';
+import { EventPreparePlaylistModal } from '@/ui/features/agenda/EventPreparePlaylistModal';
 import { repertoirePiecePath } from '@/ui/features/agenda/agenda-routes';
 import {
   agendaErrorMessage,
@@ -194,7 +191,6 @@ export function EventProgramSection({
   setEventProgram,
   getPreviousEventProgram,
 }: EventProgramSectionProps) {
-  const navigate = useNavigate();
   const repertoire = useRepertoire();
   const { userId } = useAuth();
   const [rows, setRows] = useState<ProgramRow[]>(() => toRows(program));
@@ -217,9 +213,7 @@ export function EventProgramSection({
     enabled: canEditProgram,
   });
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [playlistPickerOpen, setPlaylistPickerOpen] = useState(false);
-  const [existingPlaylists, setExistingPlaylists] = useState<ReadingPlaylist[]>([]);
-  const [isCheckingPlaylists, setIsCheckingPlaylists] = useState(false);
+  const [preparePlaylistOpen, setPreparePlaylistOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<PieceListItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -436,46 +430,6 @@ export function EventProgramSection({
     occurrenceIndex > 0 &&
     getPreviousEventProgram;
 
-  async function handlePreparePlaylist() {
-    if (!userId) {
-      return;
-    }
-
-    setIsCheckingPlaylists(true);
-    const [result, archivedResult] = await Promise.all([
-      repertoire.listReadingPlaylists(organizationId, userId),
-      repertoire.listArchivedReadingPlaylists(organizationId, userId),
-    ]);
-    setIsCheckingPlaylists(false);
-
-    if (!result.ok) {
-      navigate(prepareReadingPlaylistPath(orgSlug, eventId));
-      return;
-    }
-
-    const archived = archivedResult.ok ? archivedResult.value : [];
-    const forEvent = [...result.value, ...archived].filter(
-      (playlist) => playlist.sourceEventId === eventId,
-    );
-    if (forEvent.length === 0) {
-      navigate(prepareReadingPlaylistPath(orgSlug, eventId));
-      return;
-    }
-
-    setExistingPlaylists(forEvent);
-    setPlaylistPickerOpen(true);
-  }
-
-  function handleSelectExistingPlaylist(playlistId: string) {
-    setPlaylistPickerOpen(false);
-    navigate(readingPlaylistEditPath(orgSlug, playlistId));
-  }
-
-  function handleCreateNewPlaylist() {
-    setPlaylistPickerOpen(false);
-    navigate(prepareReadingPlaylistPath(orgSlug, eventId));
-  }
-
   return (
     <section className="space-y-3">
       {(canEditProgram || !hideHeading) && (
@@ -487,12 +441,12 @@ export function EventProgramSection({
             {rows.length > 0 && (
               <button
                 type="button"
-                onClick={() => void handlePreparePlaylist()}
-                disabled={isCheckingPlaylists || !userId}
+                onClick={() => setPreparePlaylistOpen(true)}
+                disabled={!userId}
                 className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg disabled:opacity-50"
               >
                 <IconPlay className="h-4 w-4" />
-                {isCheckingPlaylists ? 'Carregando…' : 'Preparar playlist'}
+                Preparar playlist
               </button>
             )}
             {canEditProgram && (
@@ -584,6 +538,29 @@ export function EventProgramSection({
                     </div>
                   );
                 })()}
+                <div className="mt-2">
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <label
+                      htmlFor={`program-notes-${row.id}`}
+                      className="text-xs font-medium text-muted"
+                    >
+                      Observações
+                    </label>
+                    <FieldHelp label="Observações">
+                      Aparecem na programação do evento e nas playlists geradas a partir
+                      dela. Opcional.
+                    </FieldHelp>
+                  </div>
+                  <input
+                    id={`program-notes-${row.id}`}
+                    type="text"
+                    value={row.notes}
+                    onChange={(event) => void handleNotesChange(row.id, event.target.value)}
+                    onBlur={() => void handleNotesBlur()}
+                    placeholder="Ex.: escala, com áudio, só leitura"
+                    className="w-full rounded-lg border border-border bg-bg px-2 py-1 text-sm text-text"
+                  />
+                </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <ProgramItemStatusControl
                     status={row.status}
@@ -591,14 +568,6 @@ export function EventProgramSection({
                     onChange={(status) => void handleStatusChange(row.id, status)}
                   />
                 </div>
-                <input
-                  type="text"
-                  value={row.notes}
-                  onChange={(event) => void handleNotesChange(row.id, event.target.value)}
-                  onBlur={() => void handleNotesBlur()}
-                  placeholder="Notas (opcional)"
-                  className="mt-2 w-full rounded-lg border border-border bg-bg px-2 py-1 text-sm text-text"
-                />
                 <ProgramPieceAccessWarning musicians={blockedByRowId[row.id] ?? []} />
               </div>
             </div>
@@ -660,12 +629,12 @@ export function EventProgramSection({
         </ol>
       )}
 
-      <EventReadingPlaylistPickerModal
-        open={playlistPickerOpen}
-        onClose={() => setPlaylistPickerOpen(false)}
-        playlists={existingPlaylists}
-        onSelectPlaylist={handleSelectExistingPlaylist}
-        onCreateNew={handleCreateNewPlaylist}
+      <EventPreparePlaylistModal
+        open={preparePlaylistOpen}
+        onClose={() => setPreparePlaylistOpen(false)}
+        orgSlug={orgSlug}
+        organizationId={organizationId}
+        eventId={eventId}
       />
 
       <EventProgramPiecePicker

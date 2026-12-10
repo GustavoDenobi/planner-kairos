@@ -10,10 +10,6 @@ export function readingPlaylistEditPath(orgSlug: string, playlistId: string): st
   return `/${orgSlug}/leitura/${playlistId}`;
 }
 
-export function prepareReadingPlaylistPath(orgSlug: string, eventId: string): string {
-  return `/${orgSlug}/eventos/${eventId}/preparar-partituras`;
-}
-
 export function readingPlaylistReaderPath(
   orgSlug: string,
   playlistId: string,

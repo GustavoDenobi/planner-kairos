@@ -33,7 +33,6 @@ import { PartsPage } from '@/ui/pages/org/PartsPage';
 import { PieceDetailPage } from '@/ui/pages/org/PieceDetailPage';
 import { PieceDownloadPage } from '@/ui/pages/org/PieceDownloadPage';
 import { PiecePdfViewerPage } from '@/ui/pages/org/PiecePdfViewerPage';
-import { PrepareReadingPlaylistPage } from '@/ui/pages/org/PrepareReadingPlaylistPage';
 import { ReadingPlaylistEditPage } from '@/ui/pages/org/ReadingPlaylistEditPage';
 import { ReadingPlaylistNewPage } from '@/ui/pages/org/ReadingPlaylistNewPage';
 import { ReadingPlaylistReaderPage } from '@/ui/pages/org/ReadingPlaylistReaderPage';
@@ -123,7 +122,17 @@ export const router = createBrowserRouter([
               { path: 'tarefas/:taskId/editar', element: <PracticeTaskFormPage /> },
               { path: 'leitura/novo', element: <ReadingPlaylistNewPage /> },
               { path: 'leitura/:playlistId', element: <ReadingPlaylistEditPage /> },
-              { path: 'eventos/:eventId/preparar-partituras', element: <PrepareReadingPlaylistPage /> },
+              {
+                // A preparação virou modal na aba Programação; links antigos vão para lá.
+                path: 'eventos/:eventId/preparar-partituras',
+                element: (
+                  <Navigate
+                    to={{ pathname: '..', search: '?aba=programacao' }}
+                    relative="path"
+                    replace
+                  />
+                ),
+              },
               { path: 'eventos/:eventId', element: <EventDetailPage /> },
               { path: 'musicos', element: <MusiciansPage /> },
               { path: 'musicos/:musicianId', element: <MusicianDetailPage /> },
