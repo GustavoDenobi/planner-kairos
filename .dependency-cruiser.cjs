@@ -2,6 +2,20 @@
 module.exports = {
   forbidden: [
     {
+      name: 'reader-package-no-app',
+      comment: 'O motor do leitor é compartilhado entre apps: não pode depender do Planner.',
+      severity: 'error',
+      from: { path: '^packages/reader' },
+      to: { path: '^src/' },
+    },
+    {
+      name: 'reader-format-is-pure',
+      comment: 'O formato de anotação é usado pelo domínio: sem geometria, DOM ou React.',
+      severity: 'error',
+      from: { path: '^packages/reader/src/format' },
+      to: { path: '^packages/reader/src/(?!format)|react' },
+    },
+    {
       name: 'domain-no-outer-layers',
       severity: 'error',
       from: { path: '^src/domain' },

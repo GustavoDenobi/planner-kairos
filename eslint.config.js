@@ -30,6 +30,10 @@ export default tseslint.config(
         {
           zones: [
             {
+              target: './packages/reader',
+              from: ['./src'],
+            },
+            {
               target: './src/domain',
               from: ['./src/application', './src/infrastructure', './src/ui'],
             },
