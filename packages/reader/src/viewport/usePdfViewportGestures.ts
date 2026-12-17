@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { flushSync } from 'react-dom';
-import type { PdfNavigationMode } from '@/ui/features/repertoire/pdf-reader-preference-storage';
+import type { PdfNavigationMode } from './navigation-mode';
 import {
   adjustPanForPinch,
   adjustScrollForPinch,
@@ -22,7 +22,7 @@ import {
   type Pan,
   type Point,
   type ViewportBounds,
-} from '@kairos/reader/geometry';
+} from '../geometry';
 
 type GestureSession =
   | {

@@ -173,10 +173,8 @@ import {
   saveDetectContentPreference,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
 import {
-  isScaleZoomed,
   MAX_PDF_SCALE,
   MIN_PDF_SCALE,
-  nextDoubleTapFitMode,
 } from "@kairos/reader/geometry";
 import {
   getBasePageLayout,
@@ -187,16 +185,13 @@ import {
   annotationsBoundsRect,
   cropForPage,
   FULL_PAGE_RECT,
-  getPageContentRect,
-  peekPageContentRect,
   type PageContentRect,
 } from "@kairos/reader/render";
 import {
   getCachedPageRender,
   storeCachedPageRender,
 } from "@kairos/reader/render";
-import { usePdfViewportGestures } from "@/ui/features/repertoire/usePdfViewportGestures";
-import { usePdfVisiblePages } from "@/ui/features/repertoire/usePdfVisiblePages";
+import { useScoreViewport } from "@kairos/reader/viewport";
 import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";
 import {
   PdfViewerTranspositionModal,
@@ -271,49 +266,6 @@ function isNextPageKey(key: string): boolean {
 
 function isPrevPageKey(key: string): boolean {
   return key === "ArrowLeft" || key === "PageUp" || key === "ArrowUp";
-}
-
-function scrollVerticalToPage(container: HTMLElement, pageNumber: number) {
-  const pageEl = container.querySelector(
-    `[data-page-number="${pageNumber}"]`,
-  ) as HTMLElement | null;
-  if (!pageEl || pageEl.getBoundingClientRect().height <= 0) {
-    return;
-  }
-
-  const containerRect = container.getBoundingClientRect();
-  const pageRect = pageEl.getBoundingClientRect();
-  container.scrollTop += pageRect.top - containerRect.top;
-}
-
-function resolveScrollVisiblePage(container: HTMLElement): number {
-  const pages = container.querySelectorAll("[data-page-number]");
-  if (pages.length === 0) {
-    return 1;
-  }
-
-  const containerRect = container.getBoundingClientRect();
-  const viewportMid = containerRect.top + containerRect.height / 2;
-  let visiblePage = 1;
-  let bestDistance = Number.POSITIVE_INFINITY;
-
-  for (const pageNode of pages) {
-    const pageEl = pageNode as HTMLElement;
-    const pageNumber = Number.parseInt(pageEl.dataset.pageNumber ?? "1", 10);
-    const pageRect = pageEl.getBoundingClientRect();
-    if (pageRect.height <= 0) {
-      continue;
-    }
-
-    const pageMid = pageRect.top + pageRect.height / 2;
-    const distance = Math.abs(pageMid - viewportMid);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      visiblePage = pageNumber;
-    }
-  }
-
-  return visiblePage;
 }
 
 export type SectionLeadOption = {
@@ -1162,21 +1114,6 @@ function ContinuousPageDivider({
   );
 }
 
-let cachedScrollbarWidth: number | null = null;
-
-/** Width of a classic (non-overlay) scrollbar on this device; 0 on overlay scrollbars. */
-function measureScrollbarWidth(): number {
-  if (cachedScrollbarWidth == null) {
-    const probe = document.createElement("div");
-    probe.style.cssText =
-      "position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll";
-    document.body.appendChild(probe);
-    cachedScrollbarWidth = probe.offsetWidth - probe.clientWidth;
-    probe.remove();
-  }
-  return cachedScrollbarWidth;
-}
-
 function defaultPreferences(userId: string | null) {
   return userId
     ? loadPdfReaderPreferences(userId)
@@ -1336,9 +1273,6 @@ export function PdfViewer({
   onFullscreenChange,
   fullscreenHeading,
 }: PdfViewerProps) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const tapStartRef = useRef<{ x: number; y: number } | null>(null);
   const loadedDocumentRef = useRef<{
@@ -1355,17 +1289,6 @@ export function PdfViewer({
 
   const [pdf, setPdf] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const currentPageRef = useRef(currentPage);
-  currentPageRef.current = currentPage;
-  const verticalProgrammaticScrollRef = useRef(false);
-  const [scale, setScale] = useState(1);
-  const [fitScale, setFitScale] = useState(1);
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
-  const fitScaleRef = useRef(fitScale);
-  fitScaleRef.current = fitScale;
-  const doubleTapFitRef = useRef<() => void>(() => {});
   const viewportSingleTapRef = useRef<
     (point: { x: number; y: number }) => void
   >(() => {});
@@ -1388,11 +1311,6 @@ export function PdfViewer({
   const [detectContent, setDetectContent] = useState(() =>
     userId ? loadDetectContentPreference(userId) : true,
   );
-  /** Bumped whenever a page's content detection settles, to re-read the crops. */
-  const [contentRectsVersion, setContentRectsVersion] = useState(0);
-  const [shouldAnimate, setShouldAnimate] = useState(false);
-  const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
-  const [horizontalSlideKey, setHorizontalSlideKey] = useState(0);
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [pointerActive, setPointerActive] = useState(false);
   const [saveStatus, setSaveStatus] = useState<AnnotationSaveStatus>("idle");
@@ -1428,6 +1346,45 @@ export function PdfViewer({
   const pointerActiveRef = useRef(pointerActive);
   pointerActiveRef.current = pointerActive;
   const pageGestureLock = isAnnotating || pointerActive;
+  const viewport = useScoreViewport<PdfAnnotation>({
+    pdf,
+    numPages,
+    navigation,
+    detectContent,
+    lockPageGestures: pageGestureLock,
+    navigationLocked: isAnnotating,
+    onBeforePageChange: () => flushPendingAnnotationChangesRef.current(),
+    onPageChange,
+    onSingleTap: (point) => viewportSingleTapRef.current(point),
+    pageRequest,
+  });
+  const {
+    viewportRef,
+    scrollRef,
+    contentRef,
+    getViewportElement,
+    currentPage,
+    currentPageRef,
+    setScale,
+    displayScale,
+    isGesturing,
+    isZoomed,
+    contentTransformStyle,
+    pageRenderWidth,
+    visiblePages,
+    contentCropForPage,
+    annotationsByPageRef,
+    visibleCoversByPageRef,
+    fitToWidth,
+    fitToPage,
+    refit,
+    stepPage: navigateHorizontal,
+    goToPage,
+    jumpToPage,
+    enterDocument,
+  } = viewport;
+  const { shouldAnimate, slideDirection, horizontalSlideKey } =
+    viewport.transition;
   const draftAnnotationsRef = useRef(draftAnnotations);
   draftAnnotationsRef.current = draftAnnotations;
   const pendingDeletionIdsRef = useRef(pendingDeletionIds);
@@ -1942,14 +1899,13 @@ export function PdfViewer({
         current === "vertical" ? "horizontal" : "vertical";
       persistPreferences({ navigation: next });
       if (next === "horizontal") {
-        setCurrentPage(1);
-        setShouldAnimate(false);
+        jumpToPage(1);
       } else {
         setPageNavBarVisible(false);
       }
       return next;
     });
-  }, [persistPreferences]);
+  }, [persistPreferences, jumpToPage]);
 
   const enterFullscreen = useCallback(() => {
     setIsFullscreen(true);
@@ -2099,7 +2055,10 @@ export function PdfViewer({
   // Com uma gravação em andamento a barra fica sempre visível, mesmo que tenha começado em outra tela.
   const recorderBarVisible =
     canRecord && (recorderOpen || recordingSession.isMicrophoneClaimed);
-  const getCurrentRecordingPage = useCallback(() => currentPageRef.current, []);
+  const getCurrentRecordingPage = useCallback(
+    () => currentPageRef.current,
+    [currentPageRef],
+  );
   const { isSessionActive: isRecordingActive, notePage: noteRecordingPage } =
     recordingSession;
   const recordingPieceFileId = recordingContext?.pieceFileId ?? null;
@@ -2386,9 +2345,10 @@ export function PdfViewer({
       setError(null);
       setPdf(preloadedPdf);
       setNumPages(preloadedPdf.numPages);
-      setCurrentPage(Math.min(resolvedInitialPage, preloadedPdf.numPages));
-      setShouldAnimate(Boolean(entryDirection));
-      setSlideDirection(entryDirection ?? "next");
+      enterDocument(
+        Math.min(resolvedInitialPage, preloadedPdf.numPages),
+        entryDirection,
+      );
       setLoading(false);
       return;
     }
@@ -2402,9 +2362,7 @@ export function PdfViewer({
     setError(null);
     setPdf(null);
     setNumPages(0);
-    setCurrentPage(resolvedInitialPage);
-    setShouldAnimate(Boolean(entryDirection));
-    setSlideDirection(entryDirection ?? "next");
+    enterDocument(resolvedInitialPage, entryDirection);
 
     loadingTask.promise
       .then((document) => {
@@ -2414,7 +2372,10 @@ export function PdfViewer({
         }
         setPdf(document);
         setNumPages(document.numPages);
-        setCurrentPage(Math.min(resolvedInitialPage, document.numPages));
+        enterDocument(
+          Math.min(resolvedInitialPage, document.numPages),
+          entryDirection,
+        );
         setLoading(false);
       })
       .catch(() => {
@@ -2431,455 +2392,23 @@ export function PdfViewer({
       cancelled = true;
       void loadingTask.destroy();
     };
-  }, [url, preloadedPdf, initialPage, entryDirection, reportDownloadProgress]);
+  }, [
+    url,
+    preloadedPdf,
+    initialPage,
+    entryDirection,
+    reportDownloadProgress,
+    enterDocument,
+  ]);
 
-  const getViewportElement = useCallback(() => {
-    return navigation === "horizontal"
-      ? viewportRef.current
-      : scrollRef.current;
-  }, [navigation]);
-
-  const {
-    pan,
-    isGesturing,
-    isZoomed,
-    displayScale,
-    visualScaleRatio,
-    resetPan,
-  } = usePdfViewportGestures({
-    viewportRef: navigation === "horizontal" ? viewportRef : scrollRef,
-    contentRef,
-    renderScale: scale,
-    setRenderScale: setScale,
-    fitScale,
-    navigation,
-    lockPageGestures: pageGestureLock,
-    enabled: Boolean(pdf) && numPages > 0,
-    onDoubleTap: () => doubleTapFitRef.current(),
-    onSingleTap: (point) => viewportSingleTapRef.current(point),
-  });
-
-  const visiblePages = usePdfVisiblePages(
-    scrollRef,
-    numPages,
-    currentPage,
-    navigation === "vertical" && Boolean(pdf) && numPages > 0,
-  );
-
-  const [currentPageBaseLayout, setCurrentPageBaseLayout] =
-    useState<PageLayoutSize | null>(null);
-
+  // Entrar ou sair da anotação muda as barras: reajusta o zoom.
   useEffect(() => {
-    if (!pdf) {
-      setCurrentPageBaseLayout(null);
+    if (!pdf || numPages === 0) {
       return;
     }
-
-    let cancelled = false;
-    void getBasePageLayout(pdf, currentPage).then((layout) => {
-      if (!cancelled) {
-        setCurrentPageBaseLayout(layout);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pdf, currentPage]);
-
-  const pageRenderWidth = currentPageBaseLayout
-    ? currentPageBaseLayout.width * displayScale
-    : 800;
-
-  const contentTransformStyle = useMemo(
-    () => ({
-      transform:
-        visualScaleRatio !== 1
-          ? `translate(${pan.x}px, ${pan.y}px) scale(${visualScaleRatio})`
-          : `translate(${pan.x}px, ${pan.y}px)`,
-      transformOrigin:
-        navigation === "horizontal" ? "center center" : "top left",
-      willChange: "transform" as const,
-    }),
-    [navigation, pan.x, pan.y, visualScaleRatio],
-  );
-
-  const applyFitScale = useCallback(
-    (next: number, force = false) => {
-      setFitScale(next);
-      if (force || !isScaleZoomed(scaleRef.current, fitScaleRef.current)) {
-        setScale(next);
-        resetPan();
-      }
-    },
-    [resetPan],
-  );
-
-  // Content detection works as a buffer: the page being accessed (and, in
-  // vertical mode, the visible ones) goes first, then the following pages in
-  // order. Each page keeps its own crop.
-  const visiblePagesKey = [...visiblePages].sort((a, b) => a - b).join(",");
-  useEffect(() => {
-    if (!pdf || numPages === 0 || !detectContent) {
-      return;
-    }
-    let cancelled = false;
-    const queue: number[] = [];
-    const enqueue = (pageNumber: number) => {
-      if (
-        pageNumber >= 1 &&
-        pageNumber <= numPages &&
-        !queue.includes(pageNumber)
-      ) {
-        queue.push(pageNumber);
-      }
-    };
-    enqueue(currentPage);
-    if (navigation === "vertical" && visiblePagesKey) {
-      visiblePagesKey.split(",").forEach((page) => enqueue(Number(page)));
-    }
-    for (
-      let pageNumber = currentPage + 1;
-      pageNumber <= numPages;
-      pageNumber += 1
-    ) {
-      enqueue(pageNumber);
-    }
-    void (async () => {
-      // Pages detected elsewhere (e.g. by the fit) still need a re-render.
-      if (queue.some((pageNumber) => peekPageContentRect(pdf, pageNumber))) {
-        setContentRectsVersion((version) => version + 1);
-      }
-      for (const pageNumber of queue) {
-        if (peekPageContentRect(pdf, pageNumber)) {
-          continue;
-        }
-        await getPageContentRect(pdf, pageNumber);
-        if (cancelled) {
-          return;
-        }
-        setContentRectsVersion((version) => version + 1);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [pdf, numPages, detectContent, currentPage, navigation, visiblePagesKey]);
-
-  // Read by the fit calculation, which is declared before the annotations are.
-  const annotationsByPageRef = useRef<
-    ReadonlyMap<number, readonly PdfAnnotation[]>
-  >(new Map());
-  // Visible cover annotations hide content, so detection ignores what they cover.
-  const visibleCoversByPageRef = useRef<
-    ReadonlyMap<number, readonly PdfAnnotation[]>
-  >(new Map());
-
-  /** The page's crop; null while its detection is still pending. */
-  const contentCropForPage = useCallback(
-    (
-      pageNumber: number,
-      annotations?: readonly PdfAnnotation[],
-    ): PageContentRect | null => {
-      if (!detectContent || !pdf) {
-        return FULL_PAGE_RECT;
-      }
-      return peekPageContentRect(pdf, pageNumber, annotations) ?? null;
-    },
-    // contentRectsVersion re-creates the callback as pages settle.
+    refit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detectContent, pdf, contentRectsVersion],
-  );
-
-  const computeFitScale = useCallback(
-    async (mode: "width" | "page") => {
-      if (!pdf) {
-        return null;
-      }
-
-      const container = getViewportElement();
-      if (!container) {
-        return null;
-      }
-
-      const fitPageNumber = currentPageRef.current;
-      const page = await pdf.getPage(fitPageNumber);
-      const fullViewport = page.getViewport({ scale: 1 });
-      // The accessed page waits for its own detection before fitting.
-      const detectedRect = detectContent
-        ? await getPageContentRect(
-            pdf,
-            fitPageNumber,
-            visibleCoversByPageRef.current.get(fitPageNumber),
-          )
-        : null;
-      if (detectedRect) {
-        setContentRectsVersion((version) => version + 1);
-      }
-      const crop = detectedRect
-        ? cropForPage(
-            detectedRect,
-            annotationsBoundsRect(
-              annotationsByPageRef.current.get(fitPageNumber) ?? [],
-              fullViewport.width / fullViewport.height,
-            ),
-          )
-        : FULL_PAGE_RECT;
-      const viewport = {
-        width: fullViewport.width * crop.width,
-        height: fullViewport.height * crop.height,
-      };
-      // In vertical mode the fitted pages always scroll, but the scrollbar may
-      // not exist yet when fitting (e.g. right after switching modes); reserve it.
-      const reservedScrollbar =
-        navigation === "vertical" &&
-        container.scrollHeight <= container.clientHeight
-          ? measureScrollbarWidth()
-          : 0;
-      const containerWidth = container.clientWidth - 16 - reservedScrollbar;
-      const containerHeight = container.clientHeight - 16;
-      if (containerWidth <= 0 || viewport.width <= 0) {
-        return null;
-      }
-
-      if (mode === "width") {
-        return containerWidth / viewport.width;
-      }
-
-      if (containerHeight <= 0 || viewport.height <= 0) {
-        return null;
-      }
-
-      return Math.min(
-        containerWidth / viewport.width,
-        containerHeight / viewport.height,
-      );
-    },
-    [pdf, getViewportElement, navigation, detectContent],
-  );
-
-  const fitToWidth = useCallback(
-    async (force = false) => {
-      const next = await computeFitScale("width");
-      if (next == null) {
-        return;
-      }
-      applyFitScale(next, force);
-    },
-    [applyFitScale, computeFitScale],
-  );
-
-  const fitToPage = useCallback(
-    async (force = false) => {
-      const next = await computeFitScale("page");
-      if (next == null) {
-        return;
-      }
-      applyFitScale(next, force);
-    },
-    [applyFitScale, computeFitScale],
-  );
-
-  const handleDoubleTapFit = useCallback(async () => {
-    const [widthScale, pageScale] = await Promise.all([
-      computeFitScale("width"),
-      computeFitScale("page"),
-    ]);
-    if (widthScale == null || pageScale == null) {
-      return;
-    }
-
-    if (
-      nextDoubleTapFitMode(scaleRef.current, widthScale, pageScale) === "page"
-    ) {
-      await fitToPage(true);
-      return;
-    }
-
-    await fitToWidth(true);
-  }, [computeFitScale, fitToPage, fitToWidth]);
-  doubleTapFitRef.current = () => {
-    void handleDoubleTapFit();
-  };
-
-  useEffect(() => {
-    if (!pdf || numPages === 0) {
-      return;
-    }
-
-    if (navigation === "horizontal") {
-      void fitToPage();
-      return;
-    }
-
-    void fitToWidth();
-  }, [pdf, numPages, navigation, isAnnotating, fitToPage, fitToWidth]);
-
-  useEffect(() => {
-    if (!pdf || numPages === 0 || navigation !== "horizontal") {
-      return;
-    }
-
-    void fitToPage();
-  }, [pdf, numPages, navigation, currentPage, fitToPage]);
-
-  useEffect(() => {
-    if (!pdf || numPages === 0) {
-      return;
-    }
-
-    let timeoutId: ReturnType<typeof setTimeout>;
-    const handleResize = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        if (navigation === "horizontal") {
-          void fitToPage();
-        } else {
-          void fitToWidth();
-        }
-      }, 150);
-    };
-
-    window.addEventListener("resize", handleResize);
-    return () => {
-      clearTimeout(timeoutId);
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [pdf, numPages, navigation, fitToPage, fitToWidth]);
-
-  useEffect(() => {
-    resetPan();
-  }, [navigation, resetPan]);
-
-  useEffect(() => {
-    if (navigation === "horizontal") {
-      resetPan();
-    }
-  }, [currentPage, navigation, resetPan]);
-
-  const scrollVerticalToPageProgrammatically = useCallback(
-    (pageNumber: number) => {
-      const container = scrollRef.current;
-      if (!container) {
-        return;
-      }
-
-      verticalProgrammaticScrollRef.current = true;
-      scrollVerticalToPage(container, pageNumber);
-      window.setTimeout(() => {
-        verticalProgrammaticScrollRef.current = false;
-      }, 150);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (navigation !== "vertical" || !pdf || numPages === 0) {
-      return;
-    }
-
-    // O zoom de ajuste e o recorte das margens chegam depois do carregamento e
-    // mudam a altura das páginas: realinha ao topo da página inicial enquanto o
-    // layout se acomoda, até o usuário mexer ou o tempo acabar.
-    const container = scrollRef.current;
-    const content = contentRef.current;
-    const targetPage = currentPageRef.current;
-    let active = true;
-    const align = () => {
-      if (active) {
-        scrollVerticalToPageProgrammatically(targetPage);
-      }
-    };
-    const stop = () => {
-      active = false;
-    };
-    const timeoutId = window.setTimeout(align, 0);
-    const stopTimeoutId = window.setTimeout(stop, 2500);
-    const observer = content ? new ResizeObserver(align) : null;
-    if (content && observer) {
-      observer.observe(content);
-    }
-    const userEvents = [
-      "wheel",
-      "touchstart",
-      "pointerdown",
-      "keydown",
-    ] as const;
-    userEvents.forEach((type) =>
-      container?.addEventListener(type, stop, { passive: true }),
-    );
-    window.addEventListener("keydown", stop);
-
-    return () => {
-      active = false;
-      clearTimeout(timeoutId);
-      clearTimeout(stopTimeoutId);
-      observer?.disconnect();
-      userEvents.forEach((type) => container?.removeEventListener(type, stop));
-      window.removeEventListener("keydown", stop);
-    };
-  }, [navigation, pdf, numPages, url, scrollVerticalToPageProgrammatically]);
-
-  useEffect(() => {
-    if (navigation !== "vertical" || !pdf || numPages === 0) {
-      return;
-    }
-
-    const container = scrollRef.current;
-    if (!container) {
-      return;
-    }
-
-    let frameId = 0;
-    const onScroll = () => {
-      if (verticalProgrammaticScrollRef.current || frameId !== 0) {
-        return;
-      }
-
-      frameId = requestAnimationFrame(() => {
-        frameId = 0;
-        if (verticalProgrammaticScrollRef.current) {
-          return;
-        }
-
-        const nextPage = resolveScrollVisiblePage(container);
-        setCurrentPage((page) => {
-          if (page === nextPage) {
-            return page;
-          }
-
-          currentPageRef.current = nextPage;
-          return nextPage;
-        });
-      });
-    };
-
-    container.addEventListener("scroll", onScroll, { passive: true });
-
-    const initialSyncFrameId = requestAnimationFrame(() => {
-      if (verticalProgrammaticScrollRef.current) {
-        return;
-      }
-
-      const nextPage = resolveScrollVisiblePage(container);
-      setCurrentPage((page) => {
-        if (page === nextPage) {
-          return page;
-        }
-
-        currentPageRef.current = nextPage;
-        return nextPage;
-      });
-    });
-
-    return () => {
-      container.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(initialSyncFrameId);
-      if (frameId !== 0) {
-        cancelAnimationFrame(frameId);
-      }
-    };
-  }, [navigation, pdf, numPages]);
+  }, [isAnnotating]);
 
   useEffect(() => {
     if (!isFullscreen) {
@@ -2898,16 +2427,10 @@ export function PdfViewer({
       return;
     }
 
-    const frameId = requestAnimationFrame(() => {
-      if (navigation === "horizontal") {
-        void fitToPage();
-      } else {
-        void fitToWidth();
-      }
-    });
+    const frameId = requestAnimationFrame(refit);
 
     return () => cancelAnimationFrame(frameId);
-  }, [isFullscreen, pdf, navigation, fitToPage, fitToWidth]);
+  }, [isFullscreen, pdf, refit]);
 
   useEffect(() => {
     if (!isFullscreen) {
@@ -2929,62 +2452,6 @@ export function PdfViewer({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isFullscreen, fullscreenControlsVisible, exitFullscreen]);
-
-  const navigateHorizontal = useCallback(
-    (direction: "next" | "prev") => {
-      if (isAnnotating) {
-        return;
-      }
-
-      if (direction === "prev") {
-        if (currentPage <= 1) {
-          return;
-        }
-        const targetPage = currentPage - 1;
-        if (navigation === "horizontal") {
-          setShouldAnimate(true);
-          setSlideDirection("prev");
-          setHorizontalSlideKey((key) => key + 1);
-          currentPageRef.current = targetPage;
-          setCurrentPage(targetPage);
-        } else {
-          setShouldAnimate(false);
-          currentPageRef.current = targetPage;
-          setCurrentPage(targetPage);
-          requestAnimationFrame(() => {
-            scrollVerticalToPageProgrammatically(targetPage);
-          });
-        }
-        return;
-      }
-
-      if (currentPage >= numPages) {
-        return;
-      }
-      const targetPage = currentPage + 1;
-      if (navigation === "horizontal") {
-        setShouldAnimate(true);
-        setSlideDirection("next");
-        setHorizontalSlideKey((key) => key + 1);
-        currentPageRef.current = targetPage;
-        setCurrentPage(targetPage);
-      } else {
-        setShouldAnimate(false);
-        currentPageRef.current = targetPage;
-        setCurrentPage(targetPage);
-        requestAnimationFrame(() => {
-          scrollVerticalToPageProgrammatically(targetPage);
-        });
-      }
-    },
-    [
-      currentPage,
-      isAnnotating,
-      navigation,
-      numPages,
-      scrollVerticalToPageProgrammatically,
-    ],
-  );
 
   const goToPreviousPage = useCallback(() => {
     if (isAnnotating) {
@@ -3046,64 +2513,6 @@ export function PdfViewer({
   }, []);
   flushPendingAnnotationChangesRef.current = flushPendingAnnotationChanges;
 
-  const goToPage = useCallback(
-    (targetPage: number) => {
-      const page = Math.min(Math.max(1, targetPage), numPages);
-      if (page === currentPage) {
-        return;
-      }
-
-      flushPendingAnnotationChanges();
-
-      if (navigation === "horizontal") {
-        setShouldAnimate(true);
-        setSlideDirection(page > currentPage ? "next" : "prev");
-        setHorizontalSlideKey((key) => key + 1);
-        currentPageRef.current = page;
-        setCurrentPage(page);
-        resetPan();
-        return;
-      }
-
-      setShouldAnimate(false);
-      currentPageRef.current = page;
-      setCurrentPage(page);
-      requestAnimationFrame(() => {
-        scrollVerticalToPageProgrammatically(page);
-      });
-    },
-    [
-      currentPage,
-      flushPendingAnnotationChanges,
-      navigation,
-      numPages,
-      resetPan,
-      scrollVerticalToPageProgrammatically,
-    ],
-  );
-
-  const goToPageRef = useRef(goToPage);
-  goToPageRef.current = goToPage;
-  const handledPageRequestRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (pdf) {
-      onPageChange?.(currentPage);
-    }
-  }, [currentPage, onPageChange, pdf]);
-
-  useEffect(() => {
-    if (
-      !pageRequest ||
-      !pdf ||
-      handledPageRequestRef.current === pageRequest.nonce
-    ) {
-      return;
-    }
-    handledPageRequestRef.current = pageRequest.nonce;
-    goToPageRef.current(pageRequest.page);
-  }, [pageRequest, pdf]);
-
   const goToFirstPage = useCallback(() => {
     goToPage(1);
   }, [goToPage]);
@@ -3150,18 +2559,14 @@ export function PdfViewer({
         Math.max(1, shortcut.targetPageNumber),
         numPages,
       );
-      setShouldAnimate(false);
       currentPageRef.current = targetPage;
       startShortcutTargetPulse(shortcut.id);
+      jumpToPage(targetPage);
 
       if (navigation === "horizontal") {
-        setCurrentPage(targetPage);
-        resetPan();
         return;
       }
 
-      setCurrentPage(targetPage);
-      resetPan();
       requestAnimationFrame(() => {
         const container = scrollRef.current;
         const pageEl = container?.querySelector(
@@ -3193,7 +2598,9 @@ export function PdfViewer({
       shortcutPickRequest,
       numPages,
       navigation,
-      resetPan,
+      currentPageRef,
+      jumpToPage,
+      scrollRef,
       startShortcutTargetPulse,
     ],
   );
@@ -3211,10 +2618,7 @@ export function PdfViewer({
       if (targetPage !== currentPage) {
         flushPendingAnnotationChanges();
       }
-      setShouldAnimate(false);
-      currentPageRef.current = targetPage;
-      setCurrentPage(targetPage);
-      resetPan();
+      jumpToPage(targetPage);
 
       if (navigation !== "horizontal") {
         requestAnimationFrame(() => {
@@ -3249,7 +2653,8 @@ export function PdfViewer({
       tocPickActive,
       numPages,
       navigation,
-      resetPan,
+      jumpToPage,
+      scrollRef,
     ],
   );
 
@@ -4924,7 +4329,7 @@ export function PdfViewer({
 
   const pageFrameProps = {
     pdf,
-    scale,
+    scale: viewport.scale,
     inverted,
     colorMode,
     continuous: detectContent,

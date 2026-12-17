@@ -11,7 +11,8 @@
     "./render": "./src/render/index.ts",
     "./annotations": "./src/annotations/index.ts",
     "./fonts": "./src/fonts/index.ts",
-    "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts"
+    "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts",
+    "./viewport": "./src/viewport/index.ts"
   },
   "peerDependencies": {
     "pdf-lib": "^1.17.1",

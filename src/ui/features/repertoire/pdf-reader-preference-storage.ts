@@ -26,7 +26,8 @@ import type {
   HighlightStrokeMode,
 } from "@kairos/reader/geometry";
 
-export type PdfNavigationMode = "vertical" | "horizontal";
+import type { PdfNavigationMode } from "@kairos/reader/viewport";
+export type { PdfNavigationMode };
 
 export type AnnotationToolPreferences = {
   penPresetId: string;
