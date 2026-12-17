@@ -22,7 +22,7 @@ import {
   type Pan,
   type Point,
   type ViewportBounds,
-} from '@/ui/features/repertoire/pdf-viewport-gestures';
+} from '@kairos/reader/geometry';
 
 type GestureSession =
   | {

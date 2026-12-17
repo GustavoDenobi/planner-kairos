@@ -2,16 +2,16 @@ import type { PDFDocument, PDFOperator, PDFPage } from 'pdf-lib';
 import type {
   HighlightGeometry,
   NoteGeometry,
-  PdfAnnotation,
+  ScoreAnnotation,
   StrokeGeometry,
   TextGeometry,
-} from '@/domain/repertoire';
-import { ANNOTATION_COLORS, resolveAnnotationAppearance, resolveCoverColor } from '@/domain/repertoire';
-import { isAnnotationLayerVisible, type VisibleLayers } from '@/ui/features/repertoire/AnnotationOverlay';
-import { resolveAnnotationTextFontFamily } from '@/ui/features/repertoire/annotation-text-metrics';
-import { buildHighlightBrushRects } from '@/ui/features/repertoire/highlight-brush';
-import { penStrokePath } from '@/ui/features/repertoire/pen-stroke-path';
-import { ensureSmuflFontLoaded } from '@/ui/features/repertoire/smufl-font-loader';
+} from '../format';
+import { ANNOTATION_COLORS, resolveAnnotationAppearance, resolveCoverColor } from '../format';
+import { isAnnotationLayerVisible, type VisibleLayers } from './AnnotationOverlay';
+import { resolveAnnotationTextFontFamily } from '../geometry';
+import { buildHighlightBrushRects } from '../geometry';
+import { penStrokePath } from '../geometry';
+import { ensureSmuflFontLoaded } from '../fonts/smufl-font-loader';
 
 type PdfLib = typeof import('pdf-lib');
 
@@ -34,10 +34,10 @@ const NOTE_ICON_SIZE = 18;
 const NOTE_ANNOTATION_FLAGS = 4 | 8 | 16;
 
 /** Annotations from layers the reader currently shows, across all pages. */
-export function selectVisibleAnnotations(
-  annotations: readonly PdfAnnotation[],
+export function selectVisibleAnnotations<T extends ScoreAnnotation>(
+  annotations: readonly T[],
   visibleLayers: VisibleLayers,
-): PdfAnnotation[] {
+): T[] {
   return annotations.filter((annotation) => isAnnotationLayerVisible(annotation, visibleLayers));
 }
 
@@ -117,19 +117,19 @@ export function parseRgbColor(color: string): [number, number, number] {
   return [0, 0, 0];
 }
 
-function isStrokeGeometry(geometry: PdfAnnotation['geometry']): geometry is StrokeGeometry {
+function isStrokeGeometry(geometry: ScoreAnnotation['geometry']): geometry is StrokeGeometry {
   return 'points' in geometry;
 }
 
-function isRectGeometry(geometry: PdfAnnotation['geometry']): geometry is HighlightGeometry {
+function isRectGeometry(geometry: ScoreAnnotation['geometry']): geometry is HighlightGeometry {
   return 'width' in geometry && 'height' in geometry;
 }
 
-function isTextGeometry(geometry: PdfAnnotation['geometry']): geometry is TextGeometry {
+function isTextGeometry(geometry: ScoreAnnotation['geometry']): geometry is TextGeometry {
   return 'content' in geometry && 'fontSize' in geometry;
 }
 
-function isNoteGeometry(geometry: PdfAnnotation['geometry']): geometry is NoteGeometry {
+function isNoteGeometry(geometry: ScoreAnnotation['geometry']): geometry is NoteGeometry {
   return 'body' in geometry && !('content' in geometry);
 }
 
@@ -158,7 +158,7 @@ function svgPathOperators(lib: PdfLib, path: string): PDFOperator[] {
 
 function brushRectOperators(
   lib: PdfLib,
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   pageAspectRatio: number,
 ): PDFOperator[] {
   const { geometry } = annotation;
@@ -276,7 +276,7 @@ function addNoteAnnotation(
   doc: PDFDocument,
   page: PDFPage,
   frame: PageDisplayFrame,
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   geometry: NoteGeometry,
 ) {
   const anchor = applyPageMatrix(frame.matrix, geometry.x, geometry.y);
@@ -298,7 +298,7 @@ function addNoteAnnotation(
   if (title) {
     dict.set(lib.PDFName.of('Subj'), lib.PDFHexString.fromText(title));
   }
-  const updatedAt = new Date(annotation.updatedAt);
+  const updatedAt = new Date(annotation.updatedAt ?? '');
   if (!Number.isNaN(updatedAt.getTime())) {
     dict.set(lib.PDFName.of('M'), lib.PDFString.fromDate(updatedAt));
   }
@@ -310,11 +310,11 @@ async function drawPageAnnotations(
   lib: PdfLib,
   doc: PDFDocument,
   page: PDFPage,
-  annotations: PdfAnnotation[],
+  annotations: ScoreAnnotation[],
 ) {
   const frame = pageDisplayFrame(page.getCropBox(), page.getRotation().angle);
   const pageAspectRatio = frame.width / frame.height;
-  const byType = (type: PdfAnnotation['type']) =>
+  const byType = (type: ScoreAnnotation['type']) =>
     annotations.filter((annotation) => annotation.type === type);
 
   // Exports always use the light (non-inverted) palette at full opacity.
@@ -416,7 +416,7 @@ async function drawPageAnnotations(
 /** Returns a copy of the PDF with the given annotations drawn into its pages. */
 export async function buildAnnotatedPdf(
   data: Uint8Array,
-  annotations: readonly PdfAnnotation[],
+  annotations: readonly ScoreAnnotation[],
 ): Promise<Uint8Array> {
   const lib = await import('pdf-lib');
   const doc = await lib.PDFDocument.load(data, { updateMetadata: false });
@@ -426,7 +426,7 @@ export async function buildAnnotatedPdf(
     await ensureSmuflFontLoaded().catch(() => false);
   }
 
-  const byPage = new Map<number, PdfAnnotation[]>();
+  const byPage = new Map<number, ScoreAnnotation[]>();
   for (const annotation of annotations) {
     const list = byPage.get(annotation.pageNumber);
     if (list) {

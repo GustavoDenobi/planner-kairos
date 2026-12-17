@@ -13,7 +13,7 @@ import {
   nextDoubleTapFitMode,
   touchCenter,
   touchDistance,
-} from './pdf-viewport-gestures';
+} from './viewport-gestures';
 
 describe('touchDistance / touchCenter', () => {
   it('computes distance between two points', () => {

@@ -11,7 +11,7 @@ import {
   type StrokeWidthRange,
 } from '@/domain/repertoire';
 import { AnnotationBrushPreview } from '@/ui/features/repertoire/AnnotationBrushPreview';
-import type { CoverDrawMode, HighlightStrokeMode } from '@/ui/features/repertoire/highlight-brush';
+import type { CoverDrawMode, HighlightStrokeMode } from '@kairos/reader/geometry';
 
 const DRAW_MODE_CYCLE: HighlightStrokeMode[] = ['free', 'horizontal', 'vertical', 'rect'];
 

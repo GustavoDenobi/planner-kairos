@@ -22,8 +22,8 @@ import {
   measureTextInkCenter,
   resolveTextFontStack,
   textFontSizePixels,
-} from '@/ui/features/repertoire/annotation-text-metrics';
-import { ensureSmuflFontLoaded } from '@/ui/features/repertoire/smufl-font-loader';
+} from '@kairos/reader/geometry';
+import { ensureSmuflFontLoaded } from '@kairos/reader/fonts';
 
 export type TextAnnotationEditSession = {
   pageNumber: number;

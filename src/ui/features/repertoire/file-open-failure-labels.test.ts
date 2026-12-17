@@ -4,7 +4,7 @@ import {
   describePieceFileOpenFailure,
   formatPartNameList,
 } from './file-open-failure-labels';
-import { classifyPdfLoadError, isPdfReaderSupported } from './pdf-load-errors';
+import { classifyPdfLoadError, isPdfReaderSupported } from '@kairos/reader/render/pdf-load-errors';
 
 const ALL_REASONS: PieceFileOpenFailureReason[] = [
   'file_not_found',

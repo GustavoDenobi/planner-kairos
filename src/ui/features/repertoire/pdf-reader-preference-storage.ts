@@ -24,7 +24,7 @@ import {
 import type {
   CoverDrawMode,
   HighlightStrokeMode,
-} from "@/ui/features/repertoire/highlight-brush";
+} from "@kairos/reader/geometry";
 
 export type PdfNavigationMode = "vertical" | "horizontal";
 

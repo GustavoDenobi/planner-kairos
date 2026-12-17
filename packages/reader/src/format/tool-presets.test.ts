@@ -12,7 +12,7 @@ import {
   resolvePresetAppearance,
   resolvePresetStroke,
   resolvePresetVisualStroke,
-} from './annotation-tool-presets';
+} from './tool-presets';
 
 describe('annotation-tool-presets', () => {
   it('formats and parses preset color ids', () => {

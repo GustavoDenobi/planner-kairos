@@ -3,8 +3,8 @@
 @font-face {
   font-family: 'Planner Music Symbols';
   src:
-    url('../../assets/fonts/BravuraText.woff2') format('woff2'),
-    url('../../assets/fonts/BravuraText.woff') format('woff'),
+    url('../../../packages/reader/src/fonts/BravuraText.woff2') format('woff2'),
+    url('../../../packages/reader/src/fonts/BravuraText.woff') format('woff'),
     url('/fonts/BravuraText-smufl.woff2') format('woff2'),
     url('/fonts/BravuraText-smufl.woff') format('woff');
   font-display: block;

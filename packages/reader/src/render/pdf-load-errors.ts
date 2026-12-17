@@ -1,4 +1,11 @@
-import type { PieceFileTechnicalFailureReason } from '@/domain/repertoire';
+/** Motivo técnico de um PDF não ter aberto, para mostrar ao músico. */
+export type PdfLoadFailureReason =
+  | 'network'
+  | 'storage_missing'
+  | 'pdf_invalid'
+  | 'pdf_password'
+  | 'browser_unsupported'
+  | 'unknown';
 
 /**
  * Recursos que o pdf.js usa logo ao abrir um documento. Sem eles o leitor
@@ -17,7 +24,7 @@ export function isPdfReaderSupported(env: {
 }
 
 /** Traduz o erro do pdf.js / da rede num motivo que o músico entenda. */
-export function classifyPdfLoadError(error: unknown): PieceFileTechnicalFailureReason {
+export function classifyPdfLoadError(error: unknown): PdfLoadFailureReason {
   if (!error || typeof error !== 'object') {
     return 'unknown';
   }

@@ -7,7 +7,7 @@ import {
   eraseCoveredInk,
   inkSampleFromPixels,
   FULL_PAGE_RECT,
-} from "./pdf-content-bounds";
+} from "./content-bounds";
 
 function page(
   width: number,

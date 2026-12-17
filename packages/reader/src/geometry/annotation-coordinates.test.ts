@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PdfAnnotation } from '@/domain/repertoire';
+import type { ScoreAnnotation } from '../format';
 import {
   ERASER_HIT_RADIUS,
   findAnnotationAtPoint,
-  PEN_STROKE_WIDTH,
+  DEFAULT_PEN_STROKE_WIDTH,
   toNormalizedCoords,
 } from './annotation-coordinates';
 
@@ -25,10 +25,8 @@ describe('toNormalizedCoords', () => {
 });
 
 describe('findAnnotationAtPoint', () => {
-  const strokeAnnotation: PdfAnnotation = {
+  const strokeAnnotation: ScoreAnnotation = {
     id: 'a-1',
-    organizationId: 'org',
-    pieceFileId: 'file',
     pageNumber: 1,
     layer: 'personal',
     type: 'stroke',
@@ -37,18 +35,13 @@ describe('findAnnotationAtPoint', () => {
         { x: 0.1, y: 0.1 },
         { x: 0.5, y: 0.5 },
       ],
-      strokeWidth: PEN_STROKE_WIDTH,
+      strokeWidth: DEFAULT_PEN_STROKE_WIDTH,
     },
     color: '#2563eb',
-    authorUserId: 'user',
-    sectionId: null,
-    annotationSetId: null,
-    createdAt: '',
-    updatedAt: '',
   };
 
   it('finds text annotation near the pointer', () => {
-    const textAnnotation: PdfAnnotation = {
+    const textAnnotation: ScoreAnnotation = {
       ...strokeAnnotation,
       id: 'text-1',
       type: 'text',
@@ -60,7 +53,7 @@ describe('findAnnotationAtPoint', () => {
   });
 
   it('finds a collapsed note near the marker', () => {
-    const noteAnnotation: PdfAnnotation = {
+    const noteAnnotation: ScoreAnnotation = {
       ...strokeAnnotation,
       id: 'note-1',
       type: 'note',
@@ -85,9 +78,9 @@ describe('findAnnotationAtPoint', () => {
   });
 });
 
-describe('PEN_STROKE_WIDTH', () => {
+describe('DEFAULT_PEN_STROKE_WIDTH', () => {
   it('is a visible fraction of the page', () => {
-    expect(PEN_STROKE_WIDTH).toBeGreaterThan(0.001);
-    expect(PEN_STROKE_WIDTH).toBeLessThan(0.05);
+    expect(DEFAULT_PEN_STROKE_WIDTH).toBeGreaterThan(0.001);
+    expect(DEFAULT_PEN_STROKE_WIDTH).toBeLessThan(0.05);
   });
 });

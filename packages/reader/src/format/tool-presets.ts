@@ -1,5 +1,5 @@
-import type { AnnotationType, PdfAnnotation } from './piece-file-annotation';
-import { ANNOTATION_COLORS, resolveHighlightColor } from './piece-file-annotation';
+import type { AnnotationType, ScoreAnnotation } from './annotation';
+import { ANNOTATION_COLORS, resolveHighlightColor } from './annotation';
 
 export type AnnotationToolPreset = {
   id: string;
@@ -163,7 +163,7 @@ export function resolvePresetAppearance(
 }
 
 export function resolveAnnotationAppearance(
-  annotation: Pick<PdfAnnotation, 'type' | 'color' | 'layer'>,
+  annotation: Pick<ScoreAnnotation, 'type' | 'color' | 'layer'>,
   inverted: boolean,
 ): AnnotationAppearance {
   const presetId = parsePresetColor(annotation.color);

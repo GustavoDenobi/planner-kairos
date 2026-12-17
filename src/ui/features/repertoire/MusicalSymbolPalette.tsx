@@ -10,7 +10,7 @@ import {
 import {
   ANNOTATION_SMUFL_FONT_FAMILY,
   SMUFL_GLYPH_FONT_FAMILY,
-} from '@/ui/features/repertoire/annotation-text-metrics';
+} from '@kairos/reader/geometry';
 import { useEnsureSmuflFont } from '@/ui/features/repertoire/useEnsureSmuflFont';
 
 const GLYPH_MEASURE_PX = 64;

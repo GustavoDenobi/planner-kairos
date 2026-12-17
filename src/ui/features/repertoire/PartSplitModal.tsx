@@ -13,7 +13,7 @@ import { Modal } from '@/ui/components/Modal';
 import { FieldHelp } from '@/ui/components/FieldHelp';
 import { PartSelect, type PartSelectOption } from '@/ui/components/PartSelect';
 import { IconPlus, IconSparkles, IconTrash } from '@/ui/components/icons';
-import { PdfPageThumbnail } from '@/ui/features/repertoire/PdfPageThumbnail';
+import { PdfPageThumbnail } from '@kairos/reader/render';
 import {
   AI_ANALYSIS_COST_NOTE,
   aiSuggestionErrorMessage,

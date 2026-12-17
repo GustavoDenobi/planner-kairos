@@ -1,11 +1,11 @@
-import type { NormalizedPoint, PdfAnnotation, StrokeGeometry, TextGeometry } from '@/domain/repertoire';
-import { estimateTextBBox } from '@/ui/features/repertoire/annotation-text-metrics';
+import type { NormalizedPoint, ScoreAnnotation, StrokeGeometry, TextGeometry } from '../format';
+import { estimateTextBBox } from './annotation-text-metrics';
 import {
   HIGHLIGHT_STROKE_WIDTH as HIGHLIGHT_STROKE_WIDTH_RANGE,
   PEN_STROKE_WIDTH as PEN_STROKE_WIDTH_RANGE,
-} from '@/domain/repertoire';
-import { highlightStrokeHitDistance } from '@/ui/features/repertoire/highlight-brush';
-import { penStrokeHitDistance } from '@/ui/features/repertoire/pen-stroke-path';
+} from '../format';
+import { highlightStrokeHitDistance } from './highlight-brush';
+import { penStrokeHitDistance } from './pen-stroke-path';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -27,25 +27,25 @@ export function toNormalizedCoords(
 }
 
 /** Default pen stroke width as a fraction of page width (scales with zoom). */
-export const PEN_STROKE_WIDTH = PEN_STROKE_WIDTH_RANGE.default;
+export const DEFAULT_PEN_STROKE_WIDTH = PEN_STROKE_WIDTH_RANGE.default;
 
 /** Default highlighter stroke width as a fraction of page width. */
-export const HIGHLIGHT_STROKE_WIDTH = HIGHLIGHT_STROKE_WIDTH_RANGE.default;
+export const DEFAULT_HIGHLIGHT_STROKE_WIDTH = HIGHLIGHT_STROKE_WIDTH_RANGE.default;
 
 /** Hit-test radius for eraser, as a fraction of page width. */
 export const ERASER_HIT_RADIUS = 0.02;
 
-function isStrokeGeometry(geometry: PdfAnnotation['geometry']): geometry is StrokeGeometry {
+function isStrokeGeometry(geometry: ScoreAnnotation['geometry']): geometry is StrokeGeometry {
   return 'points' in geometry;
 }
 
-function isTextGeometry(geometry: PdfAnnotation['geometry']): geometry is TextGeometry {
+function isTextGeometry(geometry: ScoreAnnotation['geometry']): geometry is TextGeometry {
   return 'content' in geometry && 'fontSize' in geometry;
 }
 
 function isNoteGeometry(
-  geometry: PdfAnnotation['geometry'],
-): geometry is Extract<PdfAnnotation['geometry'], { body: string }> {
+  geometry: ScoreAnnotation['geometry'],
+): geometry is Extract<ScoreAnnotation['geometry'], { body: string }> {
   return 'body' in geometry && !('content' in geometry);
 }
 
@@ -79,7 +79,7 @@ function legacyHighlightHitDistance(
 }
 
 function annotationHitDistance(
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   point: NormalizedPoint,
   pageAspectRatio: number,
 ): number {
@@ -122,13 +122,13 @@ function annotationHitDistance(
   return Number.POSITIVE_INFINITY;
 }
 
-export function findAnnotationAtPoint(
-  annotations: PdfAnnotation[],
+export function findAnnotationAtPoint<T extends ScoreAnnotation>(
+  annotations: T[],
   point: NormalizedPoint,
   radius: number = ERASER_HIT_RADIUS,
   pageAspectRatio: number = 1,
-): PdfAnnotation | null {
-  let closest: PdfAnnotation | null = null;
+): T | null {
+  let closest: T | null = null;
   let closestDistance = radius;
 
   for (const annotation of annotations) {
@@ -143,14 +143,14 @@ export function findAnnotationAtPoint(
   return closest;
 }
 
-export function findErasableAnnotationAtPoint(
-  annotations: PdfAnnotation[],
+export function findErasableAnnotationAtPoint<T extends ScoreAnnotation>(
+  annotations: T[],
   point: NormalizedPoint,
-  canErase: (annotation: PdfAnnotation) => boolean,
+  canErase: (annotation: T) => boolean,
   radius: number = ERASER_HIT_RADIUS,
   pageAspectRatio: number = 1,
-): PdfAnnotation | null {
-  let closest: PdfAnnotation | null = null;
+): T | null {
+  let closest: T | null = null;
   let closestDistance = radius;
 
   for (const annotation of annotations) {

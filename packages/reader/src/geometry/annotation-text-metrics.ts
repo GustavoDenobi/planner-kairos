@@ -1,5 +1,5 @@
-import type { TextFontFamily, TextGeometry } from '@/domain/repertoire';
-import { DEFAULT_TEXT_FONT_FAMILY, normalizeTextFontFamily } from '@/domain/repertoire';
+import type { TextFontFamily, TextGeometry } from '../format';
+import { DEFAULT_TEXT_FONT_FAMILY, normalizeTextFontFamily } from '../format';
 
 /** Unique family name avoids local "Bravura Text" installs and OFL reserved names. */
 export const ANNOTATION_SMUFL_FONT_FAMILY = 'Planner Music Symbols';

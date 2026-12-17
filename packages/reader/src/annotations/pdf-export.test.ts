@@ -1,28 +1,24 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import type { PdfAnnotation } from '@/domain/repertoire';
+import type { ScoreAnnotation } from '../format';
 import {
   applyPageMatrix,
   buildAnnotatedPdf,
   pageDisplayFrame,
   parseRgbColor,
   selectVisibleAnnotations,
-} from '@/ui/features/repertoire/pdf-annotation-export';
+} from './pdf-export';
 
-function annotation(overrides: Partial<PdfAnnotation>): PdfAnnotation {
+function annotation(overrides: Partial<ScoreAnnotation>): ScoreAnnotation {
   return {
     id: 'a1',
-    organizationId: 'org',
-    pieceFileId: 'file',
     pageNumber: 1,
     layer: 'personal',
     type: 'stroke',
     geometry: { points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }], strokeWidth: 0.004 },
     color: '#2563eb',
-    authorUserId: 'user',
     sectionId: null,
     annotationSetId: null,
-    createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
     ...overrides,
   };

@@ -1,4 +1,4 @@
-import type { HighlightGeometry, NormalizedPoint, StrokeGeometry } from '@/domain/repertoire';
+import type { HighlightGeometry, NormalizedPoint, StrokeGeometry } from '../format';
 
 /** On-screen height = brush width × this ratio. */
 export const HIGHLIGHT_BRUSH_HEIGHT_RATIO = 3.5;

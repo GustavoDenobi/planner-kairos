@@ -2,7 +2,7 @@ import type { SuggestedTocEntry } from "@/application/ports";
 import {
   PDF_PAGE_CANVAS_MAX_PIXELS,
   cappedCanvasPixelRatio,
-} from "./canvas-pixel-budget";
+} from "@kairos/reader/geometry";
 import {
   Fragment,
   memo,
@@ -29,7 +29,7 @@ import {
 import {
   buildAnnotatedPdf,
   selectVisibleAnnotations,
-} from "@/ui/features/repertoire/pdf-annotation-export";
+} from "@kairos/reader/annotations";
 import { ReaderLoadProgress } from "@/ui/features/repertoire/ReaderLoadProgress";
 import { useHybridLoadProgress } from "@/ui/features/repertoire/useHybridLoadProgress";
 import { useScreenWakeLock } from "@/ui/features/repertoire/useScreenWakeLock";
@@ -121,7 +121,7 @@ import {
   type AnnotationInteractionMode,
   type LaserStroke,
   type VisibleLayers,
-} from "@/ui/features/repertoire/AnnotationOverlay";
+} from "@kairos/reader/annotations";
 import { AnnotationToolOptions } from "@/ui/features/repertoire/AnnotationToolOptions";
 import { CollapsibleNoteLayer } from "@/ui/features/repertoire/CollapsibleNoteLayer";
 import {
@@ -136,15 +136,15 @@ import {
 import {
   simplifyPenStrokeGeometry,
   simplifyStrokeGeometry,
-} from "@/ui/features/repertoire/highlight-brush";
+} from "@kairos/reader/geometry";
 import {
   isDraftAnnotationId,
   toNormalizedCoords,
-} from "@/ui/features/repertoire/annotation-coordinates";
+} from "@kairos/reader/geometry";
 import type {
   CoverDrawMode,
   HighlightStrokeMode,
-} from "@/ui/features/repertoire/highlight-brush";
+} from "@kairos/reader/geometry";
 import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
 import { TocEntryOverlay } from "@/ui/features/repertoire/TocEntryOverlay";
 import {
@@ -177,12 +177,12 @@ import {
   MAX_PDF_SCALE,
   MIN_PDF_SCALE,
   nextDoubleTapFitMode,
-} from "@/ui/features/repertoire/pdf-viewport-gestures";
+} from "@kairos/reader/geometry";
 import {
   getBasePageLayout,
   scalePageLayout,
   type PageLayoutSize,
-} from "@/ui/features/repertoire/pdf-page-layout-cache";
+} from "@kairos/reader/render";
 import {
   annotationsBoundsRect,
   cropForPage,
@@ -190,11 +190,11 @@ import {
   getPageContentRect,
   peekPageContentRect,
   type PageContentRect,
-} from "@/ui/features/repertoire/pdf-content-bounds";
+} from "@kairos/reader/render";
 import {
   getCachedPageRender,
   storeCachedPageRender,
-} from "@/ui/features/repertoire/pdf-page-render-cache";
+} from "@kairos/reader/render";
 import { usePdfViewportGestures } from "@/ui/features/repertoire/usePdfViewportGestures";
 import { usePdfVisiblePages } from "@/ui/features/repertoire/usePdfVisiblePages";
 import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";

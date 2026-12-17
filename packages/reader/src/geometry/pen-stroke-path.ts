@@ -1,4 +1,4 @@
-import type { NormalizedPoint } from '@/domain/repertoire';
+import type { NormalizedPoint } from '../format';
 
 /** Direction change above this angle starts a sharp join, so corners stay corners. */
 const CORNER_TURN_RADIANS = (55 * Math.PI) / 180;

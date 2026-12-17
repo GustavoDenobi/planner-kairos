@@ -1,0 +1,22 @@
+{
+  "name": "@kairos/reader",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Motor do leitor de partituras: formato de anotação, geometria, renderização do PDF e camada de anotações.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format/index.ts",
+    "./geometry": "./src/geometry/index.ts",
+    "./render": "./src/render/index.ts",
+    "./annotations": "./src/annotations/index.ts",
+    "./fonts": "./src/fonts/index.ts",
+    "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts"
+  },
+  "peerDependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.2.108",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

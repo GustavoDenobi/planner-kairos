@@ -1,17 +1,17 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
-import { ANNOTATION_CANVAS_MAX_PIXELS, cappedCanvasPixelRatio } from './canvas-pixel-budget';
+import { ANNOTATION_CANVAS_MAX_PIXELS, cappedCanvasPixelRatio } from '../geometry';
 import type {
   HighlightGeometry,
   NormalizedPoint,
-  PdfAnnotation,
+  ScoreAnnotation,
   StrokeGeometry,
   TextGeometry,
-} from '@/domain/repertoire';
-import { resolveCoverColor } from '@/domain/repertoire';
+} from '../format';
+import { resolveCoverColor } from '../format';
 import {
   measureTextInkBBox,
   resolveAnnotationTextFontFamily,
-} from '@/ui/features/repertoire/annotation-text-metrics';
+} from '../geometry';
 
 /** Folga em volta da tinta, em fração da largura da página. */
 const TEXT_SELECT_INK_PADDING = 0.004;
@@ -20,13 +20,13 @@ const TEXT_SELECT_INK_PADDING = 0.004;
  * Texto/símbolo cuja tinta (com pouca folga) contém o ponto. Bem mais justo que o raio da
  * borracha, para que tocar ao lado de um símbolo crie um novo em vez de abrir o vizinho.
  */
-function findTextAnnotationAtInk(
-  annotations: PdfAnnotation[],
+function findTextAnnotationAtInk<T extends ScoreAnnotation>(
+  annotations: T[],
   point: NormalizedPoint,
-  canSelect: (annotation: PdfAnnotation) => boolean,
+  canSelect: (annotation: T) => boolean,
   pageAspectRatio: number,
-): PdfAnnotation | null {
-  let best: PdfAnnotation | null = null;
+): T | null {
+  let best: T | null = null;
   let bestArea = Number.POSITIVE_INFINITY;
   const padY = TEXT_SELECT_INK_PADDING * (pageAspectRatio > 0 ? pageAspectRatio : 1);
   for (const annotation of annotations) {
@@ -47,13 +47,13 @@ function findTextAnnotationAtInk(
   }
   return best;
 }
-import { LASER_FADE_OUT_MS, resolveAnnotationAppearance } from '@/domain/repertoire';
+import { LASER_FADE_OUT_MS, resolveAnnotationAppearance } from '../format';
 import {
   ERASER_HIT_RADIUS,
   findErasableAnnotationAtPoint,
   toNormalizedCoords,
-} from '@/ui/features/repertoire/annotation-coordinates';
-import { penStrokePath } from '@/ui/features/repertoire/pen-stroke-path';
+} from '../geometry';
+import { penStrokePath } from '../geometry';
 import {
   buildHighlightBrushRects,
   constrainHighlightPoint,
@@ -62,7 +62,7 @@ import {
   normalizedRectFromPoints,
   type CoverDrawMode,
   type HighlightStrokeMode,
-} from '@/ui/features/repertoire/highlight-brush';
+} from '../geometry';
 
 export type AnnotationInteractionMode =
   | 'read'
@@ -103,7 +103,7 @@ const INACTIVE_EDIT_LAYER_OPACITY = 0.5;
 const EDITING_COVER_OPACITY = 0.8;
 
 export function annotationLayerOpacity(
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   editingFocus: AnnotationEditingFocus | null,
 ): number {
   if (editingFocus == null) {
@@ -126,7 +126,7 @@ export function annotationLayerOpacity(
 }
 
 function isDirectedLayerVisible(
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   visibleLayers: VisibleLayers,
 ): boolean {
   if (!annotation.annotationSetId) {
@@ -136,7 +136,7 @@ function isDirectedLayerVisible(
 }
 
 export function isAnnotationLayerVisible(
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   visibleLayers: VisibleLayers,
 ): boolean {
   if (annotation.layer === 'personal') {
@@ -151,20 +151,20 @@ export function isAnnotationLayerVisible(
   return false;
 }
 
-export function filterPageAnnotations(
-  annotations: PdfAnnotation[],
+export function filterPageAnnotations<T extends ScoreAnnotation>(
+  annotations: T[],
   pageNumber: number,
   visibleLayers: VisibleLayers,
-) {
+): T[] {
   return annotations.filter(
     (annotation) =>
       annotation.pageNumber === pageNumber && isAnnotationLayerVisible(annotation, visibleLayers),
   );
 }
 
-type SharedProps = {
+type SharedProps<T extends ScoreAnnotation = ScoreAnnotation> = {
   pageNumber: number;
-  annotations: PdfAnnotation[];
+  annotations: T[];
   visibleLayers: VisibleLayers;
   editingFocus: AnnotationEditingFocus | null;
 };
@@ -210,7 +210,7 @@ type TextLayerProps = SharedProps & {
   pageAspectRatio: number;
 };
 
-type InteractionLayerProps = SharedProps & {
+type InteractionLayerProps<T extends ScoreAnnotation> = SharedProps<T> & {
   mode: AnnotationInteractionMode;
   readOnly: boolean;
   gesturesActive?: boolean;
@@ -221,7 +221,7 @@ type InteractionLayerProps = SharedProps & {
   coverStrokeWidth: number;
   coverDrawMode: CoverDrawMode;
   laserStrokeWidth: number;
-  canEraseAnnotation: (annotation: PdfAnnotation) => boolean;
+  canEraseAnnotation: (annotation: T) => boolean;
   onStrokeComplete: (geometry: StrokeGeometry) => void;
   onHighlightComplete: (geometry: StrokeGeometry) => void;
   onHighlightRectComplete: (geometry: HighlightGeometry) => void;
@@ -232,18 +232,18 @@ type InteractionLayerProps = SharedProps & {
   onDraftStrokeChange: (stroke: NormalizedPoint[] | null) => void;
   onDraftRectChange: (rect: HighlightGeometry | null) => void;
   onTextPlace: (point: NormalizedPoint) => void;
-  onTextSelect: (annotation: PdfAnnotation) => void;
+  onTextSelect: (annotation: T) => void;
   onTextMove: (annotationId: string, point: NormalizedPoint) => void;
   onTextDragComplete?: (annotationId: string) => void;
   onNotePlace: (point: NormalizedPoint) => void;
   textEditing?: boolean;
 };
 
-function isStrokeGeometry(geometry: PdfAnnotation['geometry']): geometry is StrokeGeometry {
+function isStrokeGeometry(geometry: ScoreAnnotation['geometry']): geometry is StrokeGeometry {
   return 'points' in geometry;
 }
 
-function isTextGeometry(geometry: PdfAnnotation['geometry']): geometry is TextGeometry {
+function isTextGeometry(geometry: ScoreAnnotation['geometry']): geometry is TextGeometry {
   return 'content' in geometry && 'fontSize' in geometry;
 }
 
@@ -347,7 +347,7 @@ function brushScratchContext(
 
 function paintBrushGeometry(
   context: CanvasRenderingContext2D,
-  annotation: PdfAnnotation,
+  annotation: ScoreAnnotation,
   options: {
     width: number;
     height: number;
@@ -387,13 +387,13 @@ function paintBrushGeometry(
 
 function paintAnnotationBrushCanvas(
   canvas: HTMLCanvasElement,
-  annotations: PdfAnnotation[],
+  annotations: ScoreAnnotation[],
   options: {
     width: number;
     height: number;
     pageAspectRatio: number;
     editingFocus: AnnotationEditingFocus | null;
-    fillFor: (annotation: PdfAnnotation) => string;
+    fillFor: (annotation: ScoreAnnotation) => string;
   },
 ) {
   const dpr = cappedCanvasPixelRatio(
@@ -727,7 +727,7 @@ export function AnnotationLaserLayer({
   );
 }
 
-export function AnnotationInteractionLayer({
+export function AnnotationInteractionLayer<T extends ScoreAnnotation>({
   pageNumber,
   annotations,
   visibleLayers,
@@ -757,7 +757,7 @@ export function AnnotationInteractionLayer({
   onTextDragComplete,
   onNotePlace,
   textEditing = false,
-}: InteractionLayerProps) {
+}: InteractionLayerProps<T>) {
   const svgRef = useRef<SVGSVGElement>(null);
   const draftStrokeRef = useRef<NormalizedPoint[] | null>(null);
   const draftRectRef = useRef<{ anchor: NormalizedPoint; current: NormalizedPoint } | null>(null);

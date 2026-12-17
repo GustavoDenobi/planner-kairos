@@ -2,15 +2,15 @@ import type {
   AnnotationGeometry,
   AnnotationLayer,
   AnnotationType,
-  CreatePdfAnnotationInput,
   StrokeGeometry,
-} from './piece-file-annotation';
+} from '@kairos/reader/format';
 import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH,
   TEXT_ANNOTATION_MAX_LENGTH,
   type NoteGeometry,
-} from './piece-file-annotation';
+} from '@kairos/reader/format';
+import type { CreatePdfAnnotationInput } from './piece-file-annotation';
 import type { PieceFileKind, PieceFilePartLink, PieceFileWithLinks } from './piece-file';
 import type { PieceCategoryInput } from './piece-category';
 import type { PieceInput } from './piece';

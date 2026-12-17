@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ensureSmuflFontLoaded } from '@/ui/features/repertoire/smufl-font-loader';
+import { ensureSmuflFontLoaded } from '@kairos/reader/fonts';
 
 export function useEnsureSmuflFont(): boolean {
   const [ready, setReady] = useState(false);

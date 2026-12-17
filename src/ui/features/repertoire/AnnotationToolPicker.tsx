@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import type { AnnotationEditTool } from '@/ui/features/repertoire/AnnotationOverlay';
+import type { AnnotationEditTool } from '@kairos/reader/annotations';
 import {
   IconCover,
   IconEraser,

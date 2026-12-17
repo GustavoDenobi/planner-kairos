@@ -1,6 +1,6 @@
-import bravuraWoff2Url from '@/assets/fonts/BravuraText.woff2?url';
-import bravuraWoffUrl from '@/assets/fonts/BravuraText.woff?url';
-import { ANNOTATION_SMUFL_FONT_FAMILY } from '@/ui/features/repertoire/annotation-text-metrics';
+import bravuraWoff2Url from './BravuraText.woff2?url';
+import bravuraWoffUrl from './BravuraText.woff?url';
+import { ANNOTATION_SMUFL_FONT_FAMILY } from '../geometry';
 
 const SAMPLE = '\uE047';
 const PUBLIC_WOFF2 = '/fonts/BravuraText-smufl.woff2';

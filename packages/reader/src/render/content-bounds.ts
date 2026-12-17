@@ -1,5 +1,5 @@
 import type * as pdfjs from "pdfjs-dist";
-import type { PdfAnnotation } from "@/domain/repertoire";
+import type { ScoreAnnotation } from '../format';
 
 /** Normalized (0–1) rectangle of a page, relative to its full size. */
 export type PageContentRect = {
@@ -141,7 +141,7 @@ function segmentDistanceSq(
  */
 export function eraseCoveredInk(
   sample: InkSample,
-  covers: readonly PdfAnnotation[],
+  covers: readonly ScoreAnnotation[],
 ): InkSample {
   if (covers.length === 0) return sample;
   const { width, height } = sample;
@@ -279,8 +279,8 @@ const cropMemo = new WeakMap<
 >();
 
 function coversOf(
-  annotations: readonly PdfAnnotation[] | undefined,
-): PdfAnnotation[] {
+  annotations: readonly ScoreAnnotation[] | undefined,
+): ScoreAnnotation[] {
   return annotations
     ? annotations.filter((annotation) => annotation.type === "cover")
     : [];
@@ -288,7 +288,7 @@ function coversOf(
 
 function cropFromSample(
   sample: InkSample | null,
-  annotations: readonly PdfAnnotation[] | undefined,
+  annotations: readonly ScoreAnnotation[] | undefined,
 ): PageContentRect {
   if (!sample) return FULL_PAGE_RECT;
   const covers = coversOf(annotations);
@@ -307,7 +307,7 @@ function cropFromSample(
 export function peekPageContentRect(
   pdf: pdfjs.PDFDocumentProxy,
   pageNumber: number,
-  annotations?: readonly PdfAnnotation[],
+  annotations?: readonly ScoreAnnotation[],
 ): PageContentRect | undefined {
   const settled = settledSamples.get(pdf);
   if (!settled?.has(pageNumber)) return undefined;
@@ -317,7 +317,7 @@ export function peekPageContentRect(
 export async function getPageContentRect(
   pdf: pdfjs.PDFDocumentProxy,
   pageNumber: number,
-  annotations?: readonly PdfAnnotation[],
+  annotations?: readonly ScoreAnnotation[],
 ): Promise<PageContentRect> {
   let pdfCache = sampleCache.get(pdf);
   if (!pdfCache) {
@@ -351,7 +351,7 @@ const NOTE_MARKER_SIZE = 0.04;
 
 /** Normalized bounds of every annotation on a page, or null when there are none. */
 export function annotationsBoundsRect(
-  annotations: readonly PdfAnnotation[],
+  annotations: readonly ScoreAnnotation[],
   pageAspectRatio: number,
 ): PageContentRect | null {
   let x0 = Infinity;

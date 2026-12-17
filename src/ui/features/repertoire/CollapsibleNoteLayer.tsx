@@ -8,7 +8,7 @@ import {
   filterPageAnnotations,
   type AnnotationEditingFocus,
   type VisibleLayers,
-} from '@/ui/features/repertoire/AnnotationOverlay';
+} from '@kairos/reader/annotations';
 
 export type NoteDisplayOffset = {
   dx: number;

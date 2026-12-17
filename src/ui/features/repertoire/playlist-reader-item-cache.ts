@@ -5,7 +5,7 @@ import type {
   AnnotationViewerContext,
 } from '@/application/ports/offline-annotation-store';
 import type { OfflineUseCases } from '@/application/offline';
-import type { PdfDownloadProgressHandler } from '@/ui/features/repertoire/hybrid-load-progress';
+import type { PdfDownloadProgressHandler } from '@kairos/reader/render';
 import { resolvePdfDocument } from '@/ui/features/repertoire/pdf-load';
 
 export type CachedPlaylistItem = {
