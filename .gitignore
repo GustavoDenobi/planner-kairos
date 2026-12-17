@@ -43,3 +43,6 @@ keystore.properties
 google-services.json
 GoogleService-Info.plist
 .env.native.local
+
+# Pacote do servidor MCP (gerado por vite.mcp.ts no build)
+api/_generated

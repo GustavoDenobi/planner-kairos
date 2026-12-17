@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import type { AuthSession } from '@/application/ports';
-import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
+import { useIdentity, useNotifications, useOffline } from '@/ui/app/AppServicesContext';
 
 type AuthContextValue = {
   session: AuthSession | null;
@@ -115,8 +115,15 @@ export function useRequireAuth() {
 export function useSignOut() {
   const identity = useIdentity();
   const offline = useOffline();
+  const notifications = useNotifications();
   return useCallback(async () => {
+    // Antes de encerrar a sessão: este aparelho para de receber os avisos desta pessoa.
+    // Sem conexão ou sem resposta em 3 s, segue com a saída mesmo assim.
+    await Promise.race([
+      notifications.forgetPushDevice(),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
     await offline.clearAllOfflineData();
     await identity.signOut();
-  }, [identity, offline]);
+  }, [identity, notifications, offline]);
 }

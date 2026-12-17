@@ -70,7 +70,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
   - **Naipe**: o chefe de naipe escreve e o naipe inteiro vê (arcadas, respirações).
   - **Direcionada**: o regente ou professor escreve para grupos ou músicos específicos.
   - Ferramentas disponíveis: caneta, destaque, texto, notas, cobertura, borracha e retângulo.
-- **Playlists de leitura**: ordem das partituras de um ensaio ou concerto, leitura em sequência, vínculo com eventos, "preparar partituras" e cache offline.
+- **Setlists**: ordem das partituras de um ensaio ou concerto, leitura em sequência, vínculo com eventos, "preparar partituras" e cache offline.
 
 ### 4.3 Estudo e pedagogia
 
@@ -126,7 +126,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
 | Plano | Público | Limites ou eixos de valor |
 |-------|---------|---------------------------|
 | **Gratuito** | Grupos pequenos, porta de entrada | Limites atuais (revisar: 100 músicos e 500 obras pode ser generoso demais para converter) |
-| **Grupo** | Uma orquestra, banda ou coral | Mais obras e armazenamento, anotações de naipe e direcionadas, playlists offline |
+| **Grupo** | Uma orquestra, banda ou coral | Mais obras e armazenamento, anotações de naipe e direcionadas, setlists offline |
 | **Instituição** | Igrejas com vários grupos, escolas | Várias formações, tarefas de estudo, relatórios, suporte na migração do acervo |
 
 **Métricas de valor candidatas:** armazenamento (o acervo em PDF/áudio cresce rápido), número de músicos ativos e formações. O armazenamento é o limite com custo real de infraestrutura (Supabase Storage).
@@ -150,7 +150,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
 |---------------|---------|
 | Ativação da org | Obras cadastradas, eventos com programação e músicos convidados nos primeiros 14 dias |
 | Adoção dos músicos | % de músicos cadastrados com login ativo; aberturas do leitor por semana |
-| Hábito | Eventos por semana com programação preenchida; uso de playlists |
+| Hábito | Eventos por semana com programação preenchida; uso de setlists |
 | Expansão | Orgs perto dos limites do plano (armazenamento, músicos) |
 | Retenção | Orgs ativas mês a mês; músicos ativos por org |
 
@@ -167,7 +167,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
 | Relatórios | Relatórios visuais e exportação (semanal, mensal, anual, por naipe); os dados já existem | Pedido original do cliente âncora, forte argumento de venda para o regente |
 | Comunicação | Avisos por naipe, WhatsApp e e-mail | Era parte do "sonho" original; hoje o grupo de WhatsApp continua necessário |
 | Escalas | Escala detalhada por naipe e disponibilidade | Muito relevante para igrejas |
-| Offline | Offline completo de todos os arquivos (hoje é parcial, por playlist) | Importante para o palco e locais sem sinal |
+| Offline | Offline completo de todos os arquivos (hoje é parcial, por setlist) | Importante para o palco e locais sem sinal |
 | Analytics | Instrumentação de uso | Necessária para as métricas da seção 8 |
 | Marketing | Landing page, materiais de demonstração, org de demo | Pré-requisito para aquisição |
 | Idioma | Somente pt-BR | Ok para o mercado inicial; limita a expansão |

@@ -93,7 +93,7 @@ import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
 
 import { readReturnTo } from '@/ui/navigation/return-to';
 
-import { OfflineBanner } from '@/ui/features/pwa/OfflineBanner';
+import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
 
 import {
   OfflineDownloadButton,
@@ -232,6 +232,8 @@ export function ReadingPlaylistReaderPage() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
   const [infoModalOpen, setInfoModalOpen] = useState(false);
+  // Tela cheia sobrevive à troca de item (o PdfViewer é recriado por item).
+  const [readerFullscreen, setReaderFullscreen] = useState(false);
   const [pieceDetailForInfo, setPieceDetailForInfo] = useState<PieceDetail | null>(null);
 
   const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
@@ -527,7 +529,7 @@ export function ReadingPlaylistReaderPage() {
 
       }
 
-      setError('Playlist não disponível offline. Com conexão, as partituras são salvas automaticamente neste dispositivo.');
+      setError('Setlist não disponível offline. Com conexão, as partituras são salvas automaticamente neste dispositivo.');
 
       setPlaylist(null);
 
@@ -897,7 +899,7 @@ export function ReadingPlaylistReaderPage() {
 
     if (itemIndex < 0 || itemIndex >= playlist.items.length) {
 
-      setError('Item não encontrado na playlist. Volte e selecione outra partitura.');
+      setError('Item não encontrado no setlist. Volte e selecione outra partitura.');
 
       setIsLoadingItem(false);
 
@@ -2691,7 +2693,7 @@ export function ReadingPlaylistReaderPage() {
           <button
             type="button"
             onClick={() => setPlaylistItemsOpen(true)}
-            aria-label="Itens da playlist"
+            aria-label="Itens do setlist"
             title={playlist.name}
             className="inline-flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
           >
@@ -2730,18 +2732,19 @@ export function ReadingPlaylistReaderPage() {
         </div>
       }
 
-      offlineBanner={<OfflineBanner isCached={isCachedLocally} />}
-
       headerActions={
-        org && currentItem.pieceId ? (
-          <OfflineDownloadButton
-            organizationId={org.id}
-            pieceId={currentItem.pieceId}
-            fileId={currentItem.pieceFileId}
-            allowRemove={false}
-            compact
-          />
-        ) : null
+        <>
+          <OfflineIndicator isCached={isCachedLocally} />
+          {org && currentItem.pieceId && (
+            <OfflineDownloadButton
+              organizationId={org.id}
+              pieceId={currentItem.pieceId}
+              fileId={currentItem.pieceFileId}
+              allowRemove={false}
+              compact
+            />
+          )}
+        </>
       }
 
       centerContent={
@@ -2765,6 +2768,10 @@ export function ReadingPlaylistReaderPage() {
       <PdfViewer
 
         key={currentItem.id}
+
+        initialFullscreen={readerFullscreen}
+
+        onFullscreenChange={setReaderFullscreen}
 
         lessonLock={lessonLock}
 

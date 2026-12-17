@@ -25,6 +25,11 @@ import {
 } from '@/ui/features/repertoire/PieceAccessSettingsFields';
 import { PieceAliasesField } from '@/ui/features/repertoire/PieceAliasesField';
 import { PiecePartLinksField } from '@/ui/features/repertoire/PiecePartLinksField';
+import { PieceDetailsSuggestionPanel } from '@/ui/features/repertoire/PieceDetailsSuggestionPanel';
+import type { AiSuggestionError } from '@/application/ports';
+import { applyPieceDetailsChanges } from '@/domain/repertoire';
+import type { SuggestedPieceDetails } from '@/domain/repertoire';
+import type { Result } from '@/domain/shared';
 import type { PartLinkSelection } from '@/ui/features/repertoire/PieceFileUploadEntries';
 
 export type PieceInfoInput = {
@@ -47,6 +52,7 @@ export type PieceAccessInput = {
   audioAccessScope: PieceFileAccessScope | null;
   audioAllowDownload: boolean | null;
   gradualReleaseEnabled: boolean;
+  gradualReleaseHideLocked: boolean;
 };
 
 type InfoForm = {
@@ -71,6 +77,7 @@ type AccessForm = {
   audioAccessScope: PieceFileAccessScope | null;
   audioAllowDownload: boolean | null;
   gradualReleaseEnabled: boolean;
+  gradualReleaseHideLocked: boolean;
 };
 
 type TabId = 'informacoes' | 'acesso';
@@ -88,6 +95,8 @@ type PieceEditModalProps = {
   onSaveInfo: (input: PieceInfoInput) => Promise<string | null>;
   onSaveAccess: (input: PieceAccessInput) => Promise<string | null>;
   onArchive: () => Promise<string | null>;
+  /** Ficha sugerida pela IA a partir de um PDF da obra (omitido = sem o recurso). */
+  onSuggestDetails?: (fileId: string) => Promise<Result<SuggestedPieceDetails, AiSuggestionError>>;
 };
 
 function infoFromPiece(piece: PieceDetail): InfoForm {
@@ -118,6 +127,7 @@ function accessFromPiece(piece: PieceDetail): AccessForm {
     audioAccessScope: piece.audioAccessScope,
     audioAllowDownload: piece.audioAllowDownload,
     gradualReleaseEnabled: piece.gradualRelease.enabled,
+    gradualReleaseHideLocked: piece.gradualRelease.hideLocked,
   };
 }
 
@@ -158,7 +168,8 @@ function sameAccess(a: AccessForm, b: AccessForm): boolean {
     a.inheritAudioRules === b.inheritAudioRules &&
     a.audioAccessScope === b.audioAccessScope &&
     a.audioAllowDownload === b.audioAllowDownload &&
-    a.gradualReleaseEnabled === b.gradualReleaseEnabled
+    a.gradualReleaseEnabled === b.gradualReleaseEnabled &&
+    a.gradualReleaseHideLocked === b.gradualReleaseHideLocked
   );
 }
 
@@ -176,7 +187,11 @@ export function PieceEditModal({
   onSaveInfo,
   onSaveAccess,
   onArchive,
+  onSuggestDetails,
 }: PieceEditModalProps) {
+  const scoreFiles = piece.files.filter(
+    (file) => file.kind === 'score' && file.mimeType === 'application/pdf',
+  );
   const [activeTab, setActiveTab] = useState<TabId>('informacoes');
   const [info, setInfo] = useState<InfoForm>(() => infoFromPiece(piece));
   const [infoBaseline, setInfoBaseline] = useState<InfoForm>(() => infoFromPiece(piece));
@@ -288,6 +303,7 @@ export function PieceEditModal({
         partLinks: access.partLinks,
         ...settings,
         gradualReleaseEnabled: access.gradualReleaseEnabled,
+        gradualReleaseHideLocked: access.gradualReleaseHideLocked,
       });
       if (accessError) {
         setIsSaving(false);
@@ -314,6 +330,17 @@ export function PieceEditModal({
 
   const infoTab = (
     <div className="space-y-4 px-1">
+      {onSuggestDetails && (
+        <PieceDetailsSuggestionPanel
+          scoreFiles={scoreFiles}
+          current={info}
+          categories={categories}
+          themes={themes}
+          disabled={busy}
+          onSuggest={onSuggestDetails}
+          onApply={(changes) => setInfo((form) => ({ ...form, ...applyPieceDetailsChanges(form, changes) }))}
+        />
+      )}
       <label className="block space-y-1">
         <span className="text-sm font-medium text-text">Título</span>
         <input
@@ -376,26 +403,44 @@ export function PieceEditModal({
           <option value="single">{pieceFileOrganizationLabel('single')}</option>
         </select>
       </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-medium text-text">Descrição</span>
+      <div className="space-y-1">
+        <div className="flex items-center gap-1">
+          <label htmlFor="piece-description" className="text-sm font-medium text-text">
+            Descrição
+          </label>
+          <FieldHelp label="Descrição">
+            Sobre a obra em si: contexto, estilo, caráter, curiosidades. É o mesmo texto em
+            qualquer grupo que toque a peça. Os músicos veem no leitor.
+          </FieldHelp>
+        </div>
         <textarea
+          id="piece-description"
           value={info.description}
           onChange={(event) => patchInfo({ description: event.target.value })}
           rows={3}
           disabled={busy}
           className={inputClass}
         />
-      </label>
-      <label className="block space-y-1">
-        <span className="text-sm font-medium text-text">Notas</span>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-1">
+          <label htmlFor="piece-notes" className="text-sm font-medium text-text">
+            Notas
+          </label>
+          <FieldHelp label="Notas">
+            Combinados do grupo sobre esta obra: cortes, repetições, quem faz o solo,
+            andamento. Os músicos também veem no leitor.
+          </FieldHelp>
+        </div>
         <textarea
+          id="piece-notes"
           value={info.notes}
           onChange={(event) => patchInfo({ notes: event.target.value })}
           rows={2}
           disabled={busy}
           className={inputClass}
         />
-      </label>
+      </div>
       {themes.length > 0 && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-text">Temas</legend>
@@ -468,6 +513,29 @@ export function PieceEditModal({
           />
           <span>O aluno só abre as lições liberadas pelo professor</span>
         </label>
+        {access.gradualReleaseEnabled && (
+          <label className="flex items-start gap-2 text-sm text-text">
+            <input
+              type="checkbox"
+              checked={access.gradualReleaseHideLocked}
+              onChange={(event) =>
+                patchAccess({ gradualReleaseHideLocked: event.target.checked })
+              }
+              disabled={busy}
+              className="mt-0.5 rounded border-border text-primary focus:ring-primary"
+            />
+            <span className="flex items-center gap-1.5">
+              Esconder do aluno as partituras ainda não liberadas
+              <FieldHelp label="Esconder partituras não liberadas">
+                <p>
+                  Sem esta opção, o aluno vê na lista de arquivos as próximas partituras com
+                  cadeado. Com ela, cada partitura só aparece quando ao menos uma lição dela for
+                  liberada.
+                </p>
+              </FieldHelp>
+            </span>
+          </label>
+        )}
       </fieldset>
 
       <PiecePartLinksField

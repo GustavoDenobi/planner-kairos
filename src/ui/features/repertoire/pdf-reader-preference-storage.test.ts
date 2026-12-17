@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   DEFAULT_METRONOME_BEATS,
@@ -14,14 +14,16 @@ import {
   savePdfInvertPreference,
   savePdfNavigationPreference,
   savePdfReaderPreferences,
-} from './pdf-reader-preference-storage';
+} from "./pdf-reader-preference-storage";
 
-const USER_ID = 'user-test-123';
+const USER_ID = "user-test-123";
 
 const DEFAULTS = {
   inverted: false,
-  navigation: 'horizontal' as const,
+  colorMode: "light" as const,
+  navigation: "horizontal" as const,
   navigationShortcutsVisible: true,
+  detectContent: true,
   metronomeBpm: DEFAULT_METRONOME_BPM,
   metronomeBeatsPerMeasure: DEFAULT_METRONOME_BEATS,
   metronomeVolume: DEFAULT_METRONOME_VOLUME,
@@ -32,47 +34,73 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('pdf-reader-preference-storage', () => {
-  it('defaults to horizontal navigation and no invert', () => {
+describe("pdf-reader-preference-storage", () => {
+  it("defaults to horizontal navigation and no invert", () => {
     expect(loadPdfReaderPreferences(USER_ID)).toEqual(DEFAULTS);
   });
 
-  it('persists combined preferences per user', () => {
-    savePdfReaderPreferences(USER_ID, { inverted: true, navigation: 'horizontal' });
+  it("persists combined preferences per user", () => {
+    savePdfReaderPreferences(USER_ID, {
+      inverted: true,
+      navigation: "horizontal",
+    });
     expect(loadPdfReaderPreferences(USER_ID)).toEqual({
       ...DEFAULTS,
       inverted: true,
+      colorMode: "dark",
     });
   });
 
-  it('updates invert without resetting navigation', () => {
-    savePdfNavigationPreference(USER_ID, 'horizontal');
+  it("updates invert without resetting navigation", () => {
+    savePdfNavigationPreference(USER_ID, "horizontal");
     savePdfInvertPreference(USER_ID, true);
 
     expect(loadPdfInvertPreference(USER_ID)).toBe(true);
-    expect(loadPdfNavigationPreference(USER_ID)).toBe('horizontal');
+    expect(loadPdfNavigationPreference(USER_ID)).toBe("horizontal");
   });
 
-  it('isolates preferences between users', () => {
-    savePdfReaderPreferences('user-a', { inverted: true, navigation: 'horizontal' });
-    savePdfReaderPreferences('user-b', { inverted: false, navigation: 'vertical' });
+  it("isolates preferences between users", () => {
+    savePdfReaderPreferences("user-a", {
+      inverted: true,
+      navigation: "horizontal",
+    });
+    savePdfReaderPreferences("user-b", {
+      inverted: false,
+      navigation: "vertical",
+    });
 
-    expect(loadPdfReaderPreferences('user-a').navigation).toBe('horizontal');
-    expect(loadPdfReaderPreferences('user-b').inverted).toBe(false);
+    expect(loadPdfReaderPreferences("user-a").navigation).toBe("horizontal");
+    expect(loadPdfReaderPreferences("user-b").inverted).toBe(false);
   });
 
-  it('migrates legacy invert-only storage', () => {
-    localStorage.setItem(`planner-kairos:pdf-invert:${USER_ID}`, 'true');
+  it("persists sepia and dim color modes", () => {
+    savePdfReaderPreferences(USER_ID, {
+      inverted: false,
+      colorMode: "sepia",
+      navigation: "horizontal",
+    });
+    expect(loadPdfReaderPreferences(USER_ID).colorMode).toBe("sepia");
+    savePdfReaderPreferences(USER_ID, {
+      inverted: false,
+      colorMode: "dim",
+      navigation: "horizontal",
+    });
+    expect(loadPdfReaderPreferences(USER_ID).colorMode).toBe("dim");
+  });
+
+  it("migrates legacy invert-only storage", () => {
+    localStorage.setItem(`planner-kairos:pdf-invert:${USER_ID}`, "true");
     expect(loadPdfReaderPreferences(USER_ID)).toEqual({
       ...DEFAULTS,
       inverted: true,
+      colorMode: "dark",
     });
   });
 
-  it('persists metronome preferences and clamps invalid values', () => {
+  it("persists metronome preferences and clamps invalid values", () => {
     savePdfReaderPreferences(USER_ID, {
       inverted: false,
-      navigation: 'vertical',
+      navigation: "vertical",
       metronomeBpm: 999,
       metronomeBeatsPerMeasure: 9,
       metronomeVolume: 2,
@@ -81,15 +109,15 @@ describe('pdf-reader-preference-storage', () => {
     expect(loadPdfReaderPreferences(USER_ID)).toEqual({
       ...DEFAULTS,
       inverted: false,
-      navigation: 'vertical',
+      navigation: "vertical",
       metronomeBpm: 208,
       metronomeBeatsPerMeasure: 1,
       metronomeVolume: 1,
     });
   });
 
-  it('updates metronome preferences without resetting navigation', () => {
-    savePdfNavigationPreference(USER_ID, 'horizontal');
+  it("updates metronome preferences without resetting navigation", () => {
+    savePdfNavigationPreference(USER_ID, "horizontal");
     saveMetronomePreferences(USER_ID, {
       metronomeBpm: 96,
       metronomeBeatsPerMeasure: 3,
@@ -101,10 +129,10 @@ describe('pdf-reader-preference-storage', () => {
       metronomeBeatsPerMeasure: 3,
       metronomeVolume: 0.5,
     });
-    expect(loadPdfNavigationPreference(USER_ID)).toBe('horizontal');
+    expect(loadPdfNavigationPreference(USER_ID)).toBe("horizontal");
   });
 
-  it('persists any beats-per-measure from 1 to 8', () => {
+  it("persists any beats-per-measure from 1 to 8", () => {
     saveMetronomePreferences(USER_ID, {
       metronomeBeatsPerMeasure: 8,
     });
@@ -112,40 +140,40 @@ describe('pdf-reader-preference-storage', () => {
     expect(loadMetronomePreferences(USER_ID).metronomeBeatsPerMeasure).toBe(8);
   });
 
-  it('persists annotation tool preferences and clamps invalid values', () => {
+  it("persists annotation tool preferences and clamps invalid values", () => {
     saveAnnotationToolPreferences(USER_ID, {
-      penPresetId: 'unknown',
+      penPresetId: "unknown",
       penStrokeWidth: 999,
-      highlightPresetId: 'pink',
+      highlightPresetId: "pink",
       highlightStrokeWidth: 0.001,
     });
 
     expect(loadAnnotationToolPreferences(USER_ID)).toEqual({
       penPresetId: DEFAULT_ANNOTATION_TOOL_PREFERENCES.penPresetId,
       penStrokeWidth: 0.008,
-      highlightPresetId: 'pink',
+      highlightPresetId: "pink",
       highlightStrokeWidth: 0.005,
-      highlightStrokeMode: 'free',
+      highlightStrokeMode: "free",
       coverStrokeWidth: DEFAULT_ANNOTATION_TOOL_PREFERENCES.coverStrokeWidth,
-      coverDrawMode: 'free',
+      coverDrawMode: "free",
       textPresetId: DEFAULT_ANNOTATION_TOOL_PREFERENCES.textPresetId,
       textFontSize: DEFAULT_ANNOTATION_TOOL_PREFERENCES.textFontSize,
       textFontFamily: DEFAULT_ANNOTATION_TOOL_PREFERENCES.textFontFamily,
     });
   });
 
-  it('updates annotation tool preferences without resetting navigation', () => {
-    savePdfNavigationPreference(USER_ID, 'vertical');
+  it("updates annotation tool preferences without resetting navigation", () => {
+    savePdfNavigationPreference(USER_ID, "vertical");
     saveAnnotationToolPreferences(USER_ID, {
-      penPresetId: 'red',
+      penPresetId: "red",
       penStrokeWidth: 0.004,
     });
 
     expect(loadAnnotationToolPreferences(USER_ID)).toMatchObject({
-      penPresetId: 'red',
+      penPresetId: "red",
       penStrokeWidth: 0.004,
       highlightPresetId: DEFAULT_ANNOTATION_TOOL_PREFERENCES.highlightPresetId,
     });
-    expect(loadPdfNavigationPreference(USER_ID)).toBe('vertical');
+    expect(loadPdfNavigationPreference(USER_ID)).toBe("vertical");
   });
 });

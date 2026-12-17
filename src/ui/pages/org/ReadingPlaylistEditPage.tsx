@@ -10,13 +10,23 @@ import {
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import type {
   PieceFilePartLink,
+  LessonRef,
+  PieceFileTocEntry,
   PieceFileWithLinks,
+  PieceLessonRelease,
+  PieceLessonReleaseTarget,
   PieceListItem,
   ReadingPlaylistItemDetail,
   ReadingPlaylistItemReferenceKind,
   ReadingPlaylistPieceCategory,
+  ReadingPlaylistSourceEventAudience,
 } from '@/domain/repertoire';
-import { filterScoreCandidatesForUser, programUnitFromPlaylistItem } from '@/domain/repertoire';
+import {
+  filterScoreCandidatesForUser,
+  lessonKey,
+  programUnitFromPlaylistItem,
+  releaseMatchesTarget,
+} from '@/domain/repertoire';
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -323,6 +333,8 @@ export function ReadingPlaylistEditPage() {
   const [sourceEventTitle, setSourceEventTitle] = useState<string | null>(null);
   const [sourceEventDetail, setSourceEventDetail] = useState<EventDetail | null>(null);
   const [sourceEventCanWrite, setSourceEventCanWrite] = useState(false);
+  const [sourceEventAudience, setSourceEventAudience] =
+    useState<ReadingPlaylistSourceEventAudience | null>(null);
   const [syncAddToEventProgram, setSyncAddToEventProgram] = useState(() =>
     readPlaylistEventProgramSyncPref(),
   );
@@ -358,6 +370,7 @@ export function ReadingPlaylistEditPage() {
     // O snapshot de audiência fica gravado na criação a partir do evento.
     // Trocar sourceEventId aqui exigiria recarregar o evento e enviar um snapshot novo.
     setSourceEventId(playlist.sourceEventId);
+    setSourceEventAudience(playlist.sourceEventAudience);
 
     if (playlist.sourceEventId) {
       const [eventResult, audienceResult] = await Promise.all([
@@ -667,13 +680,15 @@ export function ReadingPlaylistEditPage() {
     const programResult = await agenda.setEventProgram(org.id, sourceEventId, programItems);
     if (!programResult.ok) {
       setError(
-        `Partitura adicionada à playlist, mas não foi possível atualizar a programação do evento: ${agendaErrorMessage(programResult.error)}`,
+        `Partitura adicionada ao setlist, mas não foi possível atualizar a programação do evento: ${agendaErrorMessage(programResult.error)}`,
       );
       return;
     }
 
     setSourceEventDetail(programResult.value);
   }
+
+  const releaseAudience = buildReleaseAudience(sourceEventAudience, sourceEventDetail);
 
   if (!orgSlug || !playlistId) {
     return null;
@@ -735,8 +750,32 @@ export function ReadingPlaylistEditPage() {
       orgId={org?.id ?? ''}
       userPartIds={userPartIds}
       repertoire={repertoire}
+      releaseAudience={releaseAudience}
     />
   );
+}
+
+/** Para quem a playlist é: o público do evento de origem, com nomes para o aviso. */
+type ReleaseAudienceTarget = { target: PieceLessonReleaseTarget; name: string };
+
+function buildReleaseAudience(
+  audience: ReadingPlaylistSourceEventAudience | null,
+  event: EventDetail | null,
+): ReleaseAudienceTarget[] {
+  if (!audience) {
+    return [];
+  }
+  return [
+    ...audience.musicianIds.map((musicianId) => ({
+      target: { kind: 'musician' as const, musicianId },
+      name:
+        event?.musicians.find((musician) => musician.id === musicianId)?.fullName ?? 'aluno',
+    })),
+    ...audience.groupIds.map((groupId) => ({
+      target: { kind: 'group' as const, groupId },
+      name: event?.groups.find((group) => group.id === groupId)?.name ?? 'grupo',
+    })),
+  ];
 }
 
 type PlaylistEditorShellProps = {
@@ -780,6 +819,7 @@ type PlaylistEditorShellProps = {
   orgId: string;
   userPartIds: string[];
   repertoire: ReturnType<typeof useRepertoire>;
+  releaseAudience?: ReleaseAudienceTarget[];
 };
 
 function PlaylistEditorShell({
@@ -811,10 +851,11 @@ function PlaylistEditorShell({
   orgId,
   userPartIds,
   repertoire,
+  releaseAudience,
 }: PlaylistEditorShellProps) {
   const navigate = useNavigate();
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const heading = name.trim() || 'esta playlist';
+  const heading = name.trim() || 'este setlist';
   const bypassBlockRef = useRef(false);
 
   const blocker = useBlocker(
@@ -919,7 +960,7 @@ function PlaylistEditorShell({
                 value={name}
                 onChange={(e) => onNameChange(e.target.value)}
                 placeholder="Insira um nome"
-                aria-label="Nome da playlist"
+                aria-label="Nome do setlist"
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xl font-semibold text-text outline-none placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-2xl"
               />
             </div>
@@ -934,7 +975,7 @@ function PlaylistEditorShell({
           </div>
           {sourceEventId && orgSlug && (
             <p className="text-sm text-muted">
-              Playlist do evento:{' '}
+              Setlist do evento:{' '}
               {sourceEventTitle ? (
                 <Link
                   to={eventPath(orgSlug, sourceEventId)}
@@ -980,7 +1021,7 @@ function PlaylistEditorShell({
             </div>
 
             {items.length === 0 ? (
-              <p className="text-center text-sm text-muted">Nenhuma partitura na playlist.</p>
+              <p className="text-center text-sm text-muted">Nenhuma partitura no setlist.</p>
             ) : (
               <SortableList
                 items={items}
@@ -1085,7 +1126,7 @@ function PlaylistEditorShell({
             disabled={isSaving}
             className="w-full rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 md:w-auto"
           >
-            Excluir playlist
+            Excluir setlist
           </button>
         </div>
       )}
@@ -1094,11 +1135,11 @@ function PlaylistEditorShell({
         <Modal
           open={deleteOpen}
           onClose={() => !isSaving && setDeleteOpen(false)}
-          title="Excluir playlist?"
+          title="Excluir setlist?"
         >
           <p className="text-sm text-muted">
-            A playlist &nbsp;<strong className="text-text">{heading}</strong>&nbsp; será
-            removida permanentemente.
+            O setlist &nbsp;<strong className="text-text">{heading}</strong>&nbsp; será
+            removido permanentemente.
           </p>
           <div className="mt-4 flex gap-2">
             <button
@@ -1115,7 +1156,7 @@ function PlaylistEditorShell({
               onClick={() => void handleConfirmDelete()}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
-              {isSaving ? 'Excluindo…' : 'Excluir playlist'}
+              {isSaving ? 'Excluindo…' : 'Excluir setlist'}
             </button>
           </div>
         </Modal>
@@ -1170,6 +1211,7 @@ function PlaylistEditorShell({
         repertoire={repertoire}
         excludedSelectionKeys={items.map((item) => itemSelectionKey(item))}
         eventProgramSync={eventProgramSync}
+        releaseAudience={releaseAudience ?? []}
         onSelect={onAddFile}
       />
     </div>
@@ -1198,7 +1240,22 @@ type AddScoreFileModalProps = {
       reference?: AddFileReference;
     },
   ) => void | Promise<void>;
+  releaseAudience: ReleaseAudienceTarget[];
 };
+
+type ReleaseInfo = {
+  canManage: boolean;
+  releases: PieceLessonRelease[];
+};
+
+type PendingLesson = { file: PieceFileWithLinks; entry: PieceFileTocEntry | null };
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) {
+    return names[0] ?? '';
+  }
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
 
 function AddScoreFileModal({
   open,
@@ -1210,6 +1267,7 @@ function AddScoreFileModal({
   excludedSelectionKeys,
   eventProgramSync,
   onSelect,
+  releaseAudience,
 }: AddScoreFileModalProps) {
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -1219,6 +1277,15 @@ function AddScoreFileModal({
     null,
   );
   const [scoreFiles, setScoreFiles] = useState<PieceFileWithLinks[]>([]);
+  const [tocEntriesByFileId, setTocEntriesByFileId] = useState<
+    Map<string, PieceFileTocEntry[]>
+  >(new Map());
+  const [isLoadingPiece, setIsLoadingPiece] = useState(false);
+  // Só preenchido quando a obra usa liberação gradual e a playlist é de um evento.
+  const [releaseInfo, setReleaseInfo] = useState<ReleaseInfo | null>(null);
+  const [pendingLesson, setPendingLesson] = useState<PendingLesson | null>(null);
+  const [isReleasing, setIsReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<PieceListItem[]>([]);
 
   const excluded = useMemo(() => new Set(excludedSelectionKeys), [excludedSelectionKeys]);
@@ -1228,6 +1295,10 @@ function AddScoreFileModal({
       setQuery('');
       setSelectedPieceId(null);
       setScoreFiles([]);
+      setTocEntriesByFileId(new Map());
+      setReleaseInfo(null);
+      setPendingLesson(null);
+      setReleaseError(null);
       setSearchResults([]);
       setPieceTitle('');
       setPieceCategory(null);
@@ -1251,27 +1322,52 @@ function AddScoreFileModal({
   async function handleSelectPiece(pieceId: string, title: string) {
     setSelectedPieceId(pieceId);
     setPieceTitle(title);
-    const result = await repertoire.getPiece(orgId, pieceId);
+    setIsLoadingPiece(true);
+    setReleaseInfo(null);
+    setPendingLesson(null);
+    setReleaseError(null);
+    const [result, tocResult] = await Promise.all([
+      repertoire.getPiece(orgId, pieceId),
+      repertoire.listPieceTocEntries(orgId, pieceId),
+    ]);
     if (result.ok) {
-      const candidates = filterScoreCandidatesForUser(
+      // O banco só devolve arquivos que o usuário pode abrir (RLS). Filtrar pela
+      // parte de quem edita escondia tudo do maestro numa playlist de aluno;
+      // as da própria parte só vêm primeiro.
+      const ownCandidates = filterScoreCandidatesForUser(
         result.value.files,
         userPartIds,
         result.value.partLinks,
       );
-      setScoreFiles(
-        candidates.filter(
-          (file) =>
-            !excluded.has(
-              programUnitIdentityKey({
-                pieceFileId: file.id,
-                startPage: null,
-                endPage: null,
-                pieceFileTocEntryId: null,
-                navigationShortcutId: null,
-              }),
-            ),
+      const ownIds = new Set(ownCandidates.map((file) => file.id));
+      setScoreFiles([
+        ...ownCandidates,
+        ...result.value.files.filter(
+          (file) => file.kind === 'score' && !ownIds.has(file.id),
         ),
-      );
+      ]);
+      const byFile = new Map<string, PieceFileTocEntry[]>();
+      for (const entry of tocResult.ok ? tocResult.value : []) {
+        const list = byFile.get(entry.pieceFileId) ?? [];
+        list.push(entry);
+        byFile.set(entry.pieceFileId, list);
+      }
+      for (const list of byFile.values()) {
+        list.sort((left, right) => left.sortOrder - right.sortOrder);
+      }
+      setTocEntriesByFileId(byFile);
+      if (result.value.gradualRelease.enabled && releaseAudience.length > 0) {
+        const [stateResult, releasesResult] = await Promise.all([
+          repertoire.getMyLessonReleaseState(orgId, pieceId),
+          repertoire.listPieceLessonReleases(orgId, pieceId),
+        ]);
+        if (stateResult.ok && releasesResult.ok) {
+          setReleaseInfo({
+            canManage: stateResult.value.canManage,
+            releases: releasesResult.value,
+          });
+        }
+      }
       setPieceCategory({
         name: result.value.category.name,
         slug: result.value.category.slug,
@@ -1279,8 +1375,173 @@ function AddScoreFileModal({
       });
     } else {
       setScoreFiles([]);
+      setTocEntriesByFileId(new Map());
       setPieceCategory(null);
     }
+    setIsLoadingPiece(false);
+  }
+
+  function isAlreadyAdded(pieceFileId: string, pieceFileTocEntryId: string | null) {
+    return excluded.has(
+      programUnitIdentityKey({
+        pieceFileId,
+        startPage: null,
+        endPage: null,
+        pieceFileTocEntryId,
+        navigationShortcutId: null,
+      }),
+    );
+  }
+
+  const availableFiles = scoreFiles.filter(
+    (file) =>
+      !isAlreadyAdded(file.id, null) ||
+      (tocEntriesByFileId.get(file.id) ?? []).some((entry) => !isAlreadyAdded(file.id, entry.id)),
+  );
+
+  const audienceGroupIds = new Set(
+    releaseAudience.flatMap((item) => (item.target.kind === 'group' ? [item.target.groupId] : [])),
+  );
+
+  /** Alunos/grupos do evento que ainda não têm a lição. */
+  function unreleasedTargets(lesson: LessonRef): ReleaseAudienceTarget[] {
+    if (!releaseInfo) {
+      return [];
+    }
+    const key = lessonKey(lesson);
+    const releases = releaseInfo.releases.filter((release) => lessonKey(release) === key);
+    return releaseAudience.filter(
+      (item) =>
+        !releases.some(
+          (release) =>
+            releaseMatchesTarget(release, item.target) ||
+            // Liberada para um grupo do evento: os alunos dele também têm.
+            (item.target.kind === 'musician' &&
+              release.groupId !== null &&
+              audienceGroupIds.has(release.groupId)),
+        ),
+    );
+  }
+
+  function addWholeFile(file: PieceFileWithLinks) {
+    void onSelect(file, pieceTitle, pieceCategory, {
+      syncToEventProgram: eventProgramSync?.checked ?? false,
+    });
+  }
+
+  function addLesson(file: PieceFileWithLinks, entry: PieceFileTocEntry | null) {
+    if (!entry) {
+      addWholeFile(file);
+      return;
+    }
+    void onSelect(file, pieceTitle, pieceCategory, {
+      syncToEventProgram: eventProgramSync?.checked ?? false,
+      reference: {
+        referenceKind: 'toc',
+        pieceFileTocEntryId: entry.id,
+        label: entry.label,
+        referencePages: { start: entry.targetPageNumber, end: entry.endPageNumber },
+      },
+    });
+  }
+
+  function pickLesson(file: PieceFileWithLinks, entry: PieceFileTocEntry | null) {
+    setReleaseError(null);
+    const lesson = { pieceFileId: file.id, tocEntryId: entry?.id ?? null };
+    if (unreleasedTargets(lesson).length > 0) {
+      setPendingLesson((current) =>
+        current && current.file.id === file.id && current.entry?.id === entry?.id
+          ? null
+          : { file, entry },
+      );
+      return;
+    }
+    addLesson(file, entry);
+  }
+
+  async function releaseAndAdd(pending: PendingLesson) {
+    if (!selectedPieceId) {
+      return;
+    }
+    const lesson = { pieceFileId: pending.file.id, tocEntryId: pending.entry?.id ?? null };
+    setIsReleasing(true);
+    setReleaseError(null);
+    for (const item of unreleasedTargets(lesson)) {
+      const result = await repertoire.releasePieceLessons(orgId, selectedPieceId, item.target, [
+        lesson,
+      ]);
+      if (!result.ok) {
+        setIsReleasing(false);
+        setReleaseError(`Não foi possível liberar para ${item.name}.`);
+        return;
+      }
+    }
+    setIsReleasing(false);
+    setPendingLesson(null);
+    addLesson(pending.file, pending.entry);
+  }
+
+  function renderLessonStatus(lesson: LessonRef) {
+    if (!releaseInfo) {
+      return null;
+    }
+    const missing = unreleasedTargets(lesson).length;
+    if (missing === 0) {
+      return (
+        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+          Liberada
+        </span>
+      );
+    }
+    return (
+      <span className="shrink-0 rounded-full bg-bg px-2 py-0.5 text-xs font-medium text-muted">
+        {missing < releaseAudience.length ? 'Liberada em parte' : 'Não liberada'}
+      </span>
+    );
+  }
+
+  function renderReleaseBanner(file: PieceFileWithLinks, entry: PieceFileTocEntry | null) {
+    if (
+      !pendingLesson ||
+      pendingLesson.file.id !== file.id ||
+      (pendingLesson.entry?.id ?? null) !== (entry?.id ?? null)
+    ) {
+      return null;
+    }
+    const missing = unreleasedTargets({ pieceFileId: file.id, tocEntryId: entry?.id ?? null });
+    const names = joinNames(missing.map((item) => item.name));
+    return (
+      <div className="space-y-2 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+        <p>
+          Esta lição ainda não foi liberada para <span className="font-medium">{names}</span>.
+          {releaseInfo?.canManage ? '' : ' Só quem gerencia a obra pode liberar.'}
+        </p>
+        {releaseError ? <p className="text-red-700 dark:text-red-300">{releaseError}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {releaseInfo?.canManage ? (
+            <button
+              type="button"
+              disabled={isReleasing}
+              onClick={() => void releaseAndAdd(pendingLesson)}
+              className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {isReleasing ? 'Liberando…' : 'Liberar e adicionar'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={isReleasing}
+            onClick={() => {
+              setPendingLesson(null);
+              addLesson(file, entry);
+            }}
+            className="rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-bg disabled:opacity-50"
+          >
+            Adicionar sem liberar
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -1326,13 +1587,18 @@ function AddScoreFileModal({
               onClick={() => {
                 setSelectedPieceId(null);
                 setScoreFiles([]);
+                setTocEntriesByFileId(new Map());
+                setReleaseInfo(null);
+                setPendingLesson(null);
                 setPieceCategory(null);
               }}
               className="text-sm text-primary hover:underline"
             >
               Escolher outra obra
             </button>
-            {scoreFiles.length === 0 ? (
+            {isLoadingPiece ? (
+              <p className="text-sm text-muted">Carregando…</p>
+            ) : availableFiles.length === 0 ? (
               <p className="text-sm text-muted">Sem partituras disponíveis para adicionar.</p>
             ) : (
               <>
@@ -1352,25 +1618,79 @@ function AddScoreFileModal({
                     </span>
                   </label>
                 ) : null}
-                <ul className="max-h-64 space-y-1 overflow-y-auto">
-                  {scoreFiles.map((file) => (
-                    <li key={file.id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void onSelect(file, pieceTitle, pieceCategory, {
-                            syncToEventProgram: eventProgramSync?.checked ?? false,
-                          })
-                        }
-                        className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-bg"
+                <ul className="max-h-[60vh] space-y-3 overflow-y-auto">
+                  {availableFiles.map((file) => {
+                    const lessons = tocEntriesByFileId.get(file.id) ?? [];
+                    const partLabel = formatPartLinks(file.partLinks, parts);
+                    if (lessons.length === 0) {
+                      return (
+                        <li
+                          key={file.id}
+                          className="overflow-hidden rounded-lg border border-border bg-surface"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => pickLesson(file, null)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-bg"
+                          >
+                            <span className="min-w-0">
+                              <span className="font-medium text-text">{file.title}</span>
+                              <span className="ml-2 text-muted">{partLabel}</span>
+                            </span>
+                            {renderLessonStatus({ pieceFileId: file.id, tocEntryId: null })}
+                          </button>
+                          {renderReleaseBanner(file, null)}
+                        </li>
+                      );
+                    }
+                    return (
+                      <li
+                        key={file.id}
+                        className="overflow-hidden rounded-lg border border-border bg-surface"
                       >
-                        <span className="font-medium text-text">{file.title}</span>
-                        <span className="ml-2 text-muted">
-                          {formatPartLinks(file.partLinks, parts)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                        <div className="flex items-center justify-between gap-2 border-b border-border bg-bg px-3 py-2">
+                          <span className="min-w-0 text-sm">
+                            <span className="font-medium text-text">{file.title}</span>
+                            <span className="ml-2 text-muted">{partLabel}</span>
+                          </span>
+                          {!isAlreadyAdded(file.id, null) ? (
+                            <button
+                              type="button"
+                              onClick={() => addWholeFile(file)}
+                              className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20"
+                            >
+                              Partitura inteira
+                            </button>
+                          ) : null}
+                        </div>
+                        <ul className="divide-y divide-border">
+                          {lessons
+                            .filter((entry) => !isAlreadyAdded(file.id, entry.id))
+                            .map((entry) => (
+                              <li key={entry.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => pickLesson(file, entry)}
+                                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-bg"
+                                >
+                                  <span className="min-w-0 text-text">{entry.label}</span>
+                                  <span className="flex shrink-0 items-center gap-2">
+                                    {renderLessonStatus({
+                                      pieceFileId: file.id,
+                                      tocEntryId: entry.id,
+                                    })}
+                                    <span className="text-xs text-muted">
+                                      p. {entry.targetPageNumber}
+                                    </span>
+                                  </span>
+                                </button>
+                                {renderReleaseBanner(file, entry)}
+                              </li>
+                            ))}
+                        </ul>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             )}

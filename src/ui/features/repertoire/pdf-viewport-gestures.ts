@@ -1,4 +1,9 @@
 export const MIN_PDF_SCALE = 0.5;
+/**
+ * Beyond this the page and its annotation layers grow to tens of thousands of CSS
+ * pixels, and drawing on them crashes mobile browsers (GPU memory), even on flagships.
+ */
+export const MAX_PDF_SCALE = 6;
 export const ZOOMED_EPSILON = 0.02;
 
 export type Point = {
@@ -13,6 +18,11 @@ export type ViewportBounds = {
   pageHeight: number;
   viewportWidth: number;
   viewportHeight: number;
+  /**
+   * Where the page's untransformed centre sits relative to the viewport centre. The
+   * horizontal reader top-aligns the page, so this is not zero there.
+   */
+  layoutOffset?: Point;
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -20,7 +30,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function clampScale(scale: number): number {
-  return Math.max(MIN_PDF_SCALE, scale);
+  return clamp(scale, MIN_PDF_SCALE, MAX_PDF_SCALE);
 }
 
 export function touchDistance(a: Point, b: Point): number {
@@ -34,15 +44,42 @@ export function touchCenter(a: Point, b: Point): Point {
   };
 }
 
+/**
+ * How strongly the finger spread drives the zoom: 1 follows the fingers exactly;
+ * below 1 the zoom grows slower than the spread, which feels steadier on phones.
+ */
+export const PINCH_SENSITIVITY = 0.7;
+/** Spread changes under this many pixels are treated as finger jitter, not zoom. */
+export const PINCH_DEADZONE_PX = 8;
+
 export function computePinchScale(
   initialScale: number,
   currentDistance: number,
   initialDistance: number,
+  sensitivity: number = 1,
 ): number {
   if (initialDistance <= 0) {
     return clampScale(initialScale);
   }
-  return clampScale(initialScale * (currentDistance / initialDistance));
+  const ratio = currentDistance / initialDistance;
+  return clampScale(initialScale * ratio ** sensitivity);
+}
+
+/**
+ * Pinch scale for a live touch gesture: ignores tiny spread changes and damps the rest
+ * with PINCH_SENSITIVITY, measured from the edge of the dead zone so it starts smoothly.
+ */
+export function computeTouchPinchScale(
+  initialScale: number,
+  currentDistance: number,
+  initialDistance: number,
+): number {
+  const delta = currentDistance - initialDistance;
+  if (Math.abs(delta) <= PINCH_DEADZONE_PX) {
+    return clampScale(initialScale);
+  }
+  const effective = currentDistance - Math.sign(delta) * PINCH_DEADZONE_PX;
+  return computePinchScale(initialScale, effective, initialDistance, PINCH_SENSITIVITY);
 }
 
 export function isScaleNear(
@@ -91,11 +128,17 @@ export function clampPan(
   origin: 'center' | 'topLeft' = 'center',
 ): Pan {
   if (origin === 'center') {
-    const maxX = Math.max(0, (bounds.pageWidth - bounds.viewportWidth) / 2);
-    const maxY = Math.max(0, (bounds.pageHeight - bounds.viewportHeight) / 2);
+    const offset = bounds.layoutOffset ?? { x: 0, y: 0 };
+    const axis = (value: number, page: number, view: number, off: number) => {
+      if (page <= view) {
+        return 0;
+      }
+      const max = (page - view) / 2;
+      return clamp(value, -max - off, max - off) + 0;
+    };
     return {
-      x: clamp(pan.x, -maxX, maxX) + 0,
-      y: clamp(pan.y, -maxY, maxY) + 0,
+      x: axis(pan.x, bounds.pageWidth, bounds.viewportWidth, offset.x),
+      y: axis(pan.y, bounds.pageHeight, bounds.viewportHeight, offset.y),
     };
   }
 

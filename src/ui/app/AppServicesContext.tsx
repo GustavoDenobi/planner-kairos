@@ -5,6 +5,9 @@ import type { OfflineUseCases } from '@/application/offline';
 import type { AgendaUseCases } from '@/application/agenda';
 import type { EnsembleUseCases } from '@/application/ensemble';
 import type { IdentityUseCases } from '@/application/identity';
+import type { InstrumentUseCases } from '@/application/instruments';
+import type { NotificationUseCases } from '@/application/notifications';
+import type { McpConnectorUseCases } from '@/application/mcp';
 import type { PracticeUseCases } from '@/application/practice';
 import type { RepertoireUseCases } from '@/application/repertoire';
 
@@ -16,6 +19,9 @@ export type AppServices = {
   offline: OfflineUseCases;
   platform: PlatformUseCases;
   practice: PracticeUseCases;
+  instruments: InstrumentUseCases;
+  notifications: NotificationUseCases;
+  mcpConnector: McpConnectorUseCases;
   device: DevicePlatform;
 };
 
@@ -67,6 +73,18 @@ export function usePlatform() {
 
 export function usePractice() {
   return useAppServices().practice;
+}
+
+export function useInstruments() {
+  return useAppServices().instruments;
+}
+
+export function useNotifications() {
+  return useAppServices().notifications;
+}
+
+export function useMcpConnector() {
+  return useAppServices().mcpConnector;
 }
 
 /** Navegador/PWA ou app nativo. */

@@ -2,7 +2,10 @@ import type { PracticeTaskStudentStatus } from '@/domain/practice';
 import { matchesSearchText } from '@/ui/utils/normalize-search-text';
 
 /** Rótulo de tarefa marcada por página (sem item do sumário). */
-export function pageLocationLabel(page: number): string {
+export function pageLocationLabel(page: number, endPage: number | null = null): string {
+  if (endPage !== null && endPage > page) {
+    return `Páginas ${page}–${endPage}`;
+  }
   return `Página ${page}`;
 }
 
@@ -129,7 +132,7 @@ export function buildReaderTaskView(input: {
         key,
         // Trecho do sumário ganha a página; "Página N" já diz onde é.
         label:
-          option.startPage === null || option.locationLabel === pageLocationLabel(option.startPage)
+          option.startPage === null || option.locationLabel.startsWith('Página')
             ? option.locationLabel
             : `${option.locationLabel} · p. ${option.startPage}`,
         startPage: option.startPage,

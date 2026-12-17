@@ -337,7 +337,7 @@ export function EventPreparePlaylistModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Playlist do evento" size="lg">
+    <Modal open={open} onClose={onClose} title="Setlist do evento" size="lg">
       {isLoading ? (
         <p className="py-6 text-center text-sm text-muted">Carregando programação…</p>
       ) : (
@@ -346,7 +346,7 @@ export function EventPreparePlaylistModal({
 
           {existing.length > 0 && (
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-text">Já criadas para este evento</h3>
+              <h3 className="text-sm font-semibold text-text">Já criados para este evento</h3>
               <ul className="space-y-2">
                 {existing.map((playlist) => (
                   <li
@@ -358,15 +358,15 @@ export function EventPreparePlaylistModal({
                         {playlist.name}
                       </span>
                       <span className="block text-xs text-muted">
-                        Criada em {formatCreatedAt(playlist.createdAt)}
-                        {playlist.archivedAt ? ' · arquivada' : ''}
+                        Criado em {formatCreatedAt(playlist.createdAt)}
+                        {playlist.archivedAt ? ' · arquivado' : ''}
                       </span>
                     </span>
                     <button
                       type="button"
                       onClick={() => openEditor(playlist.id)}
                       aria-label={`Editar ${playlist.name}`}
-                      title="Editar playlist"
+                      title="Editar setlist"
                       className="rounded-lg border border-border bg-surface p-2 text-muted hover:text-text"
                     >
                       <IconPencil className="h-4 w-4" />
@@ -389,7 +389,7 @@ export function EventPreparePlaylistModal({
                   className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-bg px-4 py-2 text-sm font-medium text-text hover:bg-surface"
                 >
                   <IconPlus className="h-4 w-4" />
-                  Criar nova playlist
+                  Criar novo setlist
                 </button>
               )}
             </section>
@@ -398,10 +398,10 @@ export function EventPreparePlaylistModal({
           {showNewForm && (
             <section className="space-y-3">
               {existing.length > 0 && (
-                <h3 className="text-sm font-semibold text-text">Nova playlist</h3>
+                <h3 className="text-sm font-semibold text-text">Novo setlist</h3>
               )}
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-muted">Nome da playlist</span>
+                <span className="text-xs font-medium text-muted">Nome do setlist</span>
                 <input
                   type="text"
                   value={playlistName}
@@ -513,8 +513,8 @@ function PrepareRowItem({
               })
             }
             className="shrink-0 rounded-lg p-1 text-muted hover:text-red-600"
-            aria-label={`Tirar ${row.pieceTitle} da playlist`}
-            title="Tirar da playlist"
+            aria-label={`Tirar ${row.pieceTitle} do setlist`}
+            title="Tirar do setlist"
           >
             <IconTrash className="h-4 w-4" />
           </button>

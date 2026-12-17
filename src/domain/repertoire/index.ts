@@ -109,6 +109,7 @@ export {
   findMusicalSymbol,
   isSmuflPrivateUseCharacter,
   musicalSymbolsForCategory,
+  musicalSymbolRowsForCategory,
 } from './musical-symbols';
 export {
   ANNOTATION_COLORS,
@@ -314,3 +315,35 @@ export type {
   PieceFileOpenFailureReason,
   PieceFileTechnicalFailureReason,
 } from './file-open-failure';
+export {
+  PART_SPLIT_LABEL_MAX_LENGTH,
+  normalizePartSplitSegments,
+  partSplitFileName,
+  partSplitPageIndexes,
+  partSplitUncoveredPages,
+  validatePartSplitSegments,
+} from './part-split';
+export type { PartSplitError, PartSplitSegment } from './part-split';
+export {
+  applyPieceDetailsChanges,
+  buildPieceDetailsChanges,
+  composeSuggestedDescription,
+} from './piece-details-suggestion';
+export type {
+  PieceDetailsChange,
+  PieceDetailsField,
+  PieceDetailsValues,
+  SuggestedPieceDetails,
+} from './piece-details-suggestion';
+export { matchPartsFromFileName, partNameTokens } from './part-name-matching';
+export type { MatchablePart, PartNameMatch } from './part-name-matching';
+export type {
+  ExcerptBlockReason,
+  ExcerptBlockedMusician,
+  ScoreExcerpt,
+} from './excerpt-lessons';
+export {
+  excerptFileLessons,
+  lockedExcerptLessons,
+  musiciansBlockedFromExcerpts,
+} from './excerpt-lessons';

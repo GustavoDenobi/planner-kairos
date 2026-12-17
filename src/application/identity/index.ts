@@ -188,3 +188,4 @@ export function createIdentityUseCases(deps: IdentityDeps) {
 export type IdentityUseCases = ReturnType<typeof createIdentityUseCases>;
 
 export type { OAuthPendingContext } from './oauth-pending-context';
+export { sanitizeLoginReturnPath } from './oauth-pending-context';

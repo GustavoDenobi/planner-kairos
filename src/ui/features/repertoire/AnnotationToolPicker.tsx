@@ -11,6 +11,26 @@ import {
 
 type AnnotationDrawMode = AnnotationEditTool;
 
+/** O "p" de piano, como a dinâmica aparece na partitura. */
+function IconPianoDynamic({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <text
+        x="12"
+        y="17"
+        textAnchor="middle"
+        fontFamily="Georgia, 'Times New Roman', serif"
+        fontSize="22"
+        fontStyle="italic"
+        fontWeight="bold"
+        fill="currentColor"
+      >
+        p
+      </text>
+    </svg>
+  );
+}
+
 type AnnotationToolPickerProps = {
   interactionMode: AnnotationDrawMode;
   onSelect: (mode: AnnotationDrawMode) => void;
@@ -26,6 +46,7 @@ const ANNOTATION_TOOLS: Array<{
   { mode: 'highlight', label: 'Marca-texto', Icon: IconHighlighter },
   { mode: 'cover', label: 'Correção', Icon: IconCover },
   { mode: 'text', label: 'Texto', Icon: IconTextSize },
+  { mode: 'symbol', label: 'Símbolos musicais', Icon: IconPianoDynamic },
   { mode: 'note', label: 'Nota', Icon: IconNote },
   { mode: 'eraser', label: 'Borracha', Icon: IconEraser },
 ];

@@ -206,9 +206,12 @@ export function StudyRecordingSessionProvider({ children }: { children: ReactNod
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: {
-            autoGainControl: true,
-            echoCancellation: true,
-            noiseSuppression: true,
+            // Sem processamento de voz: o metrônomo deve aparecer na
+            // gravação e o som do instrumento fica fiel (sem cortes nem
+            // variação automática de volume).
+            autoGainControl: false,
+            echoCancellation: false,
+            noiseSuppression: false,
           },
         });
       } catch {

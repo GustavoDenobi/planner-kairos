@@ -64,7 +64,7 @@ export function AccountDeletionInfoPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Login (e-mail e senha ou vínculo com Google) e perfil (nome e preferências).</li>
             <li>Seus vínculos com organizações e grupos.</li>
-            <li>Anotações pessoais em partituras, atalhos de navegação e playlists de leitura.</li>
+            <li>Anotações pessoais em partituras, atalhos de navegação e setlists.</li>
             <li>Registros de aceite dos termos ligados à conta.</li>
             <li>Dados salvos para uso offline no aparelho em que a exclusão foi feita.</li>
           </ul>

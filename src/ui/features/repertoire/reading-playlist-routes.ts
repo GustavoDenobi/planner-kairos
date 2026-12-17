@@ -1,13 +1,13 @@
 export function readingPlaylistsPath(orgSlug: string): string {
-  return `/${orgSlug}/leitura`;
+  return `/${orgSlug}/setlist`;
 }
 
 export function readingPlaylistNewPath(orgSlug: string): string {
-  return `/${orgSlug}/leitura/novo`;
+  return `/${orgSlug}/setlist/novo`;
 }
 
 export function readingPlaylistEditPath(orgSlug: string, playlistId: string): string {
-  return `/${orgSlug}/leitura/${playlistId}`;
+  return `/${orgSlug}/setlist/${playlistId}`;
 }
 
 export function readingPlaylistReaderPath(
@@ -15,5 +15,5 @@ export function readingPlaylistReaderPath(
   playlistId: string,
   itemIndex: number,
 ): string {
-  return `/${orgSlug}/leitura/${playlistId}/${itemIndex}`;
+  return `/${orgSlug}/setlist/${playlistId}/${itemIndex}`;
 }

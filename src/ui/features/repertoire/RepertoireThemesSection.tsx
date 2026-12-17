@@ -1,6 +1,7 @@
 import { compareByName } from '@/domain/ensemble/sort-order';
 import type { PieceTheme } from '@/domain/repertoire';
 import { IconPencil } from '@/ui/components/icons';
+import { clickableRowClass, rowClick } from '@/ui/components/row-click';
 
 type RepertoireThemesSectionProps = {
   themes: PieceTheme[];
@@ -18,7 +19,8 @@ export function RepertoireThemesSection({ themes, onEdit }: RepertoireThemesSect
         {sortedThemes.map((theme) => (
           <li
             key={theme.id}
-            className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2"
+            onClick={rowClick(() => onEdit(theme))}
+            className={`flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 ${clickableRowClass}`}
           >
             <span className="text-sm text-text">{theme.name}</span>
             <button

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useMarkSubjectNotificationsRead } from "@/ui/features/notifications/useMarkSubjectNotificationsRead";
 import { useNavigate, useParams } from "react-router-dom";
 import type { AssociableAudience } from "@/application/agenda";
 import { isBrowserOnline } from "@/application/offline/file-cache-use-cases";
@@ -88,6 +89,7 @@ function formScheduleChanged(
 
 export function EventDetailPage() {
   const { orgSlug, eventId } = useParams();
+  useMarkSubjectNotificationsRead(eventId);
   const navigate = useNavigate();
   const agenda = useAgenda();
   const offline = useOffline();
@@ -804,6 +806,7 @@ export function EventDetailPage() {
                     canEditProgram={canWrite}
                     eventGroups={event.groups}
                     eventMusicians={event.musicians}
+                    isClass={event.type.kind === 'class'}
                     hideHeading
                     recurrenceId={event.recurrenceId}
                     occurrenceIndex={event.occurrenceIndex}
@@ -814,6 +817,7 @@ export function EventDetailPage() {
                     }
                     setEventProgram={agenda.setEventProgram}
                     getPreviousEventProgram={agenda.getPreviousEventProgram}
+                    getMusicianPreviousEventProgram={agenda.getMusicianPreviousEventProgram}
                   />
                 ) : null,
             },
@@ -873,6 +877,7 @@ export function EventDetailPage() {
                 canEditProgram={false}
                 eventGroups={event.groups}
                 eventMusicians={event.musicians}
+                isClass={event.type.kind === 'class'}
                 recurrenceId={event.recurrenceId}
                 occurrenceIndex={event.occurrenceIndex}
                 onProgramSaved={(program) =>
@@ -882,6 +887,7 @@ export function EventDetailPage() {
                 }
                 setEventProgram={agenda.setEventProgram}
                 getPreviousEventProgram={agenda.getPreviousEventProgram}
+                    getMusicianPreviousEventProgram={agenda.getMusicianPreviousEventProgram}
               />
             )}
         </div>

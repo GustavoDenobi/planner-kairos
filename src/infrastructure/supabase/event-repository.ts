@@ -689,6 +689,28 @@ export function createEventRepository(): EventRepository {
       return buildEventDetail(organizationId, data as EventRow);
     },
 
+    async findLatestWithMusicianBefore(organizationId, { typeId, musicianId, before, excludeEventId }) {
+      const { data, error } = await supabase
+        .from('events')
+        .select('id, event_musicians!inner (musician_id)')
+        .eq('organization_id', organizationId)
+        .eq('type_id', typeId)
+        .eq('event_musicians.musician_id', musicianId)
+        .lt('starts_at', before)
+        .neq('id', excludeEventId)
+        .is('cancelled_at', null)
+        .order('starts_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error || !data) {
+        return null;
+      }
+
+      const row = await fetchEventRow(organizationId, data.id as string);
+      return row ? buildEventDetail(organizationId, row) : null;
+    },
+
     async create(organizationId, input: EventInput) {
       const { data, error } = await supabase
         .from('events')

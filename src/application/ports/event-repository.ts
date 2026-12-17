@@ -40,6 +40,11 @@ export type EventRepository = {
     recurrenceId: string,
     occurrenceIndex: number,
   ): Promise<EventDetail | null>;
+  /** Último evento não cancelado do tipo, anterior a `before`, com o músico na audiência direta. */
+  findLatestWithMusicianBefore(
+    organizationId: string,
+    options: { typeId: string; musicianId: string; before: string; excludeEventId: string },
+  ): Promise<EventDetail | null>;
   create(organizationId: string, input: EventInput): Promise<EventDetail>;
   update(organizationId: string, eventId: string, input: EventInput): Promise<EventDetail>;
   replaceProgram(

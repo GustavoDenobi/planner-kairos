@@ -1,3 +1,5 @@
+import type { PieceLessonReleaseRepository } from '@/application/ports/piece-lesson-release-repository';
+import type { GroupRepository } from '@/application/ports/group-repository';
 import { loadWriterContext } from '@/application/agenda/event-use-cases-helpers';
 import type { AssignmentRepository } from '@/application/ports/assignment-repository';
 import type { FileStorage } from '@/application/ports/file-storage';
@@ -61,6 +63,8 @@ export type PracticeUseCaseDeps = {
   taskRepo: PracticeTaskRepository;
   submissionRepo: PracticeSubmissionRepository;
   assignmentRepo: AssignmentRepository;
+  groupRepo: GroupRepository;
+  lessonReleaseRepo: PieceLessonReleaseRepository;
   membershipRepo: MembershipRepository;
   musicianRepo: MusicianRepository;
   orgRepo: OrganizationRepository;
@@ -75,6 +79,8 @@ export function createPracticeUseCases(input: PracticeUseCaseDeps) {
     taskRepo: input.taskRepo,
     submissionRepo: input.submissionRepo,
     assignmentRepo: input.assignmentRepo,
+    groupRepo: input.groupRepo,
+    lessonReleaseRepo: input.lessonReleaseRepo,
     pieceRepo: input.pieceRepo,
     pieceFileRepo: input.pieceFileRepo,
     tocRepo: input.tocRepo,

@@ -41,17 +41,23 @@ export function createPieceLessonReleaseRepository(): PieceLessonReleaseReposito
     async updateSettings(organizationId, pieceId, settings) {
       const { data, error } = await supabase
         .from('pieces')
-        .update({ gradual_release_enabled: settings.enabled })
+        .update({
+          gradual_release_enabled: settings.enabled,
+          gradual_release_hide_locked: settings.hideLocked,
+        })
         .eq('organization_id', organizationId)
         .eq('id', pieceId)
-        .select('gradual_release_enabled')
+        .select('gradual_release_enabled, gradual_release_hide_locked')
         .maybeSingle();
 
       if (error || !data) {
         throw new Error(error?.message ?? 'update_failed');
       }
 
-      return { enabled: data.gradual_release_enabled };
+      return {
+        enabled: data.gradual_release_enabled,
+        hideLocked: data.gradual_release_hide_locked,
+      };
     },
 
     async listForPiece(organizationId, pieceId) {

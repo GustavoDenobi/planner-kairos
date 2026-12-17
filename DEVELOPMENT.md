@@ -112,6 +112,32 @@ Aplique as migrations de claim, plano e rate limit junto com o app e as Edge Fun
 4. Um usuário de uma organização não consegue chamar `get_org_plan_usage` de outra.
 5. Depois de várias tentativas de confirmar o código de senha, a recuperação fica bloqueada por alguns minutos.
 
+## Avisos no celular (Web Push)
+
+Os avisos internos (`notifications`) viram notificação no aparelho de quem ativou em **Avisos → Receber avisos neste aparelho**. O caminho é: gatilho no banco → `pg_net` → Edge Function `send-push` → serviço de push do navegador. Só funciona no build (`npm run build`), porque o service worker não existe no `npm run dev`.
+
+**Chaves.** Rode `node scripts/generate-vapid-keys.mjs`. Ele só imprime os valores, não grava nada. Use um par para o local e **outro** para produção.
+
+**Produção:**
+
+1. Na Vercel: `VITE_VAPID_PUBLIC_KEY`. Depois, faça um novo deploy do app.
+2. Na função: `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://planner.d9digital.com PUSH_DISPATCH_SECRET=…`
+3. Publique a função: `npx supabase functions deploy send-push`. Ela já está com `verify_jwt = false` no `config.toml`, porque autentica pelo cabeçalho `x-push-secret`.
+4. No SQL Editor, cadastre os dois segredos no Vault:
+   ```sql
+   SELECT vault.create_secret('https://<ref>.supabase.co/functions/v1/send-push', 'push_dispatch_url');
+   SELECT vault.create_secret('<mesmo PUSH_DISPATCH_SECRET>', 'push_dispatch_secret');
+   ```
+   Sem esses dois segredos, o gatilho não faz nada: os avisos continuam no sino, mas sem push.
+
+**Local:**
+
+- Coloque `VITE_VAPID_PUBLIC_KEY` no `.env.local` e as quatro variáveis da função em `supabase/functions/.env`. Os dois arquivos ficam fora do Git.
+- No Vault, a URL é `http://supabase_kong_planner-kairos:8000/functions/v1/send-push`.
+- No Windows, `supabase functions serve` pode falhar ao copiar o runtime para o container. Nesse caso, rode a função direto na imagem `edge-runtime`, na rede `supabase_network_planner-kairos`, e aponte `push_dispatch_url` para ela.
+
+**iPhone:** só recebe com o app adicionado à tela de início (iOS 16.4+). O card explica isso a quem abre pelo Safari.
+
 ## Decisões
 
 | Tema | Decisão |

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AssociableAudience } from '@/application/agenda/list-associable-audience';
 import type { EventListItem } from '@/domain/agenda';
 import type {
@@ -8,9 +8,9 @@ import type {
   PracticeTaskReference,
   PracticeTaskReferenceInput,
 } from '@/domain/practice';
-import { PRACTICE_DAILY_ALL_WEEKDAYS } from '@/domain/practice';
-import type { PieceDetail } from '@/domain/repertoire';
+import { PRACTICE_DAILY_ALL_WEEKDAYS, practiceTaskExcerpt } from '@/domain/practice';
 import { useAgenda, usePractice } from '@/ui/app/AppServicesContext';
+import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
 import { AudienceFields } from '@/ui/features/audience';
 import {
@@ -19,7 +19,8 @@ import {
   toDatetimeLocalValue,
 } from '@/ui/features/agenda/agenda-date';
 import { PracticeReferenceField } from '@/ui/features/practice/PracticeReferenceField';
-import { usePracticeScoreAccessWarning } from '@/ui/features/practice/usePracticeScoreAccessWarning';
+import { ExcerptAccessNotice } from '@/ui/features/repertoire/ExcerptAccessNotice';
+import { useExcerptAccessCheck } from '@/ui/features/repertoire/useExcerptAccessCheck';
 import { eventShortLabel, findNextEventForAudience } from '@/ui/features/practice/next-event';
 import {
   WEEKDAY_PICKER,
@@ -62,7 +63,7 @@ function referenceToInput(reference: PracticeTaskReference): PracticeTaskReferen
       ...reference,
       location: location.tocEntryId
         ? { kind: 'toc', tocEntryId: location.tocEntryId }
-        : { kind: 'point', page: location.page, x: location.x, y: location.y },
+        : { kind: 'point', page: location.page, endPage: null, x: location.x, y: location.y },
     };
   }
   return { ...reference, location };
@@ -93,6 +94,10 @@ export function PracticeTaskForm({
   onCancel,
 }: PracticeTaskFormProps) {
   const practice = usePractice();
+  const { organizations } = useOrg();
+  const accessRole = organizations.find((org) => org.id === organizationId)?.accessRole;
+  // Só administradores mudam o público da obra (compartilhar ali mesmo).
+  const isAdmin = accessRole === 'admin' || accessRole === 'owner';
   const agenda = useAgenda();
   const isEdit = Boolean(taskId);
 
@@ -126,7 +131,6 @@ export function PracticeTaskForm({
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [piece, setPiece] = useState<PieceDetail | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -266,9 +270,6 @@ export function PracticeTaskForm({
     () => (audience?.musicians ?? []).filter((musician) => musician.id !== audience?.myMusicianId),
     [audience],
   );
-  const handlePieceChange = useCallback((next: PieceDetail | null) => {
-    setPiece(next);
-  }, []);
   const namedMusicians = useMemo(() => {
     const byId = new Map<string, string>();
     for (const musician of musicianOptions) {
@@ -279,14 +280,30 @@ export function PracticeTaskForm({
     }
     return [...byId.entries()].map(([id, name]) => ({ id, name }));
   }, [existing, musicianOptions]);
-  const blockedMusicians = usePracticeScoreAccessWarning({
+  const accessItems = useMemo(
+    () =>
+      reference.kind === 'file'
+        ? [
+            {
+              key: 'task',
+              pieceId: reference.pieceId,
+              excerpts: [practiceTaskExcerpt(reference.pieceFileId, reference.location)],
+            },
+          ]
+        : [],
+    [reference],
+  );
+  const selectedMusicians = useMemo(() => {
+    const names = new Map(namedMusicians.map((musician) => [musician.id, musician.name]));
+    return musicianIds.map((id) => ({ id, name: names.get(id) ?? '' }));
+  }, [musicianIds, namedMusicians]);
+  const scoreAccess = useExcerptAccessCheck({
     organizationId,
     groupIds,
-    musicianIds,
-    musicians: namedMusicians,
-    piece,
-    pieceFileId: reference.kind === 'file' ? reference.pieceFileId : null,
+    musicians: selectedMusicians,
+    items: accessItems,
   });
+  const scoreBlocked = scoreAccess.byKey.task?.blocked.length ?? 0;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -393,18 +410,19 @@ export function PracticeTaskForm({
           organizationId={organizationId}
           value={reference}
           onChange={setReference}
-          onPieceChange={handlePieceChange}
           disabled={disabled}
         />
-        {blockedMusicians.length > 0 ? (
-          <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-            <p>Os seguintes músicos não têm acesso a esta partitura</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-              {blockedMusicians.map((musician) => (
-                <li key={musician.musicianId}>{musician.musicianName}</li>
-              ))}
-            </ul>
-          </div>
+        {reference.kind === 'file' ? (
+          <ExcerptAccessNotice
+            organizationId={organizationId}
+            result={scoreAccess.byKey.task}
+            isAdmin={isAdmin}
+            audienceGroupIds={groupIds}
+            audienceMusicianIds={musicianIds}
+            consequence="abrir o trecho nem gravar a entrega"
+            onChanged={scoreAccess.recheck}
+            disabled={disabled}
+          />
         ) : null}
       </section>
 
@@ -553,7 +571,7 @@ export function PracticeTaskForm({
         </button>
         <button
           type="submit"
-          disabled={disabled}
+          disabled={disabled || scoreAccess.isChecking || scoreBlocked > 0}
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           {isSaving ? 'Salvando…' : isEdit ? 'Salvar' : 'Passar tarefa'}

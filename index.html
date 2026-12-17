@@ -11,8 +11,49 @@
     />
     <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#f0f1f4" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      // Se um HTML antigo (vindo do service worker) aponta para /assets/ de um deploy que já
+      // não existe, a página fica em branco. Descarta o service worker e os caches e recarrega uma vez.
+      (function () {
+        var guardKey = 'stale-assets-recovery';
+        window.addEventListener(
+          'error',
+          function (event) {
+            var el = event.target;
+            if (!el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+            var url = el.src || el.href || '';
+            if (url.indexOf('/assets/') === -1) return;
+            try {
+              var last = Number(sessionStorage.getItem(guardKey) || 0);
+              if (Date.now() - last < 30000) return;
+              sessionStorage.setItem(guardKey, String(Date.now()));
+            } catch (e) {}
+            var tasks = [];
+            if ('serviceWorker' in navigator) {
+              tasks.push(
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(regs.map(function (r) { return r.unregister(); }));
+                }),
+              );
+            }
+            if (window.caches) {
+              tasks.push(
+                caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                }),
+              );
+            }
+            Promise.all(tasks)
+              .catch(function () {})
+              .then(function () { window.location.reload(); });
+          },
+          true,
+        );
+      })();
+    </script>
     <script>
       (function () {
         var key = 'theme';

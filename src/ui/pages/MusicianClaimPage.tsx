@@ -190,7 +190,7 @@ export function MusicianClaimPage() {
     }
 
     await setCurrentOrgBySlug(result.value.organizationSlug);
-    navigate(`/${result.value.organizationSlug}/agenda`);
+    navigate(`/${result.value.organizationSlug}/inicio`);
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -238,7 +238,7 @@ export function MusicianClaimPage() {
     }
 
     await setCurrentOrgBySlug(result.value.organizationSlug);
-    navigate(`/${result.value.organizationSlug}/agenda`);
+    navigate(`/${result.value.organizationSlug}/inicio`);
   }
 
   async function handleGoogleSignup() {

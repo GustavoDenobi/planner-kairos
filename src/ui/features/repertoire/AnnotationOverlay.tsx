@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
+import { ANNOTATION_CANVAS_MAX_PIXELS, cappedCanvasPixelRatio } from './canvas-pixel-budget';
 import type {
   HighlightGeometry,
   NormalizedPoint,
@@ -7,7 +8,45 @@ import type {
   TextGeometry,
 } from '@/domain/repertoire';
 import { resolveCoverColor } from '@/domain/repertoire';
-import { resolveAnnotationTextFontFamily } from '@/ui/features/repertoire/annotation-text-metrics';
+import {
+  measureTextInkBBox,
+  resolveAnnotationTextFontFamily,
+} from '@/ui/features/repertoire/annotation-text-metrics';
+
+/** Folga em volta da tinta, em fração da largura da página. */
+const TEXT_SELECT_INK_PADDING = 0.004;
+
+/**
+ * Texto/símbolo cuja tinta (com pouca folga) contém o ponto. Bem mais justo que o raio da
+ * borracha, para que tocar ao lado de um símbolo crie um novo em vez de abrir o vizinho.
+ */
+function findTextAnnotationAtInk(
+  annotations: PdfAnnotation[],
+  point: NormalizedPoint,
+  canSelect: (annotation: PdfAnnotation) => boolean,
+  pageAspectRatio: number,
+): PdfAnnotation | null {
+  let best: PdfAnnotation | null = null;
+  let bestArea = Number.POSITIVE_INFINITY;
+  const padY = TEXT_SELECT_INK_PADDING * (pageAspectRatio > 0 ? pageAspectRatio : 1);
+  for (const annotation of annotations) {
+    if (annotation.type !== 'text' || !isTextGeometry(annotation.geometry) || !canSelect(annotation)) {
+      continue;
+    }
+    const box = measureTextInkBBox(annotation.geometry, pageAspectRatio);
+    const inside =
+      point.x >= box.x - TEXT_SELECT_INK_PADDING &&
+      point.x <= box.x + box.width + TEXT_SELECT_INK_PADDING &&
+      point.y >= box.y - padY &&
+      point.y <= box.y + box.height + padY;
+    const area = box.width * box.height;
+    if (inside && area < bestArea) {
+      best = annotation;
+      bestArea = area;
+    }
+  }
+  return best;
+}
 import { LASER_FADE_OUT_MS, resolveAnnotationAppearance } from '@/domain/repertoire';
 import {
   ERASER_HIT_RADIUS,
@@ -31,6 +70,8 @@ export type AnnotationInteractionMode =
   | 'highlight'
   | 'cover'
   | 'text'
+  /** Igual ao texto, mas o editor abre direto na paleta de símbolos musicais. */
+  | 'symbol'
   | 'note'
   | 'eraser'
   | 'laser';
@@ -58,6 +99,8 @@ export type AnnotationEditingFocus =
   | { layer: 'directed'; annotationSetId: string };
 
 const INACTIVE_EDIT_LAYER_OPACITY = 0.5;
+/** Covers while a layer is being edited: opaque enough to hide, translucent enough to notice. */
+const EDITING_COVER_OPACITY = 0.8;
 
 export function annotationLayerOpacity(
   annotation: PdfAnnotation,
@@ -353,7 +396,12 @@ function paintAnnotationBrushCanvas(
     fillFor: (annotation: PdfAnnotation) => string;
   },
 ) {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = cappedCanvasPixelRatio(
+    options.width,
+    options.height,
+    window.devicePixelRatio || 1,
+    ANNOTATION_CANVAS_MAX_PIXELS,
+  );
   const pixelWidth = Math.max(1, Math.round(options.width * dpr));
   const pixelHeight = Math.max(1, Math.round(options.height * dpr));
   if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -370,7 +418,11 @@ function paintAnnotationBrushCanvas(
   context.clearRect(0, 0, pixelWidth, pixelHeight);
 
   for (const annotation of annotations) {
-    const opacity = annotationLayerOpacity(annotation, options.editingFocus);
+    let opacity = annotationLayerOpacity(annotation, options.editingFocus);
+    // While editing a layer, covers stay slightly see-through so the hidden ink is noticeable.
+    if (annotation.type === 'cover' && options.editingFocus) {
+      opacity = Math.min(opacity, EDITING_COVER_OPACITY);
+    }
     if (opacity <= 0) {
       continue;
     }
@@ -554,7 +606,11 @@ export function AnnotationCoverLayer({
         inverted={inverted}
         pageAspectRatio={pageAspectRatio}
       />
-      <svg {...SVG_BASE} style={{ zIndex: ANNOTATION_LAYER_Z_INDEX.cover }}>
+      <svg
+        {...SVG_BASE}
+        style={{ zIndex: ANNOTATION_LAYER_Z_INDEX.cover }}
+        opacity={editingFocus ? EDITING_COVER_OPACITY : undefined}
+      >
       {draftBrushRects.length > 0 && (
         <g>
           {draftBrushRects.map((rect, index) => (
@@ -769,12 +825,11 @@ export function AnnotationInteractionLayer({
         return;
       }
 
-      if (mode === 'text') {
-        const target = findErasableAnnotationAtPoint(
-          pageAnnotations.filter((annotation) => annotation.type === 'text'),
+      if (mode === 'text' || mode === 'symbol') {
+        const target = findTextAnnotationAtInk(
+          pageAnnotations,
           point,
           canEraseAnnotation,
-          ERASER_HIT_RADIUS,
           pageAspectRatio,
         );
         if (target && isTextGeometry(target.geometry)) {
@@ -855,7 +910,7 @@ export function AnnotationInteractionLayer({
         return;
       }
 
-      if (mode === 'text' && textDragRef.current) {
+      if ((mode === 'text' || mode === 'symbol') && textDragRef.current) {
         const drag = textDragRef.current;
         onTextMove(drag.annotationId, {
           x: drag.origin.x + (point.x - drag.startPoint.x),
@@ -978,7 +1033,7 @@ export function AnnotationInteractionLayer({
         return;
       }
 
-      if (mode === 'text' && textDragRef.current) {
+      if ((mode === 'text' || mode === 'symbol') && textDragRef.current) {
         const drag = textDragRef.current;
         textDragRef.current = null;
         const point = getPoint(event);
@@ -1032,7 +1087,7 @@ export function AnnotationInteractionLayer({
       className={`absolute inset-0 h-full w-full ${
         interactive ? 'touch-none cursor-crosshair' : 'pointer-events-none'
       } ${mode === 'eraser' && interactive ? 'cursor-cell' : ''} ${
-        mode === 'text' && interactive ? 'cursor-text' : ''
+        (mode === 'text' || mode === 'symbol') && interactive ? 'cursor-text' : ''
       }`}
       style={{ zIndex: interactive ? 30 : 2 }}
       viewBox="0 0 1 1"

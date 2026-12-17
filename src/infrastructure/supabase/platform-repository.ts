@@ -79,6 +79,7 @@ function mapPlan(row: {
   max_musicians: number | null;
   max_pieces: number | null;
   max_storage_bytes: number | null;
+  max_ai_requests_per_month: number | null;
   is_active: boolean;
   sort_order: number;
   organizations_count: number;
@@ -94,6 +95,7 @@ function mapPlan(row: {
     maxMusicians: row.max_musicians,
     maxPieces: row.max_pieces,
     maxStorageBytes: row.max_storage_bytes,
+    maxAiRequestsPerMonth: row.max_ai_requests_per_month,
     isActive: row.is_active,
     sortOrder: row.sort_order,
     organizationsCount: row.organizations_count,
@@ -469,6 +471,7 @@ export function createPlatformRepository(): PlatformRepository {
         p_max_musicians: input.maxMusicians,
         p_max_pieces: input.maxPieces,
         p_max_storage_bytes: input.maxStorageBytes,
+        p_max_ai_requests_per_month: input.maxAiRequestsPerMonth as number,
         p_is_active: input.isActive,
         p_sort_order: input.sortOrder,
       });

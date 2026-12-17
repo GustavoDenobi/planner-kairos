@@ -10,7 +10,7 @@ import {
   normalizeTextFontFamily,
   resolvePresetVisualStroke,
 } from '@/domain/repertoire';
-import { IconItalic, IconTrash } from '@/ui/components/icons';
+import { IconCopy, IconItalic, IconTrash } from '@/ui/components/icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,
@@ -19,6 +19,7 @@ import { MusicalSymbolPanel } from '@/ui/features/repertoire/MusicalSymbolPalett
 import { TextAnnotationColorPicker } from '@/ui/features/repertoire/TextAnnotationColorPicker';
 import {
   resolveAnnotationTextFontFamily,
+  measureTextInkCenter,
   resolveTextFontStack,
   textFontSizePixels,
 } from '@/ui/features/repertoire/annotation-text-metrics';
@@ -34,6 +35,8 @@ export type TextAnnotationEditSession = {
 type TextAnnotationEditorProps = {
   session: TextAnnotationEditSession;
   pageWidth: number;
+  /** Largura / altura da página, para converter deslocamentos verticais. */
+  pageAspectRatio: number;
   inverted: boolean;
   onCommit: (session: TextAnnotationEditSession) => void;
   onCancel: () => void;
@@ -44,6 +47,10 @@ type TextAnnotationEditorProps = {
     textFontFamily: TextFontFamily;
   }) => void;
   registerFlush?: (flush: () => void) => () => void;
+  /** Ferramenta de símbolos: só cor, tamanho e a paleta (sempre aberta). */
+  symbolsOnly?: boolean;
+  /** Grava a anotação atual e abre uma cópia ao lado para edição. */
+  onClone?: (session: TextAnnotationEditSession) => void;
 };
 
 function normalizeTextGeometry(geometry: TextGeometry, content: string): TextGeometry {
@@ -60,19 +67,23 @@ function normalizeTextGeometry(geometry: TextGeometry, content: string): TextGeo
 export function TextAnnotationEditor({
   session,
   pageWidth,
+  pageAspectRatio,
   inverted,
   onCommit,
   onCancel,
   onDelete,
   onStylePreferenceChange,
   registerFlush,
+  symbolsOnly = false,
+  onClone,
 }: TextAnnotationEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [content, setContent] = useState(session.geometry.content);
   const [geometry, setGeometry] = useState(session.geometry);
   const [colorPresetId, setColorPresetId] = useState(session.colorPresetId);
-  const [symbolsOpen, setSymbolsOpen] = useState(false);
+  const [symbolsPanelOpen, setSymbolsOpen] = useState(false);
+  const symbolsOpen = symbolsOnly || symbolsPanelOpen;
   const fontSizePx = textFontSizePixels(geometry.fontSize, pageWidth);
   const editorFontSizePx = Math.max(fontSizePx, 16);
   const displayColor = resolvePresetVisualStroke('text', colorPresetId, inverted);
@@ -221,6 +232,31 @@ export function TextAnnotationEditor({
     });
   }, []);
 
+  /** Na ferramenta de símbolos cada botão já é a anotação inteira: grava direto. */
+  const commitSymbol = useCallback(
+    (char: string) => {
+      const finalSize = geometry.fontSize;
+      // Símbolo novo: centra a tinta no ponto tocado (a âncora do texto é o topo esquerdo).
+      // Ao trocar o símbolo de uma anotação existente, mantém a posição dela.
+      let { x, y } = geometry;
+      if (session.editingId == null) {
+        const center = measureTextInkCenter({ ...geometry, fontSize: finalSize, content: char });
+        const aspect = pageAspectRatio > 0 ? pageAspectRatio : 1;
+        x = Math.min(1, Math.max(0, x - center.x * finalSize));
+        y = Math.min(1, Math.max(0, y - center.y * finalSize * aspect));
+      }
+      onCommit({
+        ...session,
+        colorPresetId,
+        geometry: normalizeTextGeometry(
+          { ...geometry, x, y, fontSize: finalSize },
+          char,
+        ),
+      });
+    },
+    [colorPresetId, geometry, onCommit, pageAspectRatio, session],
+  );
+
   const toggleBold = useCallback(() => {
     updateGeometry({
       ...geometry,
@@ -251,6 +287,16 @@ export function TextAnnotationEditor({
         top: `${session.geometry.y * 100}%`,
       }}
       onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={
+        symbolsOnly
+          ? (event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onCancel();
+              }
+            }
+          : undefined
+      }
     >
       <div className="flex max-h-[calc(var(--app-vh,100dvh)-1rem)] flex-col gap-1 overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
         <div className="border-b border-border px-1 pb-1">
@@ -260,7 +306,10 @@ export function TextAnnotationEditor({
               inverted={inverted}
               onSelect={updateColorPreset}
             />
-            <label htmlFor={sizeSliderId} className="flex min-w-24 flex-1 items-center gap-1.5 text-xs text-muted">
+            <label
+              htmlFor={sizeSliderId}
+              className="flex min-w-24 flex-1 items-center gap-1.5 text-xs text-muted"
+            >
               <span className="whitespace-nowrap">Tamanho</span>
               <input
                 id={sizeSliderId}
@@ -281,96 +330,130 @@ export function TextAnnotationEditor({
                 className="min-w-0 flex-1 accent-primary"
               />
             </label>
-            <button
-              type="button"
-              onClick={cycleFontFamily}
-              aria-label={`Fonte: ${TEXT_FONT_FAMILY_LABELS[selectedFontFamily]}`}
-              title={`Fonte: ${TEXT_FONT_FAMILY_LABELS[selectedFontFamily]}`}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-base leading-none text-text"
-              style={{ fontFamily: resolveTextFontStack(selectedFontFamily) }}
-            >
-              F
-            </button>
-            <div className="flex items-center gap-0.5" role="group" aria-label="Estilo do texto">
-              <button
-                type="button"
-                onClick={toggleBold}
-                aria-label="Negrito"
-                aria-pressed={geometry.fontWeight === 'bold'}
-                title="Negrito"
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${
-                  geometry.fontWeight === 'bold'
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-text'
-                }`}
-              >
-                <span className="text-sm font-bold leading-none">B</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleItalic}
-                aria-label="Itálico"
-                aria-pressed={geometry.fontStyle === 'italic'}
-                title="Itálico"
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${
-                  geometry.fontStyle === 'italic'
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-text'
-                }`}
-              >
-                <IconItalic className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSymbolsOpen((current) => !current)}
-                aria-label="Inserir símbolo musical"
-                aria-expanded={symbolsOpen}
-                aria-haspopup="listbox"
-                title="Símbolos musicais"
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border text-sm ${
-                  symbolsOpen
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-text'
-                }`}
-              >
-                ♫
-              </button>
-            </div>
+            {symbolsOnly ? null : (
+              <>
+                <button
+                  type="button"
+                  onClick={cycleFontFamily}
+                  aria-label={`Fonte: ${TEXT_FONT_FAMILY_LABELS[selectedFontFamily]}`}
+                  title={`Fonte: ${TEXT_FONT_FAMILY_LABELS[selectedFontFamily]}`}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-base leading-none text-text"
+                  style={{
+                    fontFamily: resolveTextFontStack(selectedFontFamily),
+                  }}
+                >
+                  F
+                </button>
+                <div
+                  className="flex items-center gap-0.5"
+                  role="group"
+                  aria-label="Estilo do texto"
+                >
+                  <button
+                    type="button"
+                    onClick={toggleBold}
+                    aria-label="Negrito"
+                    aria-pressed={geometry.fontWeight === 'bold'}
+                    title="Negrito"
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${
+                      geometry.fontWeight === 'bold'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text'
+                    }`}
+                  >
+                    <span className="text-sm font-bold leading-none">B</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleItalic}
+                    aria-label="Itálico"
+                    aria-pressed={geometry.fontStyle === 'italic'}
+                    title="Itálico"
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${
+                      geometry.fontStyle === 'italic'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text'
+                    }`}
+                  >
+                    <IconItalic className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSymbolsOpen((current) => !current)}
+                    aria-label="Inserir símbolo musical"
+                    aria-expanded={symbolsOpen}
+                    aria-haspopup="listbox"
+                    title="Símbolos musicais"
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border text-sm ${
+                      symbolsOpen
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text'
+                    }`}
+                  >
+                    ♫
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-          {symbolsOpen ? <MusicalSymbolPanel onInsert={insertSymbol} /> : null}
+          {symbolsOpen && !symbolsOnly ? <MusicalSymbolPanel onInsert={insertSymbol} /> : null}
         </div>
-        <textarea
-          ref={textareaRef}
-          value={content}
-          onChange={(event) =>
-            setContent(event.target.value.slice(0, TEXT_ANNOTATION_MAX_LENGTH))
-          }
-          rows={1}
-          aria-label="Texto da anotação"
-          className="min-w-44 resize-none border-0 bg-transparent p-1 text-text outline-none"
-          style={{
-            fontFamily: resolveAnnotationTextFontFamily(selectedFontFamily),
-            fontSize: `${editorFontSizePx}px`,
-            color: displayColor,
-            fontWeight: geometry.fontWeight === 'bold' ? 'bold' : 'normal',
-            fontStyle: geometry.fontStyle === 'italic' ? 'italic' : 'normal',
-            lineHeight: 1.2,
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              handleCommit();
+        {symbolsOnly ? (
+          <div className="border-b border-border px-1 pb-1">
+            <MusicalSymbolPanel onInsert={commitSymbol} prominent />
+          </div>
+        ) : null}
+        {symbolsOnly && session.editingId ? (
+          <div className="flex items-center gap-2 border-b border-border px-1 pb-1">
+            <span className="text-xs text-muted">Atual</span>
+            <span
+              aria-label="Símbolo atual"
+              className="leading-none"
+              style={{
+                fontFamily: resolveAnnotationTextFontFamily(selectedFontFamily),
+                fontSize: `${editorFontSizePx}px`,
+                color: displayColor,
+                lineHeight: 1.2,
+              }}
+            >
+              {content}
+            </span>
+          </div>
+        ) : null}
+        {symbolsOnly ? null : (
+          <textarea
+            ref={textareaRef}
+            value={content}
+            onChange={(event) =>
+              setContent(event.target.value.slice(0, TEXT_ANNOTATION_MAX_LENGTH))
             }
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              if (symbolsOpen) {
-                setSymbolsOpen(false);
-                return;
+            rows={1}
+            aria-label="Texto da anotação"
+            className="min-w-44 resize-none border-0 bg-transparent p-1 text-text outline-none"
+            style={{
+              fontFamily: resolveAnnotationTextFontFamily(selectedFontFamily),
+              fontSize: `${editorFontSizePx}px`,
+              color: displayColor,
+              fontWeight: geometry.fontWeight === 'bold' ? 'bold' : 'normal',
+              fontStyle: geometry.fontStyle === 'italic' ? 'italic' : 'normal',
+              lineHeight: 1.2,
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                handleCommit();
               }
-              onCancel();
-            }
-          }}
-        />
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                if (symbolsOpen && !symbolsOnly) {
+                  setSymbolsOpen(false);
+                  return;
+                }
+                onCancel();
+              }
+            }}
+          />
+        )}
         <div className="flex items-center gap-1">
           {onDelete ? (
             <button
@@ -383,6 +466,26 @@ export function TextAnnotationEditor({
               <IconTrash className="h-4 w-4" />
             </button>
           ) : null}
+          {onClone && content.trim() ? (
+            <button
+              type="button"
+              onClick={() =>
+                onClone({
+                  ...session,
+                  colorPresetId,
+                  geometry: normalizeTextGeometry(
+                    geometry,
+                    content.trim().slice(0, TEXT_ANNOTATION_MAX_LENGTH),
+                  ),
+                })
+              }
+              aria-label="Clonar anotação"
+              title="Clonar"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-text hover:bg-primary/10"
+            >
+              <IconCopy className="h-4 w-4" />
+            </button>
+          ) : null}
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
@@ -391,13 +494,15 @@ export function TextAnnotationEditor({
             >
               Cancelar
             </button>
-            <button
-              type="button"
-              onClick={handleCommit}
-              className="rounded-lg bg-primary px-2 py-1 text-xs text-white"
-            >
-              OK
-            </button>
+            {symbolsOnly && !session.editingId ? null : (
+              <button
+                type="button"
+                onClick={handleCommit}
+                className="rounded-lg bg-primary px-2 py-1 text-xs text-white"
+              >
+                OK
+              </button>
+            )}
           </div>
         </div>
       </div>

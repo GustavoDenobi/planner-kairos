@@ -29,12 +29,12 @@ export function resolveHomeRedirectPath(input: {
   snapshot: IdentitySnapshot | null;
 }): string {
   if (input.hasSession) {
-    return input.storedOrgSlug ? `/${input.storedOrgSlug}/leitura` : '/orgs';
+    return input.storedOrgSlug ? `/${input.storedOrgSlug}/setlist` : '/orgs';
   }
 
   if (!input.isOnline && input.snapshot) {
     const slug = input.snapshot.currentOrgSlug ?? input.storedOrgSlug;
-    return slug ? `/${slug}/leitura` : '/orgs';
+    return slug ? `/${slug}/setlist` : '/orgs';
   }
 
   return '/login';

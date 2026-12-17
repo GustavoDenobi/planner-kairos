@@ -162,6 +162,7 @@ function createRepos(options?: {
     bulkUpdateFutureOccurrences: vi.fn(),
     replaceAudienceForFutureOccurrences: vi.fn(),
     getOccurrenceByIndex: vi.fn(async () => null),
+    findLatestWithMusicianBefore: vi.fn(async () => null),
     getPieceEventHistory: vi.fn(async () => ({
       events: [],
       performancesThisYear: 0,

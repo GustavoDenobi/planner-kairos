@@ -11,6 +11,7 @@ describe('normalizeStorageBreakdown', () => {
       'piece_score',
       'piece_audio',
       'practice_audio',
+      'instrument_photos',
       'branding',
       'other',
     ]);

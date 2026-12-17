@@ -90,3 +90,59 @@ export function estimateTextBBox(
     height,
   };
 }
+
+/**
+ * Centro da tinta do texto em relação ao ponto de ancoragem (topo esquerdo, baseline
+ * "hanging"), em frações do tamanho da fonte. Usado para que um símbolo inserido fique
+ * centrado onde o usuário tocou. Sem canvas, assume meia largura e meia altura.
+ */
+export function measureTextInkCenter(
+  geometry: TextGeometry,
+): { x: number; y: number } {
+  const context = getMeasureContext();
+  if (!context) {
+    return { x: 0.5 * geometry.content.length * 0.55, y: 0.5 };
+  }
+  const sizePx = 100;
+  context.font = canvasFontString({ ...geometry, fontSize: sizePx }, 1);
+  context.textBaseline = 'hanging';
+  const metrics = context.measureText(geometry.content);
+  context.textBaseline = 'alphabetic';
+  const left = -(metrics.actualBoundingBoxLeft ?? 0);
+  const right = metrics.actualBoundingBoxRight ?? metrics.width;
+  const top = -(metrics.actualBoundingBoxAscent ?? 0);
+  const bottom = metrics.actualBoundingBoxDescent ?? sizePx;
+  return { x: (left + right) / 2 / sizePx, y: (top + bottom) / 2 / sizePx };
+}
+
+/**
+ * Retângulo da tinta do texto (normalizado à página). Mais justo que estimateTextBBox:
+ * usado para decidir se um toque seleciona um texto/símbolo existente, para que tocar ao
+ * lado crie um novo em vez de abrir o vizinho.
+ */
+export function measureTextInkBBox(
+  geometry: TextGeometry,
+  pageAspectRatio: number,
+): { x: number; y: number; width: number; height: number } {
+  const context = getMeasureContext();
+  const aspect = pageAspectRatio > 0 ? pageAspectRatio : 1;
+  if (!context) {
+    const bbox = estimateTextBBox(geometry, aspect);
+    return { ...bbox, height: bbox.height * aspect };
+  }
+  const sizePx = 100;
+  context.font = canvasFontString({ ...geometry, fontSize: sizePx }, 1);
+  context.textBaseline = 'hanging';
+  const metrics = context.measureText(geometry.content);
+  context.textBaseline = 'alphabetic';
+  const left = -(metrics.actualBoundingBoxLeft ?? 0) / sizePx;
+  const right = (metrics.actualBoundingBoxRight ?? metrics.width) / sizePx;
+  const top = -(metrics.actualBoundingBoxAscent ?? 0) / sizePx;
+  const bottom = (metrics.actualBoundingBoxDescent ?? sizePx) / sizePx;
+  return {
+    x: geometry.x + left * geometry.fontSize,
+    y: geometry.y + top * geometry.fontSize * aspect,
+    width: Math.max(right - left, 0.05) * geometry.fontSize,
+    height: Math.max(bottom - top, 0.05) * geometry.fontSize * aspect,
+  };
+}

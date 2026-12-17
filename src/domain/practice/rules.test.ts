@@ -18,7 +18,7 @@ function input(overrides: Partial<PracticeTaskInput> = {}): PracticeTaskInput {
   return {
     title: 'Escala de Sol',
     instructions: '',
-    reference: { kind: 'none' },
+    reference: { kind: 'file', pieceId: 'p-1', pieceFileId: 'f-1', location: { kind: 'whole_file' } },
     dueAt: '2026-11-06T18:00:00.000Z',
     groupIds: [],
     musicianIds: ['m-1'],
@@ -57,6 +57,13 @@ describe('validatePracticeTaskInput', () => {
     expect(validatePracticeTaskInput(input())).toBeNull();
   });
 
+  it('com obra, exige a partitura; sem obra, tudo bem', () => {
+    expect(validatePracticeTaskInput(input({ reference: { kind: 'none' } }))).toBeNull();
+    expect(
+      validatePracticeTaskInput(input({ reference: { kind: 'piece', pieceId: 'p-1' } })),
+    ).toBe('score_required');
+  });
+
   it('exige título, prazo válido e público', () => {
     expect(validatePracticeTaskInput(input({ title: '  ' }))).toBe('title_required');
     expect(validatePracticeTaskInput(input({ dueAt: 'amanhã' }))).toBe('invalid_due_at');
@@ -90,7 +97,7 @@ describe('referência ↔ colunas', () => {
       kind: 'file',
       pieceId: 'p-1',
       pieceFileId: 'f-1',
-      location: { kind: 'point', page: 4, x: 0.2, y: 0.7 },
+      location: { kind: 'point', page: 4, endPage: 6, x: 0.2, y: 0.7 },
     },
     {
       kind: 'file',

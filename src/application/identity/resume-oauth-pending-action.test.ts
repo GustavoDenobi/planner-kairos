@@ -99,7 +99,7 @@ describe('resumeOAuthPendingAction', () => {
       'user-1',
     );
 
-    expect(result).toEqual({ ok: true, redirectTo: '/minha-org/agenda' });
+    expect(result).toEqual({ ok: true, redirectTo: '/minha-org/inicio' });
     expect(legalRepo.recordAcceptance).toHaveBeenCalledTimes(2);
     expect(profileRepo.updateDisplayName).toHaveBeenCalledWith('user-1', 'Maria Silva');
     expect(inviteRepo.redeem).toHaveBeenCalledWith('token-1', {
@@ -131,7 +131,7 @@ describe('resumeOAuthPendingAction', () => {
       'user-1',
     );
 
-    expect(result).toEqual({ ok: true, redirectTo: '/minha-org/agenda' });
+    expect(result).toEqual({ ok: true, redirectTo: '/minha-org/inicio' });
     expect(legalRepo.recordAcceptance).toHaveBeenCalledTimes(2);
     expect(profileRepo.updateDisplayName).toHaveBeenCalledWith('user-1', 'João Souza');
     expect(claimRepo.claim).toHaveBeenCalledWith('claim-token', {

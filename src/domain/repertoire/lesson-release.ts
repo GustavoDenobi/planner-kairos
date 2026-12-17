@@ -13,10 +13,13 @@ import type { PieceFileTocEntry } from './piece-file-toc-entry';
 
 export type GradualReleaseSettings = {
   enabled: boolean;
+  /** Esconde do aluno, nas listagens, as partituras ainda sem lição liberada. */
+  hideLocked: boolean;
 };
 
 export const DEFAULT_GRADUAL_RELEASE_SETTINGS: GradualReleaseSettings = {
   enabled: false,
+  hideLocked: false,
 };
 
 export type LessonUnit = {

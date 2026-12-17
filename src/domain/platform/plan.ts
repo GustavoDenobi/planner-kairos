@@ -10,6 +10,8 @@ export type Plan = {
   maxMusicians: number | null;
   maxPieces: number | null;
   maxStorageBytes: number | null;
+  /** Análises de IA por mês (null = sem limite, 0 = IA desligada). */
+  maxAiRequestsPerMonth: number | null;
   isActive: boolean;
   sortOrder: number;
   organizationsCount: number;
@@ -26,6 +28,7 @@ export type PlanInput = {
   maxMusicians: number | null;
   maxPieces: number | null;
   maxStorageBytes: number | null;
+  maxAiRequestsPerMonth: number | null;
   isActive: boolean;
   sortOrder: number;
 };
@@ -64,6 +67,7 @@ export const STORAGE_USAGE_CATEGORIES = [
   'piece_score',
   'piece_audio',
   'practice_audio',
+  'instrument_photos',
   'branding',
   'other',
 ] as const;
@@ -111,6 +115,17 @@ export type OrganizationPlanOverview = {
   storageBytes: number;
   /** Uso por tipo de conteúdo, na ordem de STORAGE_USAGE_CATEGORIES. */
   storageBreakdown: StorageUsageEntry[];
+  /** Análises de IA do mês atual. */
+  aiUsage: AiUsage;
+};
+
+/** Cota mensal de análises de IA da organização. */
+export type AiUsage = {
+  usedThisMonth: number;
+  /** null = sem limite; 0 = o plano não inclui IA. */
+  maxPerMonth: number | null;
+  /** Quando a contagem volta a zero (início do próximo mês). */
+  resetsAt: string | null;
 };
 
 export type PlatformUserMembership = {

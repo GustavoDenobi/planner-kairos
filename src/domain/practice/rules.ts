@@ -35,6 +35,7 @@ export type PracticeTaskValidationError =
   | 'invalid_due_at'
   | 'audience_required'
   | 'invalid_reference'
+  | 'score_required'
   | PracticeDailyScheduleError;
 
 function isNormalizedCoord(value: number | null | undefined): boolean {
@@ -83,25 +84,32 @@ export function validatePracticeTaskInput(
     return 'audience_required';
   }
 
+  // Tarefa sem obra (escala, exercício livre) é válida. Com obra, precisa da
+  // partitura: é nela que o aluno encontra a tarefa para gravar.
   const reference = input.reference;
-  if (reference.kind === 'piece' && !reference.pieceId) {
+  if (reference.kind === 'none') {
+    return null;
+  }
+  if (reference.kind !== 'file') {
+    return 'score_required';
+  }
+  if (!reference.pieceId || !reference.pieceFileId) {
     return 'invalid_reference';
   }
-  if (reference.kind === 'file') {
-    if (!reference.pieceId || !reference.pieceFileId) {
+  const location = reference.location;
+  if (location.kind === 'toc' && !location.tocEntryId) {
+    return 'invalid_reference';
+  }
+  if (location.kind === 'point') {
+    if (!Number.isInteger(location.page) || location.page < 1) {
       return 'invalid_reference';
     }
-    const location = reference.location;
-    if (location.kind === 'toc' && !location.tocEntryId) {
+    const endPage = location.endPage;
+    if (endPage != null && (!Number.isInteger(endPage) || endPage < location.page)) {
       return 'invalid_reference';
     }
-    if (location.kind === 'point') {
-      if (!Number.isInteger(location.page) || location.page < 1) {
-        return 'invalid_reference';
-      }
-      if (!isNormalizedCoord(location.x) || !isNormalizedCoord(location.y)) {
-        return 'invalid_reference';
-      }
+    if (!isNormalizedCoord(location.x) || !isNormalizedCoord(location.y)) {
+      return 'invalid_reference';
     }
   }
 
@@ -119,6 +127,7 @@ export type PracticeTaskReferenceColumns = {
   toc_entry_id: string | null;
   toc_label_snapshot: string | null;
   target_page: number | null;
+  target_end_page: number | null;
   target_x: number | null;
   target_y: number | null;
 };
@@ -129,6 +138,7 @@ const EMPTY_REFERENCE_COLUMNS: PracticeTaskReferenceColumns = {
   toc_entry_id: null,
   toc_label_snapshot: null,
   target_page: null,
+  target_end_page: null,
   target_x: null,
   target_y: null,
 };
@@ -165,6 +175,7 @@ export function practiceTaskReferenceToColumns(
   return {
     ...base,
     target_page: location.page,
+    target_end_page: location.endPage,
     target_x: location.x,
     target_y: location.y,
   };
@@ -198,6 +209,7 @@ export function practiceTaskReferenceFromColumns(
     location = {
       kind: 'point',
       page: columns.target_page,
+      endPage: columns.target_end_page,
       x: columns.target_x,
       y: columns.target_y,
     };

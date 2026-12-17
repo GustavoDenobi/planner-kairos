@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ClampedText } from '@/ui/components/ClampedText';
+import { useMarkSubjectNotificationsRead } from '@/ui/features/notifications/useMarkSubjectNotificationsRead';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { defaultPieceFileTitle, isUserGroupWriterInLinkedGroups, resolvePieceFileMime } from '@/domain/repertoire';
+import { defaultPieceFileTitle, isFileFullyLocked, isUserGroupWriterInLinkedGroups, matchPartsFromFileName, resolvePieceFileMime } from '@/domain/repertoire';
 import type {
   PieceCategory,
   PieceDetail,
@@ -19,7 +21,7 @@ import { CategoryBadge } from '@/ui/components/CategoryBadge';
 import { Modal } from '@/ui/components/Modal';
 import { BackButton } from '@/ui/components/BackButton';
 import { Tabs } from '@/ui/components/Tabs';
-import { IconCalendar, IconPencil, IconTrash, IconArrowDown } from '@/ui/components/icons';
+import { IconCalendar, IconPencil, IconTrash, IconArrowDown, IconSparkles, IconX } from '@/ui/components/icons';
 import { AddPieceToEventsModal } from '@/ui/features/repertoire/AddPieceToEventsModal';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { AudienceChips } from '@/ui/features/audience';
@@ -39,13 +41,19 @@ import { PieceLessonReleaseSection } from '@/ui/features/repertoire/PieceLessonR
 import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { isShareCancellation, sharePdfDocument } from '@/ui/features/repertoire/pdf-delivery';
 import {
+  openPdfDocument,
   printPdfDocument,
   resolvePdfDocument,
   revokePdfObjectUrl,
 } from '@/ui/features/repertoire/pdf-load';
+import { PartSplitModal, type PartSplitProgress } from '@/ui/features/repertoire/PartSplitModal';
+import type { PartSplitSegment } from '@/domain/repertoire';
 import { describePieceFileOpenFailure } from '@/ui/features/repertoire/file-open-failure-labels';
 import { PartLinkChecklist } from '@/ui/features/repertoire/PartLinkChecklist';
+import { aiSuggestionErrorMessage } from '@/ui/features/repertoire/ai-suggestion-labels';
 import {
+  entriesAwaitingAi,
+  type UploadAiProgress,
   PieceFileUploadEntries,
   type PartLinkSelection,
   type UploadFileEntry,
@@ -68,6 +76,7 @@ import {
 
 export function PieceDetailPage() {
   const { orgSlug, pieceId } = useParams();
+  useMarkSubjectNotificationsRead(pieceId);
   const navigate = useNavigate();
   const location = useLocation();
   const repertoire = useRepertoire();
@@ -103,6 +112,8 @@ export function PieceDetailPage() {
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(
     null,
   );
+  const [uploadAiProgress, setUploadAiProgress] = useState<UploadAiProgress | null>(null);
+  const [uploadAiMessage, setUploadAiMessage] = useState<string | null>(null);
 
   const [editingFile, setEditingFile] = useState<PieceFileWithLinks | null>(null);
   const [editFileTitle, setEditFileTitle] = useState('');
@@ -110,6 +121,9 @@ export function PieceDetailPage() {
   const [editFileError, setEditFileError] = useState<string | null>(null);
   const [isSavingFile, setIsSavingFile] = useState(false);
   const [isRemovingFile, setIsRemovingFile] = useState(false);
+  const [splittingFile, setSplittingFile] = useState<PieceFileWithLinks | null>(null);
+  /** PDF recém-enviado que talvez traga várias partes ou sirva para completar a ficha. */
+  const [aiHintFileId, setAiHintFileId] = useState<string | null>(null);
 
 
   const [playingAudioFile, setPlayingAudioFile] = useState<PieceFileWithLinks | null>(null);
@@ -145,6 +159,16 @@ export function PieceDetailPage() {
     online,
   });
   const lessonGate = lessonGateState.gate;
+  /** Liberação gradual com "esconder não liberadas": some com as partituras ainda bloqueadas. */
+  const visibleFiles = useMemo(() => {
+    const files = piece?.files ?? [];
+    if (!lessonGate || !piece?.gradualRelease.hideLocked) {
+      return files;
+    }
+    return files.filter(
+      (file) => !(file.kind === 'score' && isFileFullyLocked(lessonGate, file.id)),
+    );
+  }, [piece, lessonGate]);
   const canManageLessonReleases =
     (isAdmin || isGroupWriter) && Boolean(piece?.gradualRelease.enabled);
 
@@ -365,6 +389,10 @@ export function PieceDetailPage() {
     );
   }
 
+  const aiHintFile = aiHintFileId
+    ? (piece?.files.find((file) => file.id === aiHintFileId) ?? null)
+    : null;
+
   function openEditModal() {
     setEditOpen(true);
   }
@@ -385,15 +413,19 @@ export function PieceDetailPage() {
     if (!org || !piece) {
       return null;
     }
-    const { gradualReleaseEnabled, ...accessInput } = input;
+    const { gradualReleaseEnabled, gradualReleaseHideLocked, ...accessInput } = input;
     const result = await repertoire.updatePieceAccess(org.id, piece.id, accessInput);
     if (!result.ok) {
       return repertoireErrorMessage(result.error);
     }
     let updated = result.value;
-    if (gradualReleaseEnabled !== piece.gradualRelease.enabled) {
+    if (
+      gradualReleaseEnabled !== piece.gradualRelease.enabled ||
+      gradualReleaseHideLocked !== piece.gradualRelease.hideLocked
+    ) {
       const releaseResult = await repertoire.updatePieceGradualRelease(org.id, piece.id, {
         enabled: gradualReleaseEnabled,
+        hideLocked: gradualReleaseHideLocked,
       });
       if (!releaseResult.ok) {
         setPiece(updated);
@@ -447,16 +479,20 @@ export function PieceDetailPage() {
         }
 
         const contentHash = await computeFileSha256Hex(file);
+        // Reconhece a parte pelo nome ("Clarinete Sib 2.pdf"); o administrador confere antes de enviar.
+        const detectedLinks = matchPartsFromFileName(file.name, parts, [piece.title, ...piece.aliases]);
         accepted.push({
           id: crypto.randomUUID(),
           file,
           title: defaultPieceFileTitle(file.name),
-          partLinks: [],
+          partLinks: detectedLinks,
+          partLinksSource: detectedLinks.length > 0 ? 'file_name' : null,
           contentHash,
           duplicateOfTitle: existingTitleByHash.get(contentHash) ?? null,
         });
       }
 
+      setUploadAiMessage(null);
       setUploadEntries(accepted);
       setUploadOpen(accepted.length > 0);
     } finally {
@@ -466,7 +502,7 @@ export function PieceDetailPage() {
 
   function updateUploadEntry(
     id: string,
-    patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks'>>,
+    patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks' | 'partLinksSource' | 'aiChecked'>>,
   ) {
     setUploadEntries((prev) =>
       prev.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
@@ -481,6 +517,59 @@ export function PieceDetailPage() {
       }
       return next;
     });
+  }
+
+  /** Pede à IA, um a um, a parte dos PDFs que o nome do arquivo não resolveu. */
+  async function identifyUploadPartsWithAi() {
+    if (!org) {
+      return;
+    }
+    const pending = entriesAwaitingAi(uploadEntries);
+    if (pending.length === 0) {
+      return;
+    }
+    setUploadAiMessage(null);
+    let found = 0;
+    let failed = 0;
+    let stopError: string | null = null;
+    for (const [index, entry] of pending.entries()) {
+      setUploadAiProgress({ done: index, total: pending.length });
+      const result = await repertoire.suggestPartForUploadFile(org.id, entry.file, entry.contentHash);
+      if (!result.ok) {
+        // Cota, limite por hora ou IA fora do ar valem para os próximos também: para aqui.
+        if (['quota_exceeded', 'rate_limited', 'ai_disabled', 'ai_busy', 'not_configured', 'forbidden', 'not_authenticated'].includes(result.error)) {
+          stopError = aiSuggestionErrorMessage(result.error);
+          break;
+        }
+        failed += 1;
+        updateUploadEntry(entry.id, { aiChecked: true });
+        continue;
+      }
+      if (result.value) {
+        found += 1;
+        const suggested = result.value;
+        // Não sobrescreve uma parte que o administrador marcou enquanto a IA lia.
+        setUploadEntries((prev) =>
+          prev.map((item) =>
+            item.id !== entry.id
+              ? item
+              : item.partLinks.length > 0
+                ? { ...item, aiChecked: true }
+                : { ...item, partLinks: [suggested], partLinksSource: 'ai', aiChecked: true },
+          ),
+        );
+      } else {
+        updateUploadEntry(entry.id, { aiChecked: true });
+      }
+    }
+    setUploadAiProgress(null);
+    const summary =
+      found === pending.length
+        ? 'A IA identificou a parte de todos. Confira antes de enviar.'
+        : `A IA identificou ${found} de ${pending.length}.` +
+          (failed > 0 ? ` ${failed === 1 ? '1 não pôde ser lido' : `${failed} não puderam ser lidos`}.` : '') +
+          ' Os demais ficam para você marcar.';
+    setUploadAiMessage(stopError ? (found > 0 ? `${summary} ${stopError}` : stopError) : summary);
   }
 
   async function handleUpload(event: React.FormEvent) {
@@ -519,6 +608,13 @@ export function PieceDetailPage() {
         setIsUploading(false);
         setUploadProgress(null);
         return;
+      }
+      if (
+        uploadEntries.length === 1 &&
+        result.value.mimeType === 'application/pdf' &&
+        result.value.partLinks.length === 0
+      ) {
+        setAiHintFileId(result.value.id);
       }
     }
 
@@ -677,6 +773,47 @@ export function PieceDetailPage() {
     await loadPiece();
   }
 
+  async function loadPdfForSplit(file: PieceFileWithLinks) {
+    if (!org || !piece) {
+      throw new Error('not_ready');
+    }
+    const url = await repertoire.getPieceFileDownloadUrl(org.id, piece.id, file.id);
+    if (!url.ok) {
+      throw new Error(url.error);
+    }
+    return openPdfDocument({ url: url.value }).promise;
+  }
+
+  async function handleSplitFile(
+    file: PieceFileWithLinks,
+    input: { segments: PartSplitSegment[]; pageCount: number; removeSource: boolean },
+    onProgress: (progress: PartSplitProgress) => void,
+  ): Promise<string | null> {
+    if (!org || !piece) {
+      return null;
+    }
+    const result = await repertoire.splitPieceFileIntoParts(
+      org.id,
+      { pieceId: piece.id, sourceFileId: file.id, ...input },
+      onProgress,
+    );
+    if (!result.ok) {
+      const partial = /^partial_failure:(\d+):(.*)$/.exec(result.error);
+      if (partial) {
+        await loadPiece();
+        const created = Number(partial[1]);
+        return `${created} ${created === 1 ? 'arquivo foi criado' : 'arquivos foram criados'} antes de um erro: ${repertoireErrorMessage(partial[2])} O PDF completo não foi arquivado; confira a lista de arquivos antes de tentar de novo.`;
+      }
+      if (result.error === 'split_failed') {
+        return 'Não foi possível recortar o PDF. Verifique a conexão e tente de novo.';
+      }
+      return repertoireErrorMessage(result.error);
+    }
+    setAiHintFileId(null);
+    await loadPiece();
+    return null;
+  }
+
   async function handleSoftDelete(): Promise<string | null> {
     if (!org || !piece) {
       return null;
@@ -694,9 +831,7 @@ export function PieceDetailPage() {
     <div
       className={`flex min-h-0 flex-col overflow-hidden ${orgPageContentClass} ${orgListPageHeightClass}`}
     >
-      <div className="shrink-0 space-y-4">
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2">
           <BackButton fallbackTo={repertoirePath(orgSlug!, 'pieces')} />
           <h1 className="min-w-0 flex-1 text-xl font-semibold text-text sm:text-2xl ml-1">
             {piece.title}
@@ -708,9 +843,8 @@ export function PieceDetailPage() {
             className="shrink-0"
           />
         </div>
-
         {(isAdmin || canAddToEvents) && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2">
             {isAdmin && (
               <button
                 type="button"
@@ -734,14 +868,20 @@ export function PieceDetailPage() {
             )}
           </div>
         )}
-
+      {/* Título e botões ficam sempre à vista; a ficha rola por dentro sem passar de ~metade da altura. */}
+      <div className="min-h-0 max-h-[45%] shrink space-y-4 overflow-y-auto overscroll-contain">
+      <section className="space-y-2">
         {hasCollapsibleContent && (
           <div
             className={`grid transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none ${
               fichaExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
             }`}
           >
-            <div className="overflow-hidden">
+            <div
+              className={
+                'overflow-hidden'
+              }
+            >
               <div className="space-y-2">
                 {piece.composer && (
                   <div>
@@ -782,16 +922,14 @@ export function PieceDetailPage() {
                 {piece.description && (
                   <div>
                     <h2 className="text-sm font-medium text-text">Descrição</h2>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-muted">
-                      {piece.description}
-                    </p>
+                    <ClampedText text={piece.description} className="mt-1 text-sm text-muted" />
                   </div>
                 )}
 
                 {piece.notes && (
                   <div>
                     <h2 className="text-sm font-medium text-text">Notas</h2>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{piece.notes}</p>
+                    <ClampedText text={piece.notes} className="mt-1 text-sm text-muted" />
                   </div>
                 )}
 
@@ -852,9 +990,50 @@ export function PieceDetailPage() {
             id: 'arquivos',
             label: 'Arquivos',
             content: (
+              <>
+              {isAdmin && aiHintFile && (
+                <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg bg-primary/10 px-3 py-2.5">
+                  <p className="min-w-0 flex-1 text-sm text-text">
+                    <span className="font-medium">{aiHintFile.title}</span> foi enviado. Quer usar a
+                    IA com ele?
+                  </p>
+                  {parts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSplittingFile(aiHintFile);
+                        setAiHintFileId(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white"
+                    >
+                      <IconSparkles className="h-4 w-4" />
+                      Separar em partes
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditOpen(true);
+                      setAiHintFileId(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white"
+                  >
+                    <IconSparkles className="h-4 w-4" />
+                    Preencher a ficha
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiHintFileId(null)}
+                    aria-label="Dispensar sugestão"
+                    className="rounded-lg p-2 text-muted hover:bg-bg hover:text-text"
+                  >
+                    <IconX className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
               <PieceFilesSection
                 hideHeading
-                files={piece.files}
+                files={visibleFiles}
                 parts={parts}
                 fileOrganization={piece.fileOrganization}
                 isAdmin={isAdmin}
@@ -893,6 +1072,7 @@ export function PieceDetailPage() {
                 }
                 isAddingFiles={isPreparingUpload}
               />
+              </>
             ),
           },
           ...(canManageLessonReleases
@@ -969,12 +1149,13 @@ export function PieceDetailPage() {
           onSaveInfo={handleSaveInfo}
           onSaveAccess={handleSaveAccess}
           onArchive={handleSoftDelete}
+          onSuggestDetails={(fileId) => repertoire.suggestPieceDetails(fileId)}
         />
       )}
 
       <Modal
         open={uploadOpen}
-        onClose={() => !isUploading && setUploadOpen(false)}
+        onClose={() => !isUploading && !uploadAiProgress && setUploadOpen(false)}
         title={
           uploadEntries.length > 1
             ? `Adicionar ${uploadEntries.length} arquivos`
@@ -988,6 +1169,9 @@ export function PieceDetailPage() {
             disabled={isUploading}
             onEntryChange={updateUploadEntry}
             onRemoveEntry={removeUploadEntry}
+            onIdentifyWithAi={parts.length > 0 ? () => void identifyUploadPartsWithAi() : undefined}
+            aiProgress={uploadAiProgress}
+            aiMessage={uploadAiMessage}
           />
           {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
           <div className="flex justify-end gap-2 border-t border-border pt-4">
@@ -1001,7 +1185,7 @@ export function PieceDetailPage() {
             </button>
             <button
               type="submit"
-              disabled={isUploading || uploadEntries.length === 0}
+              disabled={isUploading || uploadAiProgress !== null || uploadEntries.length === 0}
               className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
             >
               {isUploading && uploadProgress
@@ -1055,6 +1239,23 @@ export function PieceDetailPage() {
                 />
               </fieldset>
             )}
+            {isAdmin && editingFile.kind === 'score' && editingFile.mimeType === 'application/pdf' && (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-primary/10 px-3 py-2.5">
+                <p className="text-sm text-text">Este PDF traz várias partes, uma após a outra?</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplittingFile(editingFile);
+                    setEditingFile(null);
+                  }}
+                  disabled={isSavingFile || isRemovingFile}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+                >
+                  <IconSparkles className="h-4 w-4" />
+                  Separar em partes
+                </button>
+              </div>
+            )}
             <div className="flex justify-center">
               <button
                 type="button"
@@ -1105,6 +1306,18 @@ export function PieceDetailPage() {
           </div>
         )}
       </Modal>
+
+      {isAdmin && (
+        <PartSplitModal
+          open={splittingFile !== null}
+          file={splittingFile}
+          parts={parts}
+          onClose={() => setSplittingFile(null)}
+          loadPdf={loadPdfForSplit}
+          onSuggest={(file) => repertoire.suggestPieceFilePartSplit(file.id)}
+          onSplit={handleSplitFile}
+        />
+      )}
 
       <AudioPlayerModal
         open={playingAudioFile !== null}

@@ -9,6 +9,8 @@ import { MarkdownContent } from '@/ui/components/MarkdownContent';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import { Tabs } from '@/ui/components/Tabs';
 import { OrganizationBillingCard } from '@/ui/features/org/OrganizationBillingCard';
+import { LoanTermsEditor } from '@/ui/features/instruments/LoanTermsEditor';
+import { McpConnectorSection } from '@/ui/features/org/McpConnectorSection';
 import { OrganizationPlanOverviewSection } from '@/ui/features/org/OrganizationPlanOverviewSection';
 import { timeZoneOptions } from '@/ui/features/org/time-zone-options';
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from '@/domain/practice';
@@ -394,6 +396,21 @@ export function OrganizationSettingsPage() {
                     {isBusy && <p className="mt-3 text-sm text-muted">Processando…</p>}
                   </div>
                 </article>
+              ),
+            },
+            {
+              id: 'termo-emprestimo',
+              label: 'Termo de empréstimo',
+              content: <LoanTermsEditor organizationId={organization.id} />,
+            },
+            {
+              id: 'conectar-ia',
+              label: 'Conectar à sua IA',
+              content: (
+                <McpConnectorSection
+                  organizationId={organization.id}
+                  isOwner={organization.accessRole === 'owner'}
+                />
               ),
             },
           ]}

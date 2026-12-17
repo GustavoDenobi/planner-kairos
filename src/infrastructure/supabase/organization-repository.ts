@@ -313,14 +313,21 @@ export function createOrganizationRepository(): OrganizationRepository {
         return null;
       }
 
-      const { data: breakdownRows, error: breakdownError } = await supabase.rpc(
-        'get_org_storage_breakdown',
-        { p_org_id: organizationId },
-      );
+      const [
+        { data: breakdownRows, error: breakdownError },
+        { data: aiRows, error: aiError },
+      ] = await Promise.all([
+        supabase.rpc('get_org_storage_breakdown', { p_org_id: organizationId }),
+        supabase.rpc('get_org_ai_usage', { p_org_id: organizationId }),
+      ]);
 
       if (breakdownError) {
         throw new Error(breakdownError.message);
       }
+      if (aiError) {
+        throw new Error(aiError.message);
+      }
+      const ai = aiRows?.[0];
 
       return {
         planId: plan.id,
@@ -343,6 +350,11 @@ export function createOrganizationRepository(): OrganizationRepository {
             fileCount: row.file_count,
           })),
         ),
+        aiUsage: {
+          usedThisMonth: ai?.used_this_month ?? 0,
+          maxPerMonth: ai ? ai.max_per_month : null,
+          resetsAt: ai?.resets_at ?? null,
+        },
       } satisfies OrganizationPlanOverview;
     },
 

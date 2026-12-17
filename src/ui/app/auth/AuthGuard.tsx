@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
+import { sanitizeLoginReturnPath } from '@/application/identity';
 import { shouldPromptOfflineOrgSync } from '@/application/offline/identity-snapshot-use-cases';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { LegalAcceptanceGuard } from '@/ui/app/auth/LegalAcceptanceGuard';
@@ -20,7 +21,11 @@ export function AuthGuard() {
   }
 
   if (!session) {
-    return <Navigate to="/login" replace />;
+    // Consentimento do conector de IA: volta para a mesma tela depois do login.
+    const returnPath = sanitizeLoginReturnPath(`${location.pathname}${location.search}`);
+    return (
+      <Navigate to={returnPath ? `/login?voltar=${encodeURIComponent(returnPath)}` : '/login'} replace />
+    );
   }
 
   if (isReacceptanceRoute) {

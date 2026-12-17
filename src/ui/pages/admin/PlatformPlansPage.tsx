@@ -92,6 +92,7 @@ export function PlatformPlansPage() {
                       ? 'Ilimitado'
                       : formatBytes(plan.maxStorageBytes)}
                   </span>
+                  <span>IA: {formatLimit(plan.maxAiRequestsPerMonth)}/mês</span>
                   <span>
                     {plan.organizationsCount}{' '}
                     {plan.organizationsCount === 1 ? 'organização' : 'organizações'}

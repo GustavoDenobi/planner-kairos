@@ -12,6 +12,7 @@ import {
   organizationRulesRequireAcceptance,
 } from '@/domain/identity';
 import {
+  sanitizeLoginReturnPath,
   type OAuthPendingContext,
   type ResumeOAuthPendingActionResult,
 } from './oauth-pending-context';
@@ -32,7 +33,7 @@ export async function resumeOAuthPendingAction(
 ): Promise<ResumeOAuthPendingActionResult> {
   switch (context.kind) {
     case 'login':
-      return { ok: true, redirectTo: '/orgs' };
+      return { ok: true, redirectTo: sanitizeLoginReturnPath(context.returnPath) ?? '/orgs' };
 
     case 'invite_login':
       return { ok: true, redirectTo: context.returnPath };
@@ -85,7 +86,7 @@ async function finishInviteSignup(
       phone: normalizePhone(context.phone),
       birthDate: normalizeInviteBirthDate(context.birthDate) ?? undefined,
     });
-    return { ok: true, redirectTo: `/${orgSlug}/agenda` };
+    return { ok: true, redirectTo: `/${orgSlug}/inicio` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'redeem_failed';
     return { ok: false, error: message, redirectTo: context.fallbackPath };
@@ -131,7 +132,7 @@ async function finishMusicianSignup(
       phone: normalizePhone(context.phone),
       birthDate: normalizedBirthDate ?? undefined,
     });
-    return { ok: true, redirectTo: `/${orgSlug}/agenda` };
+    return { ok: true, redirectTo: `/${orgSlug}/inicio` };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'claim_failed';
     return { ok: false, error: message, redirectTo: context.fallbackPath };

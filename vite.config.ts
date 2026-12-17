@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -8,6 +8,20 @@ import path from 'node:path';
 import { inviteOgPlugin } from './src/og/inviteOgPlugin';
 import { pdfjsAssetsPlugin } from './vite.pdfjs-assets';
 import { landingEntryPlugin } from './vite.landing';
+import { mcpDevServerPlugin, mcpRequestClientPlugin } from './vite.mcp';
+
+/** Grava `version.json` com o horário do build: o aviso de atualização mostra de quando é a versão nova. */
+const builtAt = new Date().toISOString();
+
+function buildVersionPlugin(): Plugin {
+  return {
+    name: 'build-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ builtAt }) });
+    },
+  };
+}
 
 const pwaManifest = JSON.parse(
   readFileSync(path.resolve(__dirname, 'public/manifest.webmanifest'), 'utf-8'),
@@ -24,7 +38,10 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       ...(isNative ? [] : [inviteOgPlugin(env)]),
+      // Servidor MCP local em /mcp (fora do app nativo e dos testes).
+      ...(isNative || process.env.VITEST ? [] : [mcpRequestClientPlugin(), mcpDevServerPlugin(env)]),
       pdfjsAssetsPlugin(),
+      ...(isNative ? [] : [buildVersionPlugin()]),
       ...(isNative ? [] : [landingEntryPlugin()]),
       VitePWA({
         // No app nativo o código vem embutido e é atualizado pela loja.
@@ -43,7 +60,11 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           // No build web o app é `app.html`; `index.html` é a landing pública (site/index.html).
           navigateFallback: 'app.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/pdfjs\//, /^\/$/, /^\/site\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/pdfjs\//, /^\/$/, /^\/site\//, /^\/mcp(\/|$)/, /^\/\.well-known\//],
+          // Push dos avisos internos (public/push-sw.js).
+          importScripts: ['push-sw.js'],
+          // Todo deploy muda o service worker (mesmo sem mudança de código) e dispara o aviso.
+          additionalManifestEntries: [{ url: 'version.json', revision: builtAt }],
         },
       }),
     ],

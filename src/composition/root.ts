@@ -5,6 +5,12 @@ import { createEnsembleUseCases } from '@/application/ensemble';
 import { createIdentityUseCases } from '@/application/identity';
 import { createPlatformUseCases } from '@/application/platform';
 import { createPracticeUseCases } from '@/application/practice';
+import { createInstrumentUseCases } from '@/application/instruments';
+import { createNotificationUseCases } from '@/application/notifications';
+import { createMcpConnectorUseCases } from '@/application/mcp';
+import { createMcpConnectorGateway } from '@/infrastructure/supabase/mcp-connector-gateway';
+import { createNotificationRepository } from '@/infrastructure/supabase/notification-repository';
+import { createWebPushDevice } from '@/infrastructure/pwa/web-push-device';
 import { createAuthGateway } from '@/infrastructure/supabase/auth-gateway';
 import { createFileStorage } from '@/infrastructure/supabase/file-storage';
 import { createPlatformAdminGateway } from '@/infrastructure/supabase/platform-admin-gateway';
@@ -14,6 +20,7 @@ import { createEventRecurrenceRepository } from '@/infrastructure/supabase/event
 import { createEventAbsenceRepository } from '@/infrastructure/supabase/event-absence-repository';
 import { createEventTypeRepository } from '@/infrastructure/supabase/event-type-repository';
 import { createRepertoireReportRepository } from '@/infrastructure/supabase/repertoire-report-repository';
+import { createInstrumentRepository } from '@/infrastructure/supabase/instrument-repository';
 import { createGroupInviteRepository } from '@/infrastructure/supabase/group-invite-repository';
 import { createAssignmentRepository } from '@/infrastructure/supabase/assignment-repository';
 import { createGroupRepository } from '@/infrastructure/supabase/group-repository';
@@ -36,6 +43,8 @@ import { createPieceThemeRepository } from '@/infrastructure/supabase/piece-them
 import { createSectionRepository } from '@/infrastructure/supabase/section-repository';
 import { createAccountDeletionGateway } from '@/infrastructure/supabase/account-deletion-gateway';
 import { createTocSuggestionGateway } from '@/infrastructure/supabase/toc-suggestion-gateway';
+import { createScoreAiGateway } from '@/infrastructure/supabase/score-ai-gateway';
+import { createPdfLibPageSplitter } from '@/infrastructure/pdf/pdf-lib-page-splitter';
 import { createPasswordRecoveryGateway } from '@/infrastructure/supabase/password-recovery-gateway';
 import { createPreviewAssetGateway } from '@/infrastructure/supabase/preview-asset-gateway';
 import { createProfileRepository } from '@/infrastructure/supabase/profile-repository';
@@ -97,6 +106,7 @@ export function createAppServices() {
   const pieceRepo = createPieceRepository();
   const pieceAccessRepo = createPieceAccessRepository();
   const pieceFileRepo = createPieceFileRepository();
+  const lessonReleaseRepo = createPieceLessonReleaseRepository();
   const annotationRepo = createPieceFileAnnotationRepository();
   const annotationSetRepo = createAnnotationSetRepository();
   const navigationShortcutRepo = createPieceFileNavigationShortcutRepository();
@@ -140,7 +150,9 @@ export function createAppServices() {
     navigationShortcutRepo,
     tocEntryRepo,
     tocSuggestionGateway: createTocSuggestionGateway(),
-    lessonReleaseRepo: createPieceLessonReleaseRepository(),
+    scoreAiGateway: createScoreAiGateway(),
+    pdfSplitter: createPdfLibPageSplitter(),
+    lessonReleaseRepo,
     playlistRepo,
     reportRepo: createRepertoireReportRepository(),
     partRepo,
@@ -199,6 +211,8 @@ export function createAppServices() {
     taskRepo: createPracticeTaskRepository(),
     submissionRepo: createPracticeSubmissionRepository(),
     assignmentRepo,
+    groupRepo,
+    lessonReleaseRepo,
     membershipRepo,
     musicianRepo,
     orgRepo,
@@ -208,7 +222,31 @@ export function createAppServices() {
     fileStorage,
   });
 
+  const instruments = createInstrumentUseCases({
+    instrumentRepo: createInstrumentRepository(),
+    musicianRepo,
+  });
+
+  const notifications = createNotificationUseCases({
+    notificationRepo: createNotificationRepository(),
+    pushDevice: createWebPushDevice(),
+  });
+
+  const mcpConnector = createMcpConnectorUseCases({ gateway: createMcpConnectorGateway() });
+
   const device = createDevicePlatform();
 
-  return { identity, ensemble, repertoire, agenda, offline, platform, practice, device };
+  return {
+    identity,
+    ensemble,
+    repertoire,
+    agenda,
+    offline,
+    platform,
+    practice,
+    instruments,
+    notifications,
+    mcpConnector,
+    device,
+  };
 }

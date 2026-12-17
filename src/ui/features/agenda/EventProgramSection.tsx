@@ -7,6 +7,7 @@ import type { Result } from '@/domain/shared';
 import type { PieceFileOrganization, PieceFileWithLinks, PieceListItem, PdfNavigationShortcut, PieceFileTocEntry } from '@/domain/repertoire';
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
+import { useOrg } from '@/ui/app/OrgProvider';
 import { CategoryBadge } from '@/ui/components/CategoryBadge';
 import { FieldHelp } from '@/ui/components/FieldHelp';
 import { SortableList } from '@/ui/components/SortableList';
@@ -15,13 +16,10 @@ import { EventPreparePlaylistModal } from '@/ui/features/agenda/EventPreparePlay
 import { repertoirePiecePath } from '@/ui/features/agenda/agenda-routes';
 import {
   agendaErrorMessage,
-  PROGRAM_PIECE_ACCESS_WARNING,
   programItemStatusLabel,
 } from '@/ui/features/agenda/agenda-labels';
-import {
-  useEventProgramPieceAccessWarning,
-  type ProgramAccessMusician,
-} from '@/ui/features/agenda/useEventProgramPieceAccessWarning';
+import { ExcerptAccessNotice } from '@/ui/features/repertoire/ExcerptAccessNotice';
+import { useExcerptAccessCheck } from '@/ui/features/repertoire/useExcerptAccessCheck';
 import { EventProgramUnitsEditor } from '@/ui/features/agenda/EventProgramUnitsEditor';
 import { EventProgramPiecePicker } from '@/ui/features/agenda/EventProgramPiecePicker';
 import { EventPreviousProgramSection } from '@/ui/features/agenda/EventPreviousProgramSection';
@@ -53,6 +51,8 @@ type EventProgramSectionProps = {
   canEditProgram: boolean;
   eventGroups?: Array<{ id: string }>;
   eventMusicians?: Array<{ id: string; fullName: string }>;
+  /** Aula: o público são alunos. */
+  isClass?: boolean;
   hideHeading?: boolean;
   recurrenceId?: string | null;
   occurrenceIndex?: number | null;
@@ -70,6 +70,11 @@ type EventProgramSectionProps = {
   getPreviousEventProgram?: (
     organizationId: string,
     eventId: string,
+  ) => Promise<Result<PreviousEventProgram | null>>;
+  getMusicianPreviousEventProgram?: (
+    organizationId: string,
+    eventId: string,
+    musicianId: string,
   ) => Promise<Result<PreviousEventProgram | null>>;
 };
 
@@ -108,23 +113,6 @@ function statusBadgeClassName(status: ProgramItemStatus): string {
     default:
       return 'bg-bg text-muted';
   }
-}
-
-function ProgramPieceAccessWarning({ musicians }: { musicians: ProgramAccessMusician[] }) {
-  if (musicians.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-      <p>{PROGRAM_PIECE_ACCESS_WARNING}</p>
-      <ul className="mt-1 list-disc space-y-0.5 pl-5">
-        {musicians.map((musician) => (
-          <li key={musician.musicianId}>{musician.musicianName}</li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function ProgramItemStatusBadge({ status }: { status: ProgramItemStatus }) {
@@ -184,12 +172,14 @@ export function EventProgramSection({
   canEditProgram,
   eventGroups = [],
   eventMusicians = [],
+  isClass = false,
   hideHeading = false,
   recurrenceId = null,
   occurrenceIndex = null,
   onProgramSaved,
   setEventProgram,
   getPreviousEventProgram,
+  getMusicianPreviousEventProgram,
 }: EventProgramSectionProps) {
   const repertoire = useRepertoire();
   const { userId } = useAuth();
@@ -201,17 +191,31 @@ export function EventProgramSection({
         .map((row) => ({
           key: row.id,
           pieceId: row.pieceId,
-          unitFileIds: row.units.map((unit) => unit.pieceFileId),
+          excerpts: row.units.map((unit) => ({
+            pieceFileId: unit.pieceFileId,
+            tocEntryId: unit.pieceFileTocEntryId ?? null,
+            startPage: unit.startPage ?? null,
+            endPage: unit.endPage ?? null,
+          })),
         })),
     [rows],
   );
-  const blockedByRowId = useEventProgramPieceAccessWarning({
+  const eventGroupIds = useMemo(() => eventGroups.map((group) => group.id), [eventGroups]);
+  const eventMusicianOptions = useMemo(
+    () => eventMusicians.map((musician) => ({ id: musician.id, name: musician.fullName })),
+    [eventMusicians],
+  );
+  const programAccess = useExcerptAccessCheck({
     organizationId,
-    groupIds: eventGroups.map((group) => group.id),
-    musicians: eventMusicians,
+    groupIds: eventGroupIds,
+    musicians: eventMusicianOptions,
     items: accessItems,
     enabled: canEditProgram,
+    skipOrgAdmins: true,
   });
+  const { organizations } = useOrg();
+  const accessRole = organizations.find((org) => org.id === organizationId)?.accessRole;
+  const isOrgAdmin = accessRole === 'admin' || accessRole === 'owner';
   const [pickerOpen, setPickerOpen] = useState(false);
   const [preparePlaylistOpen, setPreparePlaylistOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<PieceListItem[]>([]);
@@ -430,6 +434,14 @@ export function EventProgramSection({
     occurrenceIndex > 0 &&
     getPreviousEventProgram;
 
+  const [lastWithMusicianId, setLastWithMusicianId] = useState<string | null>(null);
+  const selectedMusicianId =
+    eventMusicians.find((musician) => musician.id === lastWithMusicianId)?.id ??
+    eventMusicians[0]?.id ??
+    null;
+  const selectedMusicianName =
+    eventMusicians.find((musician) => musician.id === selectedMusicianId)?.fullName ?? '';
+
   return (
     <section className="space-y-3">
       {(canEditProgram || !hideHeading) && (
@@ -446,7 +458,7 @@ export function EventProgramSection({
                 className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg disabled:opacity-50"
               >
                 <IconPlay className="h-4 w-4" />
-                Preparar playlist
+                Preparar setlist
               </button>
             )}
             {canEditProgram && (
@@ -547,7 +559,7 @@ export function EventProgramSection({
                       Observações
                     </label>
                     <FieldHelp label="Observações">
-                      Aparecem na programação do evento e nas playlists geradas a partir
+                      Aparecem na programação do evento e nos setlists gerados a partir
                       dela. Opcional.
                     </FieldHelp>
                   </div>
@@ -568,7 +580,19 @@ export function EventProgramSection({
                     onChange={(status) => void handleStatusChange(row.id, status)}
                   />
                 </div>
-                <ProgramPieceAccessWarning musicians={blockedByRowId[row.id] ?? []} />
+                <div className="mt-2">
+                  <ExcerptAccessNotice
+                    organizationId={organizationId}
+                    result={programAccess.byKey[row.id]}
+                    isAdmin={isOrgAdmin}
+                    audienceGroupIds={eventGroupIds}
+                    audienceMusicianIds={eventMusicians.map((musician) => musician.id)}
+                    people={isClass ? 'alunos' : 'músicos'}
+                    consequence="abrir o trecho no evento"
+                    onChanged={programAccess.recheck}
+                    disabled={isSaving}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -673,13 +697,44 @@ export function EventProgramSection({
       {showPreviousSection && (
         <EventPreviousProgramSection
           orgSlug={orgSlug}
-          organizationId={organizationId}
-          eventId={eventId}
-          recurrenceId={recurrenceId!}
-          occurrenceIndex={occurrenceIndex!}
           canEditProgram={canEditProgram}
           isSaving={isSaving}
-          getPreviousEventProgram={getPreviousEventProgram!}
+          title="Evento anterior"
+          loadKey={`series:${eventId}:${occurrenceIndex}`}
+          load={() => getPreviousEventProgram!(organizationId, eventId)}
+          notFoundText="Evento anterior não encontrado."
+          onInclude={handleIncludePreviousProgram}
+        />
+      )}
+
+      {getMusicianPreviousEventProgram && selectedMusicianId && (
+        <EventPreviousProgramSection
+          orgSlug={orgSlug}
+          canEditProgram={canEditProgram}
+          isSaving={isSaving}
+          title={eventMusicians.length > 1 ? 'Último evento com' : `Último evento com ${selectedMusicianName}`}
+          headerExtra={
+            eventMusicians.length > 1 ? (
+              <select
+                value={selectedMusicianId}
+                onChange={(event) => setLastWithMusicianId(event.target.value)}
+                aria-label="Integrante"
+                className="rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text"
+              >
+                {eventMusicians.map((musician) => (
+                  <option key={musician.id} value={musician.id}>
+                    {musician.fullName}
+                  </option>
+                ))}
+              </select>
+            ) : undefined
+          }
+          loadKey={`musician:${eventId}:${selectedMusicianId}`}
+          load={() =>
+            getMusicianPreviousEventProgram(organizationId, eventId, selectedMusicianId)
+          }
+          notFoundText="Nenhum evento anterior deste tipo com este integrante."
+          hideWhenEmpty={Boolean(showPreviousSection) && eventMusicians.length <= 1}
           onInclude={handleIncludePreviousProgram}
         />
       )}

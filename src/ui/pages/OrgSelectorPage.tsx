@@ -54,9 +54,9 @@ export function OrgSelectorPage() {
     const ok = await setCurrentOrgBySlug(slug);
     if (ok) {
       if (!online || isOfflineData) {
-        navigate(`/${slug}/leitura`, options);
+        navigate(`/${slug}/setlist`, options);
       } else {
-        navigate(`/${slug}/agenda`, options);
+        navigate(`/${slug}/inicio`, options);
       }
     }
     return ok;
@@ -144,7 +144,7 @@ export function OrgSelectorPage() {
       </div>
       {(isOfflineData || !online) && (
         <p className="mb-4 text-center text-sm text-muted">
-          Modo offline — apenas playlists salvas neste dispositivo estão disponíveis.
+          Modo offline — apenas setlists salvos neste dispositivo estão disponíveis.
         </p>
       )}
       <ul className="flex flex-col gap-3">

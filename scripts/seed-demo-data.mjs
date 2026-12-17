@@ -169,6 +169,57 @@ const EXTRA_ASSIGNMENTS = [
   ['Gustavo Pereira', 'banda', 'Metais', 'trompete', '2', 'member'],
 ];
 
+/** Acervo da instituição: [nome, patrimônio, marca, modelo, tamanho, parte, estado, situação, valor] */
+const INSTRUMENTS = [
+  ['Violino', 'AUR-001', 'Eagle', 'VK-544', '4/4', 'violino', 'good', 'available', 1800],
+  ['Violino', 'AUR-002', 'Eagle', 'VE-441', '3/4', 'violino', 'excellent', 'available', 1200],
+  ['Violino', 'AUR-003', 'Giannini', 'GIV-1', '1/2', 'violino', 'good', 'available', 900],
+  ['Viola', 'AUR-004', 'Rolim', 'Estudante', '15"', 'viola', 'good', 'available', 2500],
+  ['Violoncelo', 'AUR-005', 'Eagle', 'CE-200', '4/4', 'violoncelo', 'fair', 'maintenance', 4200],
+  ['Contrabaixo', 'AUR-006', 'Rolim', 'Acústico', '3/4', 'contrabaixo', 'good', 'available', 7800],
+  ['Flauta transversal', 'AUR-007', 'Yamaha', 'YFL-222', null, 'flauta', 'excellent', 'available', 4300],
+  ['Clarinete em Si♭', 'AUR-008', 'Yamaha', 'YCL-255', null, 'clarinete', 'good', 'available', 4900],
+  ['Clarinete em Si♭', 'AUR-009', 'Buffet Crampon', 'B12', null, 'clarinete', 'excellent', 'available', 6500],
+  ['Saxofone alto', 'AUR-010', 'Yamaha', 'YAS-280', null, 'sax', 'good', 'available', 7200],
+  ['Trompete em Si♭', 'AUR-011', 'Weril', 'ET-1001', null, 'trompete', 'good', 'available', 2800],
+  ['Trombone de vara', 'AUR-012', 'Weril', 'G670', null, 'trombone', 'needs_repair', 'maintenance', 3500],
+  ['Tuba em Si♭', 'AUR-013', 'Weril', 'H980', null, 'tuba', 'good', 'available', 16500],
+  ['Trompa dupla', 'AUR-014', 'Jupiter', 'JHR-1100', null, 'trompa', 'excellent', 'available', 14800],
+  ['Caixa clara', 'AUR-015', 'Pearl', 'Export 14"', null, 'percussao', 'good', 'available', 1600],
+].map((row, index) => ({
+  id: id('10', index + 1),
+  name: row[0],
+  tag: row[1],
+  brand: row[2],
+  model: row[3],
+  size: row[4],
+  part: row[5],
+  condition: row[6],
+  status: row[7],
+  value: row[8],
+}));
+const instrument = (tag) => INSTRUMENTS.find((i) => i.tag === tag);
+
+/** Empréstimos: [patrimônio, músico, situação, dias desde a entrega, devolução prevista (dias a partir de hoje)] */
+const LOANS = [
+  ['AUR-001', 'Lucas Ferreira', 'active', 120, 60],
+  ['AUR-002', 'Alice Moura', 'active', 90, 90],
+  ['AUR-004', 'Thiago Barbosa', 'active', 200, null],
+  ['AUR-007', 'Laura Campos', 'active', 95, -5],
+  ['AUR-008', 'Arthur Correia', 'active', 60, 120],
+  ['AUR-009', 'Daniel Azevedo', 'pending_acceptance', 1, 180],
+  ['AUR-010', 'Letícia Gomes', 'active', 150, 30],
+  ['AUR-013', 'Henrique Castro', 'active', 300, null],
+  ['AUR-011', 'Bruno Vieira', 'returned', 210, null],
+].map((row, index) => ({
+  id: id('11', index + 1),
+  instrument: instrument(row[0]),
+  musician: row[1],
+  status: row[2],
+  daysAgo: row[3],
+  dueIn: row[4],
+}));
+
 const EVENT_TYPES = {
   ensaio: { id: id('07', 1), name: 'Ensaio', kind: 'rehearsal', color: 'blue-500' },
   naipe: { id: id('07', 2), name: 'Ensaio de naipe', kind: 'rehearsal', color: 'sky-500' },
@@ -464,6 +515,19 @@ async function main() {
     q(id('0f', index + 1)), q(ORG), q(lastRehearsal.id), q(MUSICIANS.find((m) => m.name === name).id), q(USER),
   ]);
 
+  const instrumentRows = INSTRUMENTS.map((i) => [
+    q(i.id), q(ORG), q(part(i.part).id), q(i.name), q(i.tag), q(i.brand), q(i.model), q(i.size), i.value, q(i.condition), q(i.status),
+  ]);
+  const loanRows = LOANS.map((l) => {
+    const created = at(TODAY, -l.daysAgo, '10:00');
+    const open = l.status !== 'pending_acceptance';
+    const returned = l.status === 'returned' ? at(TODAY, -40, '10:00') : null;
+    return [
+      q(l.id), q(l.instrument.id), q(MUSICIANS.find((m) => m.name === l.musician).id), q(l.status),
+      q(l.dueIn === null ? null : dayString(TODAY, l.dueIn)), q(created), q(open ? created : null), q(returned),
+    ];
+  });
+
   const sql = `
 BEGIN;
 
@@ -577,10 +641,44 @@ INSERT INTO event_absences (id, organization_id, event_id, musician_id, marked_b
   ${values(absenceRows)}
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO instruments (id, organization_id, part_id, name, asset_tag, brand, model, size, estimated_value, condition, status)
+SELECT v.id::uuid, v.org::uuid, v.prt::uuid, v.name, v.tag, v.brand, v.model, v.size, v.val, v.cond::instrument_condition, v.st::instrument_status
+FROM (VALUES
+  ${values(instrumentRows)}
+) AS v(id, org, prt, name, tag, brand, model, size, val, cond, st)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO instrument_loans (
+  id, organization_id, instrument_id, musician_id, musician_name_snapshot, status, due_on,
+  checkout_condition, term_title, term_markdown, term_version, created_by, created_at,
+  activated_at, returned_at, returned_by, return_condition
+)
+SELECT
+  v.id::uuid, '${ORG}', i.id, m.id, m.full_name, v.st::instrument_loan_status, v.due::date,
+  i.condition, default_instrument_loan_terms_title(),
+  replace(replace(replace(default_instrument_loan_terms_markdown(),
+    '{{organizacao}}', 'Orquestra Jovem Aurora'), '{{musico}}', m.full_name), '{{instrumento}}', i.name),
+  0, '${USER}', v.created::timestamptz, v.activated::timestamptz, v.returned::timestamptz,
+  CASE WHEN v.returned IS NULL THEN NULL ELSE '${USER}'::uuid END,
+  CASE WHEN v.returned IS NULL THEN NULL ELSE 'good'::instrument_condition END
+FROM (VALUES
+  ${values(loanRows)}
+) AS v(id, instrument, musician, st, due, created, activated, returned)
+JOIN instruments i ON i.id = v.instrument::uuid
+JOIN musicians m ON m.id = v.musician::uuid
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO instrument_loan_acceptances (organization_id, loan_id, method, signer_name, registered_by, term_version, term_hash, accepted_at)
+SELECT l.organization_id, l.id, 'in_person', l.musician_name_snapshot, '${USER}', l.term_version,
+  instrument_loan_term_hash(l.term_title, l.term_markdown), l.activated_at
+FROM instrument_loans l
+WHERE l.organization_id = '${ORG}' AND l.status IN ('active', 'returned')
+ON CONFLICT (loan_id) DO NOTHING;
+
 COMMIT;
 `;
   runSql(sql);
-  console.log(`✔ Orquestra Jovem Aurora: ${MUSICIANS.length} músicos, ${PIECES.length} obras, ${events.length} eventos.`);
+  console.log(`✔ Orquestra Jovem Aurora: ${MUSICIANS.length} músicos, ${PIECES.length} obras, ${events.length} eventos, ${INSTRUMENTS.length} instrumentos.`);
   console.log('  Conta: maestro@aurora.local / aurora-demo (slug "aurora")');
 }
 

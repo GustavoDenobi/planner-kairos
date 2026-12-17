@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, useNavigation } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigation } from 'react-router-dom';
 import { AuthGuard } from '@/ui/app/auth/AuthGuard';
 import { PlatformAdminGuard } from '@/ui/app/auth/PlatformAdminGuard';import { AdminLayout } from '@/ui/layouts/AdminLayout';
 import { PlatformBillingPage } from '@/ui/pages/admin/PlatformBillingPage';
@@ -21,9 +21,11 @@ import { PasswordRecoveryPage } from '@/ui/pages/PasswordRecoveryPage';
 import { PrivacyPolicyPage } from '@/ui/pages/PrivacyPolicyPage';
 import { AccountDeletionInfoPage } from '@/ui/pages/AccountDeletionInfoPage';
 import { AccountPage } from '@/ui/pages/AccountPage';
+import { OAuthConsentPage } from '@/ui/pages/OAuthConsentPage';
 import { TermsOfUsePage } from '@/ui/pages/TermsOfUsePage';
 import { LegalReacceptancePage } from '@/ui/pages/LegalReacceptancePage';
 import { AgendaPage } from '@/ui/pages/org/AgendaPage';
+import { HomePage } from '@/ui/pages/org/HomePage';
 import { EventDetailPage } from '@/ui/pages/org/EventDetailPage';
 import { GroupDetailPage } from '@/ui/pages/org/GroupDetailPage';
 import { GroupsPage } from '@/ui/pages/org/GroupsPage';
@@ -37,17 +39,33 @@ import { ReadingPlaylistEditPage } from '@/ui/pages/org/ReadingPlaylistEditPage'
 import { ReadingPlaylistNewPage } from '@/ui/pages/org/ReadingPlaylistNewPage';
 import { ReadingPlaylistReaderPage } from '@/ui/pages/org/ReadingPlaylistReaderPage';
 import { OrganizationSettingsPage } from '@/ui/pages/org/OrganizationSettingsPage';
+import { NotificationsPage } from '@/ui/pages/org/NotificationsPage';
 import { ReadingPlaylistsPage } from '@/ui/pages/org/ReadingPlaylistsPage';
 import { RepertoirePage } from '@/ui/pages/org/RepertoirePage';
 import { StudyToolsPage } from '@/ui/pages/org/StudyToolsPage';
 import { PracticeTasksPage } from '@/ui/pages/org/PracticeTasksPage';
 import { PracticeTaskFormPage } from '@/ui/pages/org/PracticeTaskFormPage';
 import { PracticeTaskDetailPage } from '@/ui/pages/org/PracticeTaskDetailPage';
+import { InstrumentsPage } from '@/ui/pages/org/InstrumentsPage';
+import { InstrumentDetailPage } from '@/ui/pages/org/InstrumentDetailPage';
+import { InstrumentLoanPage } from '@/ui/pages/org/InstrumentLoanPage';
+import { PwaUpdatePrompt } from '@/ui/features/pwa/PwaUpdatePrompt';
 
 function RootLayout() {
   const navigation = useNavigation();
   useLoadingBar('navigation', navigation.state === 'loading');
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <PwaUpdatePrompt />
+    </>
+  );
+}
+
+function LegacyLeituraRedirect() {
+  const location = useLocation();
+  const pathname = location.pathname.replace(/^(\/[^/]+)\/leitura(?=\/|$)/, '$1/setlist');
+  return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -74,6 +92,7 @@ export const router = createBrowserRouter([
           { path: '/reaceitar-termos', element: <LegalReacceptancePage /> },
           { path: '/orgs', element: <OrgSelectorPage /> },
           { path: '/conta', element: <AccountPage /> },
+          { path: '/oauth/consent', element: <OAuthConsentPage /> },
           {
             path: '/admin',
             element: <PlatformAdminGuard />,
@@ -103,25 +122,31 @@ export const router = createBrowserRouter([
             element: <PieceDownloadPage />,
           },
           {
-            path: '/:orgSlug/leitura/:playlistId/:itemIndex',
+            // A área se chamava "leitura"; links salvos continuam funcionando.
+            path: '/:orgSlug/leitura/*',
+            element: <LegacyLeituraRedirect />,
+          },
+          {
+            path: '/:orgSlug/setlist/:playlistId/:itemIndex',
             element: <ReadingPlaylistReaderPage />,
           },
           {
             path: '/:orgSlug',
             element: <AppLayout />,
             children: [
-              { index: true, element: <Navigate to="agenda" replace /> },
+              { index: true, element: <Navigate to="inicio" replace /> },
+              { path: 'inicio', element: <HomePage /> },
               { path: 'agenda', element: <AgendaPage /> },
               { path: 'repertorio', element: <RepertoirePage /> },
               { path: 'repertorio/:pieceId', element: <PieceDetailPage /> },
-              { path: 'leitura', element: <ReadingPlaylistsPage /> },
+              { path: 'setlist', element: <ReadingPlaylistsPage /> },
               { path: 'ferramentas', element: <StudyToolsPage /> },
               { path: 'tarefas', element: <PracticeTasksPage /> },
               { path: 'tarefas/nova', element: <PracticeTaskFormPage /> },
               { path: 'tarefas/:taskId', element: <PracticeTaskDetailPage /> },
               { path: 'tarefas/:taskId/editar', element: <PracticeTaskFormPage /> },
-              { path: 'leitura/novo', element: <ReadingPlaylistNewPage /> },
-              { path: 'leitura/:playlistId', element: <ReadingPlaylistEditPage /> },
+              { path: 'setlist/novo', element: <ReadingPlaylistNewPage /> },
+              { path: 'setlist/:playlistId', element: <ReadingPlaylistEditPage /> },
               {
                 // A preparação virou modal na aba Programação; links antigos vão para lá.
                 path: 'eventos/:eventId/preparar-partituras',
@@ -139,7 +164,11 @@ export const router = createBrowserRouter([
               { path: 'grupos', element: <GroupsPage /> },
               { path: 'grupos/:groupId', element: <GroupDetailPage /> },
               { path: 'partes', element: <PartsPage /> },
+              { path: 'instrumentos', element: <InstrumentsPage /> },
+              { path: 'instrumentos/emprestimos/:loanId', element: <InstrumentLoanPage /> },
+              { path: 'instrumentos/:instrumentId', element: <InstrumentDetailPage /> },
               { path: 'configuracao', element: <OrganizationSettingsPage /> },
+              { path: 'avisos', element: <NotificationsPage /> },
             ],
           },
         ],

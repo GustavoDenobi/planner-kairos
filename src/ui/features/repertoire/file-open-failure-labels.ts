@@ -50,7 +50,7 @@ export function describePieceFileOpenFailure(
     piece_deleted: () => ({
       title: 'Esta obra foi removida do repertório',
       cause: 'O administrador excluiu a obra, e as partituras dela não estão mais disponíveis.',
-      nextStep: 'Se a obra ainda aparece num evento ou numa playlist, avise o administrador.',
+      nextStep: 'Se a obra ainda aparece num evento ou num setlist, avise o administrador.',
       action: null,
     }),
     no_musician_profile: () => ({

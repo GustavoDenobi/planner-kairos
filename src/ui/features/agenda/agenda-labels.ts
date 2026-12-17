@@ -58,8 +58,6 @@ export const AGENDA_ERROR_MESSAGES: Record<string, string> = {
   not_cancelled: 'Este evento não está cancelado.',
 };
 
-export const PROGRAM_PIECE_ACCESS_WARNING =
-  'Estes músicos do evento não têm acesso a esta obra';
 
 export const RECURRENCE_SCOPE_SAVE_LABELS: Record<
   'this' | 'following' | 'all_future',

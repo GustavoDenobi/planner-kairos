@@ -35,6 +35,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   audience_required: 'Escolha pelo menos um aluno ou grupo.',
   audience_not_allowed: 'Você só pode passar tarefas para os grupos em que dá aula ou rege.',
   invalid_reference: 'A partitura escolhida não está mais disponível.',
+  score_required: 'Escolha a partitura da obra, ou remova a obra da tarefa.',
+  audience_without_score_access:
+    'Alguns alunos da tarefa não têm acesso a esta partitura. Compartilhe a obra com eles ou escolha outra partitura.',
+  audience_lesson_locked:
+    'A lição deste trecho ainda não foi liberada para alguns alunos. Libere a lição ou escolha outro trecho.',
   load_failed: 'Não foi possível carregar as tarefas. Verifique a conexão e tente de novo.',
   save_failed: 'Não foi possível salvar. Tente de novo.',
   delete_failed: 'Não foi possível excluir. Tente de novo.',

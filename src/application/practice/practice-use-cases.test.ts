@@ -50,7 +50,12 @@ function taskInput(overrides: Partial<PracticeTaskInput> = {}): PracticeTaskInpu
   return {
     title: 'Escala',
     instructions: '',
-    reference: { kind: 'none' },
+    reference: {
+      kind: 'file',
+      pieceId: 'piece-1',
+      pieceFileId: 'file-1',
+      location: { kind: 'whole_file' },
+    },
     dueAt: '2026-11-06T18:00:00.000Z',
     groupIds: ['class-1'],
     musicianIds: [],
@@ -89,6 +94,9 @@ function createDeps(options: {
   tasks?: PracticeTask[];
   submissions?: PracticeSubmission[];
   failAudience?: boolean;
+  pieceGroupIds?: string[];
+  gradualRelease?: boolean;
+  releasedTo?: { musicianId?: string; groupId?: string }[];
   failSubmissionCreate?: boolean;
 }) {
   const tasks = [...(options.tasks ?? [])];
@@ -179,8 +187,64 @@ function createDeps(options: {
           musicianPhone: null,
           ...member,
         })),
+      listForMusicians: async (_org, musicianIds) =>
+        musicianIds.map((musicianId) => ({
+          id: `a-${musicianId}`,
+          organizationId: ORG,
+          groupId: 'class-1',
+          musicianId,
+          sectionId: null,
+          partId: null,
+          ensembleRole: 'member' as const,
+          groupName: 'Turma',
+          sectionName: null,
+          partName: null,
+        })),
     },
-    pieceRepo: { getById: vi.fn() },
+    groupRepo: {
+      listForOrg: async () =>
+        [
+          {
+            id: 'class-1',
+            fileAccessScope: 'all_files',
+            allowFileDownload: true,
+            audioAccessScope: 'all_files',
+            audioAllowDownload: true,
+            allowPieceAccessOverride: false,
+          },
+        ] as never,
+    },
+    lessonReleaseRepo: {
+      listForPiece: async () =>
+        (options.releasedTo ?? []).map((target, index) => ({
+          id: `rel-${index}`,
+          organizationId: ORG,
+          pieceId: 'piece-1',
+          pieceFileId: 'file-1',
+          tocEntryId: 'toc-1',
+          musicianId: target.musicianId ?? null,
+          groupId: target.groupId ?? null,
+          releasedBy: null,
+          releasedAt: '',
+        })),
+    },
+    pieceRepo: {
+      getById: async (_org, pieceId) =>
+        pieceId === 'piece-1'
+          ? ({
+              id: 'piece-1',
+              files: [{ id: 'file-1', kind: 'score', sortOrder: 0, title: 'Método', partLinks: [] }],
+              groups: (options.pieceGroupIds ?? ['class-1']).map((id) => ({ id })),
+              musicians: [],
+              partLinks: [],
+              gradualRelease: { enabled: options.gradualRelease ?? false, hideLocked: false },
+              fileAccessScope: null,
+              allowFileDownload: null,
+              audioAccessScope: null,
+              audioAllowDownload: null,
+            } as never)
+          : null,
+    },
     pieceFileRepo: {
       getById: async (_org, pieceId, fileId) =>
         pieceId === 'piece-1' && fileId === 'file-1' ? ({ id: fileId } as never) : null,
@@ -273,6 +337,67 @@ describe('createPracticeTask', () => {
     expect(await createPracticeTask(deps, ORG, 'u', taskInput({ groupIds: ['class-9'] }))).toEqual(
       Result.fail('audience_not_allowed'),
     );
+  });
+
+  it('recusa partitura que os alunos não abrem', async () => {
+    const { deps, tasks } = createDeps({ context: TEACHER, pieceGroupIds: [] });
+    expect(await createPracticeTask(deps, ORG, 'u', taskInput())).toEqual(
+      Result.fail('audience_without_score_access'),
+    );
+    expect(tasks).toHaveLength(0);
+  });
+
+  it('liberação gradual: recusa trecho de lição não liberada', async () => {
+    const tocInput = taskInput({
+      reference: {
+        kind: 'file',
+        pieceId: 'piece-1',
+        pieceFileId: 'file-1',
+        location: { kind: 'toc', tocEntryId: 'toc-1' },
+      },
+    });
+    const locked = createDeps({
+      context: TEACHER,
+      gradualRelease: true,
+      releasedTo: [{ musicianId: 'student-1' }],
+    });
+    expect(await createPracticeTask(locked.deps, ORG, 'u', tocInput)).toEqual(
+      Result.fail('audience_lesson_locked'),
+    );
+
+    const released = createDeps({
+      context: TEACHER,
+      gradualRelease: true,
+      releasedTo: [{ groupId: 'class-1' }],
+    });
+    expect((await createPracticeTask(released.deps, ORG, 'u', tocInput)).ok).toBe(true);
+
+    // Página antes da primeira lição (capa) não depende de liberação.
+    const cover = createDeps({ context: TEACHER, gradualRelease: true });
+    expect(
+      (
+        await createPracticeTask(
+          cover.deps,
+          ORG,
+          'u',
+          taskInput({
+            reference: {
+              kind: 'file',
+              pieceId: 'piece-1',
+              pieceFileId: 'file-1',
+              location: { kind: 'point', page: 1 },
+            },
+          }),
+        )
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('recusa tarefa sem partitura', async () => {
+    const { deps } = createDeps({ context: TEACHER });
+    expect(
+      await createPracticeTask(deps, ORG, 'u', taskInput({ reference: { kind: 'piece', pieceId: 'piece-1' } })),
+    ).toEqual(Result.fail('score_required'));
   });
 
   it('aluno não cria tarefa', async () => {

@@ -8,6 +8,7 @@ import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
 import { BackButton } from '@/ui/components/BackButton';
 import { ConfirmModal } from '@/ui/components/ConfirmModal';
 import { IconPencil, IconTrash } from '@/ui/components/icons';
+import { useMarkSubjectNotificationsRead } from '@/ui/features/notifications/useMarkSubjectNotificationsRead';
 import { PracticeDailyStrip } from '@/ui/features/practice/PracticeDailyStrip';
 import { PracticeReferenceSummary } from '@/ui/features/practice/PracticeReferenceSummary';
 import { PracticeStatusBadge } from '@/ui/features/practice/PracticeStatusBadge';
@@ -96,6 +97,7 @@ export function PracticeTaskDetailPage() {
   const navigate = useNavigate();
   const practice = usePractice();
   const { userId } = useAuth();
+  useMarkSubjectNotificationsRead(taskId);
   const { resolveOrgBySlug } = useOrg();
   const org = orgSlug ? resolveOrgBySlug(orgSlug) : null;
 

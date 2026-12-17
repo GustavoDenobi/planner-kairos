@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isPieceFileScore } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { IconChevronLeft, IconChevronRight, IconAlertTriangle } from '@/ui/components/icons';
+import { IconChevronLeft, IconChevronRight, IconAlertTriangle, IconSparkles } from '@/ui/components/icons';
+import { FieldHelp } from '@/ui/components/FieldHelp';
 import {
   PartLinkChecklist,
   type PartLinkSelection,
@@ -16,14 +17,31 @@ export type UploadFileEntry = {
   partLinks: PartLinkSelection[];
   contentHash: string;
   duplicateOfTitle?: string | null;
+  /** De onde vieram as partes marcadas automaticamente (null = escolha manual). */
+  partLinksSource?: 'file_name' | 'ai' | null;
+  /** A IA já leu este arquivo (não oferecer de novo). */
+  aiChecked?: boolean;
 };
+
+/** PDFs que seguem sem parte e que a IA ainda não leu. */
+export function entriesAwaitingAi(entries: UploadFileEntry[]): UploadFileEntry[] {
+  return entries.filter(
+    (entry) => isPieceFileScore(entry.file) && entry.partLinks.length === 0 && !entry.aiChecked,
+  );
+}
+
+export type UploadAiProgress = { done: number; total: number };
 
 type PieceFileUploadEntriesProps = {
   entries: UploadFileEntry[];
   parts: PartWithDivisions[];
   disabled?: boolean;
-  onEntryChange: (id: string, patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks'>>) => void;
+  onEntryChange: (id: string, patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks' | 'partLinksSource' | 'aiChecked'>>) => void;
   onRemoveEntry: (id: string) => void;
+  /** Pede à IA a parte dos PDFs que o nome não resolveu (omitido = sem o recurso). */
+  onIdentifyWithAi?: () => void;
+  aiProgress?: UploadAiProgress | null;
+  aiMessage?: string | null;
 };
 
 function UploadEntryCard({
@@ -37,7 +55,7 @@ function UploadEntryCard({
   entry: UploadFileEntry;
   parts: PartWithDivisions[];
   disabled?: boolean;
-  onEntryChange: (id: string, patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks'>>) => void;
+  onEntryChange: (id: string, patch: Partial<Pick<UploadFileEntry, 'title' | 'partLinks' | 'partLinksSource' | 'aiChecked'>>) => void;
   onRemoveEntry: (id: string) => void;
   canRemove: boolean;
 }) {
@@ -90,13 +108,27 @@ function UploadEntryCard({
 
       {supportsPartLinks && (
         <fieldset className="space-y-2 mt-4">
-          <legend className="text-sm font-medium text-text">Partes</legend>
+          <legend className="flex items-center gap-1.5 text-sm font-medium text-text">
+            Partes
+            {entry.partLinksSource && (
+              <>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                  {entry.partLinksSource === 'ai' ? 'Sugerida pela IA' : 'Pelo nome do arquivo'}
+                </span>
+                <FieldHelp label="De onde veio esta parte">
+                  {entry.partLinksSource === 'ai'
+                    ? 'A IA leu a primeira página do PDF e indicou esta parte. Confira e ajuste se precisar antes de enviar.'
+                    : 'O nome do arquivo indicou esta parte (ex.: “Clarinete Sib 2”). Confira e ajuste se precisar antes de enviar.'}
+                </FieldHelp>
+              </>
+            )}
+          </legend>
           <PartLinkChecklist
             parts={parts}
             links={entry.partLinks}
             disabled={disabled}
             heightClassName="min-h-48 max-h-80"
-            onChange={(partLinks) => onEntryChange(entry.id, { partLinks })}
+            onChange={(partLinks) => onEntryChange(entry.id, { partLinks, partLinksSource: null })}
           />
         </fieldset>
       )}
@@ -110,6 +142,9 @@ export function PieceFileUploadEntries({
   disabled,
   onEntryChange,
   onRemoveEntry,
+  onIdentifyWithAi,
+  aiProgress = null,
+  aiMessage = null,
 }: PieceFileUploadEntriesProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next');
@@ -154,8 +189,45 @@ export function PieceFileUploadEntries({
       : 'upload-entry-slide-in-prev'
     : '';
 
+  const awaitingAi = entriesAwaitingAi(entries).length;
+  const showAiBanner = Boolean(onIdentifyWithAi) && (awaitingAi > 0 || aiProgress || aiMessage);
+
   return (
     <div className="space-y-3">
+      {showAiBanner && (
+        <div className="space-y-2 rounded-lg bg-primary/10 px-3 py-2.5">
+          {(awaitingAi > 0 || aiProgress) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 text-sm text-text">
+                {aiProgress
+                  ? `Lendo ${Math.min(aiProgress.done + 1, aiProgress.total)} de ${aiProgress.total}…`
+                  : awaitingAi === 1
+                    ? '1 PDF sem parte reconhecida.'
+                    : `${awaitingAi} PDFs sem parte reconhecida.`}
+              </p>
+              <button
+                type="button"
+                onClick={onIdentifyWithAi}
+                disabled={disabled || aiProgress !== null}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+              >
+                <IconSparkles className="h-4 w-4" />
+                Identificar com IA
+              </button>
+              <FieldHelp label="Identificar partes com IA">
+                <p>
+                  A IA lê só a primeira página de cada PDF sem parte e indica o instrumento ou voz
+                  do grupo. Você confere antes de enviar.
+                </p>
+                <p className="mt-1">
+                  Usa 1 análise de IA do mês por arquivo. Repetir o mesmo arquivo não gasta de novo.
+                </p>
+              </FieldHelp>
+            </div>
+          )}
+          {aiMessage && <p className="text-sm text-text">{aiMessage}</p>}
+        </div>
+      )}
       <div className="overflow-hidden">
         <div key={entry.id} className={slideClass}>
           <UploadEntryCard

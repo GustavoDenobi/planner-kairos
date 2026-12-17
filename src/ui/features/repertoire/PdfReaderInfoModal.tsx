@@ -1,3 +1,4 @@
+import { ClampedText } from '@/ui/components/ClampedText';
 import { CategoryBadge } from '@/ui/components/CategoryBadge';
 import { Modal } from '@/ui/components/Modal';
 import { IconArrowDown, IconPrint, IconShare } from '@/ui/components/icons';
@@ -117,13 +118,13 @@ export function PdfReaderInfoModal({
             {piece.description ? (
               <div>
                 <p className="text-xs font-medium text-text">Descrição</p>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-muted">{piece.description}</p>
+                <ClampedText text={piece.description} className="mt-0.5 text-sm text-muted" />
               </div>
             ) : null}
             {piece.notes ? (
               <div>
                 <p className="text-xs font-medium text-text">Notas</p>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-muted">{piece.notes}</p>
+                <ClampedText text={piece.notes} className="mt-0.5 text-sm text-muted" />
               </div>
             ) : null}
           </div>

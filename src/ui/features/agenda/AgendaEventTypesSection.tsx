@@ -2,6 +2,7 @@ import type { EventType } from '@/domain/agenda';
 import { CategoryBadge } from '@/ui/components/CategoryBadge';
 import { IconPencil } from '@/ui/components/icons';
 import { eventKindLabel } from '@/ui/features/agenda/agenda-labels';
+import { clickableRowClass, rowClick } from '@/ui/components/row-click';
 
 type AgendaEventTypesSectionProps = {
   types: EventType[];
@@ -19,7 +20,8 @@ export function AgendaEventTypesSection({
         {types.map((eventType) => (
           <li
             key={eventType.id}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2"
+            onClick={rowClick(() => onEdit(eventType))}
+            className={`flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 ${clickableRowClass}`}
           >
             <div className="min-w-0">
               <CategoryBadge

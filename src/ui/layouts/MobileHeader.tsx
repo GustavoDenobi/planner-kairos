@@ -1,5 +1,6 @@
 import { OrgPickerDropdown } from '@/ui/components/OrgPickerDropdown';
 import { UserMenuDropdown } from '@/ui/components/UserMenuDropdown';
+import { NotificationBell } from '@/ui/features/notifications/NotificationBell';
 import { spacing } from '@/ui/theme/tokens';
 
 type MobileHeaderProps = {
@@ -21,6 +22,7 @@ export function MobileHeader({ orgSlug }: MobileHeaderProps) {
       <div className="min-w-0 flex-1">
         <OrgPickerDropdown orgSlug={orgSlug} />
       </div>
+      <NotificationBell orgSlug={orgSlug} variant="icon" />
       <UserMenuDropdown />
     </header>
   );

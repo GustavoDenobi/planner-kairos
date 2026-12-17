@@ -18,7 +18,8 @@ export type PracticeTaskLocation =
       x: number | null;
       y: number | null;
     }
-  | { kind: 'point'; page: number; x: number | null; y: number | null };
+  /** A partir da página; com `endPage`, só até ela (inclusive). */
+  | { kind: 'point'; page: number; endPage: number | null; x: number | null; y: number | null };
 
 /** Vínculo opcional da tarefa com o repertório. */
 export type PracticeTaskReference =
@@ -29,7 +30,7 @@ export type PracticeTaskReference =
 export type PracticeTaskLocationInput =
   | { kind: 'whole_file' }
   | { kind: 'toc'; tocEntryId: string }
-  | { kind: 'point'; page: number; x?: number | null; y?: number | null };
+  | { kind: 'point'; page: number; endPage?: number | null; x?: number | null; y?: number | null };
 
 export type PracticeTaskReferenceInput =
   | { kind: 'none' }

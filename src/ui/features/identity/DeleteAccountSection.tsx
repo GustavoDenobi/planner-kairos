@@ -94,7 +94,7 @@ export function DeleteAccountSection() {
         <p>
           A exclusão é <strong className="font-medium text-text">permanente</strong>. Serão
           apagados seu login, seu perfil, seus vínculos com organizações, suas anotações pessoais e
-          suas playlists de leitura.
+          seus setlists.
         </p>
         <p>
           Os dados das organizações (agenda, repertório e cadastro de músicos) continuam com cada

@@ -82,3 +82,4 @@ export {
   validatePracticeSubmissionReview,
   validatePracticeTaskInput,
 } from './rules';
+export { practiceTaskExcerpt } from './score-excerpt';

@@ -8,13 +8,14 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { PdfNavigationMode } from '@/ui/features/repertoire/pdf-reader-preference-storage';
 import {
   adjustPanForPinch,
   adjustScrollForPinch,
   clampPan,
   clampScale,
-  computePinchScale,
+  computeTouchPinchScale,
   isScaleZoomed,
   touchCenter,
   touchDistance,
@@ -31,6 +32,8 @@ type GestureSession =
       initialPan: Pan;
       initialCenter: Point;
       initialScroll: Pan;
+      /** Page centre on screen before any pan, the origin the scale transform uses. */
+      contentOrigin: Point;
       lastCenterDelta: Pan;
     }
   | {
@@ -126,7 +129,11 @@ export function usePdfViewportGestures({
   onDisplayScaleChangeRef.current = onDisplayScaleChange;
 
   const sessionRef = useRef<GestureSession | null>(null);
+  /** Page centre before a scale commit, so the pan can absorb the re-layout shift. */
+  const originBeforeCommitRef = useRef<Point | null>(null);
   const ratioFrameRef = useRef<number>(0);
+  /** Scroll/pan for the pending pinch frame, applied right after the new scale is committed. */
+  const pendingPinchApplyRef = useRef<(() => void) | null>(null);
   const wheelCommitTimeoutRef = useRef<number>(0);
   const pendingScrollRestoreRef = useRef<PendingScrollRestore | null>(null);
   const wheelAnchorRef = useRef<WheelAnchor | null>(null);
@@ -148,8 +155,18 @@ export function usePdfViewportGestures({
       ratioFrameRef.current = 0;
       const ratio =
         renderScaleRef.current > 0 ? liveScaleRef.current / renderScaleRef.current : 1;
-      setVisualScaleRatio(ratio);
-      setDisplayScale(liveScaleRef.current);
+      // Commit the transform and then move scroll/pan in the same frame: if the scroll
+      // moved before the content grew (or the other way round), the page jumped and
+      // flickered while pinching.
+      flushSync(() => {
+        setVisualScaleRatio(ratio);
+        setDisplayScale(liveScaleRef.current);
+      });
+      const apply = pendingPinchApplyRef.current;
+      pendingPinchApplyRef.current = null;
+      if (apply) {
+        flushSync(apply);
+      }
       onDisplayScaleChangeRef.current?.(liveScaleRef.current);
     });
   }, []);
@@ -195,7 +212,26 @@ export function usePdfViewportGestures({
     [viewportRef],
   );
 
+  /** Client position of the page's centre without its pan (scale keeps the centre fixed). */
+  const measureContentOrigin = useCallback((): Point | null => {
+    const content = contentRef.current;
+    if (!content) {
+      return null;
+    }
+    const rect = content.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2 - panRef.current.x,
+      y: rect.top + rect.height / 2 - panRef.current.y,
+    };
+  }, [contentRef]);
+
   const commitLiveRenderScale = useCallback(() => {
+    const pendingApply = pendingPinchApplyRef.current;
+    pendingPinchApplyRef.current = null;
+    if (pendingApply) {
+      // Render the last pan now: the page centre measured below must match the DOM.
+      flushSync(pendingApply);
+    }
     if (ratioFrameRef.current) {
       cancelAnimationFrame(ratioFrameRef.current);
       ratioFrameRef.current = 0;
@@ -208,9 +244,12 @@ export function usePdfViewportGestures({
     setVisualScaleRatio(1);
 
     if (Math.abs(next - renderScaleRef.current) > 0.001) {
+      if (navigationRef.current === 'horizontal') {
+        originBeforeCommitRef.current = measureContentOrigin();
+      }
       setRenderScale(next);
     }
-  }, [queueVerticalScrollRestore, setRenderScale]);
+  }, [measureContentOrigin, queueVerticalScrollRestore, setRenderScale]);
 
   const previewLiveScale = useCallback(
     (next: number) => {
@@ -219,6 +258,18 @@ export function usePdfViewportGestures({
     },
     [scheduleVisualRatioUpdate],
   );
+
+  const viewportCenterPoint = useCallback((): Point | null => {
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      return null;
+    }
+    const rect = viewport.getBoundingClientRect();
+    return {
+      x: rect.left + viewport.clientLeft + viewport.clientWidth / 2,
+      y: rect.top + viewport.clientTop + viewport.clientHeight / 2,
+    };
+  }, [viewportRef]);
 
   const measureBounds = useCallback((): ViewportBounds | null => {
     const viewport = viewportRef.current;
@@ -235,8 +286,13 @@ export function usePdfViewportGestures({
       pageHeight: content.offsetHeight * ratio,
       viewportWidth: viewport.clientWidth,
       viewportHeight: viewport.clientHeight,
+      layoutOffset: (() => {
+        const origin = measureContentOrigin();
+        const center = viewportCenterPoint();
+        return origin && center ? { x: origin.x - center.x, y: origin.y - center.y } : undefined;
+      })(),
     };
-  }, [contentRef, viewportRef]);
+  }, [contentRef, measureContentOrigin, viewportCenterPoint, viewportRef]);
 
   const applyClampedPan = useCallback(
     (next: Pan) => {
@@ -297,6 +353,20 @@ export function usePdfViewportGestures({
       }
     }
 
+    if (navigationRef.current === 'horizontal') {
+      // The page is laid out top-aligned, so re-rendering at a new size moves its centre;
+      // shift the pan by the same amount so what was under the fingers stays put.
+      const before = originBeforeCommitRef.current;
+      originBeforeCommitRef.current = null;
+      const after = measureContentOrigin();
+      if (before && after) {
+        panRef.current = {
+          x: panRef.current.x + before.x - after.x,
+          y: panRef.current.y + before.y - after.y,
+        };
+      }
+    }
+
     if (!isScaleZoomed(liveScaleRef.current, fitScale)) {
       if (panRef.current.x !== 0 || panRef.current.y !== 0) {
         resetPan();
@@ -304,7 +374,14 @@ export function usePdfViewportGestures({
       return;
     }
     applyClampedPan(panRef.current);
-  }, [applyClampedPan, fitScale, resetPan, renderScale, viewportRef]);
+  }, [
+    applyClampedPan,
+    fitScale,
+    measureContentOrigin,
+    resetPan,
+    renderScale,
+    viewportRef,
+  ]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -411,6 +488,7 @@ export function usePdfViewportGestures({
         initialPan: panRef.current,
         initialCenter: touchCenter(a, b),
         initialScroll: { x: viewport.scrollLeft, y: viewport.scrollTop },
+        contentOrigin: measureContentOrigin() ?? viewportCenter(),
         lastCenterDelta: { x: 0, y: 0 },
       };
       wheelAnchorRef.current = null;
@@ -434,7 +512,7 @@ export function usePdfViewportGestures({
 
       const a = pointFromTouch(first);
       const b = pointFromTouch(second);
-      const newScale = computePinchScale(
+      const newScale = computeTouchPinchScale(
         session.initialScale,
         touchDistance(a, b),
         session.initialDistance,
@@ -447,33 +525,36 @@ export function usePdfViewportGestures({
       };
       session.lastCenterDelta = centerDelta;
 
-      previewLiveScale(newScale);
-
       if (navigationRef.current === 'horizontal') {
         const scaledPan = adjustPanForPinch({
           pan: session.initialPan,
-          viewportCenter: viewportCenter(),
+          viewportCenter: session.contentOrigin,
           focal: session.initialCenter,
           scaleRatio: ratio,
         });
-        applyClampedPan({
-          x: scaledPan.x + centerDelta.x,
-          y: scaledPan.y + centerDelta.y,
-        });
-        return;
+        pendingPinchApplyRef.current = () => {
+          applyClampedPan({
+            x: scaledPan.x + centerDelta.x,
+            y: scaledPan.y + centerDelta.y,
+          });
+        };
+      } else {
+        const rect = viewport.getBoundingClientRect();
+        const nextScroll = adjustScrollForPinch(
+          session.initialScroll,
+          {
+            x: session.initialCenter.x - rect.left,
+            y: session.initialCenter.y - rect.top,
+          },
+          ratio,
+        );
+        pendingPinchApplyRef.current = () => {
+          viewport.scrollLeft = nextScroll.x - centerDelta.x;
+          viewport.scrollTop = nextScroll.y - centerDelta.y;
+        };
       }
 
-      const rect = viewport.getBoundingClientRect();
-      const nextScroll = adjustScrollForPinch(
-        session.initialScroll,
-        {
-          x: session.initialCenter.x - rect.left,
-          y: session.initialCenter.y - rect.top,
-        },
-        ratio,
-      );
-      viewport.scrollLeft = nextScroll.x - centerDelta.x;
-      viewport.scrollTop = nextScroll.y - centerDelta.y;
+      previewLiveScale(newScale);
     };
 
     const beginTouchPan = (touch: Touch) => {
@@ -703,7 +784,7 @@ export function usePdfViewportGestures({
         applyClampedPan(
           adjustPanForPinch({
             pan: panRef.current,
-            viewportCenter: viewportCenter(),
+            viewportCenter: measureContentOrigin() ?? viewportCenter(),
             focal,
             scaleRatio: ratio,
           }),
@@ -736,7 +817,9 @@ export function usePdfViewportGestures({
       clearWheelCommitTimeout();
       if (ratioFrameRef.current) {
         cancelAnimationFrame(ratioFrameRef.current);
+        ratioFrameRef.current = 0;
       }
+      pendingPinchApplyRef.current = null;
       viewport.removeEventListener('touchstart', onTouchStart, true);
       viewport.removeEventListener('touchmove', onTouchMove, true);
       viewport.removeEventListener('touchend', onTouchEnd, true);
@@ -751,6 +834,7 @@ export function usePdfViewportGestures({
     applyClampedPan,
     commitLiveRenderScale,
     enabled,
+    measureContentOrigin,
     navigation,
     previewLiveScale,
     scheduleVisualRatioUpdate,

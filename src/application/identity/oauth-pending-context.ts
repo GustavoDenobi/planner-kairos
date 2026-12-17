@@ -4,7 +4,8 @@ export const OAUTH_PENDING_STORAGE_KEY = 'planner-kairos:oauth-pending';
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 
 export type OAuthPendingContext =
-  | { kind: 'login' }
+  /** `returnPath`: volta para uma tela específica após o login (ex.: consentimento OAuth). */
+  | { kind: 'login'; returnPath?: string }
   | { kind: 'invite_login'; returnPath: string }
   | { kind: 'musician_login'; returnPath: string }
   | {
@@ -77,3 +78,14 @@ export function clearOAuthPendingContext(): void {
 export type ResumeOAuthPendingActionResult =
   | { ok: true; redirectTo: string }
   | { ok: false; error: string; redirectTo: string };
+
+/**
+ * Caminho de retorno pós-login aceito: só telas do consentimento do conector de IA.
+ * Evita redirecionamento aberto (`//outro-site`, URLs absolutas).
+ */
+export function sanitizeLoginReturnPath(value: string | null | undefined): string | null {
+  if (!value || !value.startsWith('/oauth/') || value.startsWith('//') || value.includes('\\')) {
+    return null;
+  }
+  return value;
+}

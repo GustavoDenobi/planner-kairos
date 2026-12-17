@@ -48,10 +48,44 @@ function QuotaStatCard({
   );
 }
 
+function formatResetDate(iso: string | null): string | null {
+  if (!iso) {
+    return null;
+  }
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+}
+
+/** Cota mensal de análises de IA (sumário, separação de partes, ficha da obra). */
+function AiUsageCard({ usage }: { usage: OrganizationPlanOverview['aiUsage'] }) {
+  const resetDate = formatResetDate(usage.resetsAt);
+  if (usage.maxPerMonth === 0) {
+    return (
+      <div className="rounded-xl border border-border bg-bg p-4">
+        <p className="text-sm text-muted">Análises de IA</p>
+        <p className="mt-1 text-sm text-text">Não incluídas no plano atual.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-border bg-bg p-4">
+      <p className="text-sm text-muted">Análises de IA neste mês</p>
+      <QuotaValueLine current={usage.usedThisMonth} limitLabel={formatLimit(usage.maxPerMonth)} />
+      {usage.maxPerMonth !== null ? (
+        <QuotaProgressBar current={usage.usedThisMonth} limit={usage.maxPerMonth} />
+      ) : null}
+      {resetDate ? <p className="mt-2 text-xs text-muted">Renova em {resetDate}.</p> : null}
+    </div>
+  );
+}
+
 const STORAGE_CATEGORY_LABELS: Record<StorageUsageCategory, string> = {
   piece_score: 'Partituras',
   piece_audio: 'Áudios de obras',
   practice_audio: 'Entregas de tarefas',
+  instrument_photos: 'Fotos de instrumentos',
   branding: 'Identidade visual',
   other: 'Outros arquivos',
 };
@@ -60,6 +94,7 @@ const STORAGE_CATEGORY_COLORS: Record<StorageUsageCategory, string> = {
   piece_score: 'var(--storage-piece-score)',
   piece_audio: 'var(--storage-piece-audio)',
   practice_audio: 'var(--storage-practice-audio)',
+  instrument_photos: 'var(--storage-instrument-photos)',
   branding: 'var(--storage-branding)',
   other: 'var(--storage-other)',
 };
@@ -202,6 +237,7 @@ export function OrganizationPlanOverviewSection({
         />
         <QuotaStatCard label="Obras" current={overview.piecesCount} limit={overview.maxPieces} />
         <QuotaStatCard label="Eventos" current={overview.eventsCount} limit={null} />
+        <AiUsageCard usage={overview.aiUsage} />
         <div className="rounded-xl border border-border bg-bg p-4 sm:col-span-2">
           <p className="text-sm text-muted">Armazenamento</p>
           <QuotaValueLine

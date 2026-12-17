@@ -1,3 +1,4 @@
+import { FieldHelp } from '@/ui/components/FieldHelp';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { usePlatform } from '@/ui/app/AppServicesContext';
@@ -44,6 +45,7 @@ export function PlatformPlanFormPage() {
   const [maxMusicians, setMaxMusicians] = useState('');
   const [maxPieces, setMaxPieces] = useState('');
   const [maxStorageMb, setMaxStorageMb] = useState('');
+  const [maxAiRequests, setMaxAiRequests] = useState('100');
   const [isActive, setIsActive] = useState(true);
   const [sortOrder, setSortOrder] = useState('0');
   const [organizationsCount, setOrganizationsCount] = useState(0);
@@ -83,6 +85,7 @@ export function PlatformPlanFormPage() {
     setMaxStorageMb(
       plan.maxStorageBytes === null ? '' : String(Math.round(plan.maxStorageBytes / (1024 * 1024))),
     );
+    setMaxAiRequests(plan.maxAiRequestsPerMonth?.toString() ?? '');
     setIsActive(plan.isActive);
     setSortOrder(String(plan.sortOrder));
     setOrganizationsCount(plan.organizationsCount);
@@ -107,6 +110,7 @@ export function PlatformPlanFormPage() {
       maxMusicians: parseOptionalInt(maxMusicians),
       maxPieces: parseOptionalInt(maxPieces),
       maxStorageBytes,
+      maxAiRequestsPerMonth: parseOptionalInt(maxAiRequests),
       isActive,
       sortOrder: Number.parseInt(sortOrder, 10) || 0,
     });
@@ -210,6 +214,22 @@ export function PlatformPlanFormPage() {
             <input
               value={maxStorageMb}
               onChange={(event) => setMaxStorageMb(event.target.value)}
+              inputMode="numeric"
+              className={adminFieldClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Análises de IA por mês
+              <FieldHelp label="Análises de IA por mês">
+                Cada sumário, separação de partes ou ficha sugerida pela IA gasta 1 análise.
+                Repetir a análise do mesmo arquivo não gasta de novo. Vazio = sem limite; 0 = IA
+                desligada neste plano.
+              </FieldHelp>
+            </span>
+            <input
+              value={maxAiRequests}
+              onChange={(event) => setMaxAiRequests(event.target.value)}
               inputMode="numeric"
               className={adminFieldClass}
             />

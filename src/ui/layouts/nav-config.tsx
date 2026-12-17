@@ -1,13 +1,15 @@
 import type { OrganizationWithRole } from '@/application/ports';
 import {
   IconCalendar,
+  IconHome,
   IconGauge,
+  IconMusicStand,
   IconClipboardCheck,
   IconMusic,
   IconPlay,
   IconTrumpet,
   IconUser,
-  IconUsers,
+  IconGroups,
 } from '@/ui/components/icons';
 import type { ReactNode } from 'react';
 
@@ -21,9 +23,10 @@ export type NavItem = {
 };
 
 export const baseNavItems: NavItem[] = [
+  { to: 'inicio', label: 'Início', icon: <IconHome className="h-5 w-5 shrink-0" /> },
   { to: 'agenda', label: 'Agenda', icon: <IconCalendar className="h-5 w-5 shrink-0" /> },
   { to: 'repertorio', label: 'Repertório', icon: <IconMusic className="h-5 w-5 shrink-0" /> },
-  { to: 'leitura', label: 'Playlist', icon: <IconPlay className="h-5 w-5 shrink-0" /> },
+  { to: 'setlist', label: 'Setlist', icon: <IconPlay className="h-5 w-5 shrink-0" /> },
   {
     to: 'ferramentas',
     label: 'Ferramentas',
@@ -47,14 +50,24 @@ export const adminNavItems: NavItem[] = [
   {
     to: 'grupos',
     label: 'Grupos',
-    icon: <IconUsers className="h-5 w-5 shrink-0" />,
+    icon: <IconGroups className="h-5 w-5 shrink-0" />,
     adminOnly: true,
   },
   {
     to: 'partes',
     label: 'Partes',
-    icon: <IconTrumpet className="h-5 w-5 shrink-0" />,
+    icon: <IconMusicStand className="h-5 w-5 shrink-0" />,
     adminOnly: true,
+  },
+];
+
+/** Sempre por último no menu, para todos os papéis. */
+export const trailingNavItems: NavItem[] = [
+  {
+    to: 'instrumentos',
+    label: 'Instrumentos',
+    icon: <IconTrumpet className="h-5 w-5 shrink-0" />,
+    mobileOverflow: true,
   },
 ];
 
@@ -74,6 +87,6 @@ export function getNavItemsForOrg(
   isPlatformAdmin = false,
 ): NavItem[] {
   return isOrgAdminAccess(org, isPlatformAdmin)
-    ? [...baseNavItems, ...adminNavItems]
-    : baseNavItems;
+    ? [...baseNavItems, ...adminNavItems, ...trailingNavItems]
+    : [...baseNavItems, ...trailingNavItems];
 }

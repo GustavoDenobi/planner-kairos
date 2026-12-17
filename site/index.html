@@ -132,7 +132,7 @@
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <a href="/?site" class="flex items-center gap-2.5 text-white" aria-label="Planner Musical, início">
           <img src="/logo.svg" alt="" width="36" height="36" class="h-9 w-9" />
-          <span class="font-brand text-lg font-bold">Planner Musical</span>
+          <span class="font-logo text-lg font-bold">Planner Musical</span>
         </a>
         <div class="flex items-center gap-2">
           <a
@@ -158,12 +158,12 @@
           aria-hidden="true"
           class="pointer-events-none absolute -right-40 -top-40 h-[32rem] w-[32rem] rounded-full bg-sky/20 blur-3xl"
         ></div>
-        <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1fr_1.1fr] lg:pb-24">
+        <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.15fr_1fr] lg:pb-24">
           <div>
             <p class="mb-4 inline-block rounded-full bg-sky/15 px-3 py-1 text-sm font-semibold text-sky">
               Para maestros de orquestras e bandas
             </p>
-            <h1 class="text-4xl leading-tight sm:text-5xl">Sua orquestra organizada, sem depender da memória.</h1>
+            <h1 class="text-4xl leading-tight sm:text-5xl lg:text-[2.125rem] xl:text-[2.375rem]">Sua orquestra organizada,<br class="hidden md:inline" /> sem depender da memória.</h1>
             <p class="mt-5 max-w-xl text-lg text-white/80">
               Músicos, repertório, agenda e instrumentos em um só lugar.
             </p>
@@ -201,27 +201,29 @@
 
       <!-- Dor -->
       <section aria-labelledby="dor-titulo" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-        <div class="rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-border sm:p-10">
-          <p class="text-sm font-semibold uppercase tracking-wide text-primary">A rotina do maestro</p>
-          <h2 id="dor-titulo" class="mt-2 text-3xl sm:text-4xl">Quanta coisa cabe na cabeça de um maestro?</h2>
-          <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <li class="rounded-2xl bg-bg p-5">
-              <p class="text-sm font-semibold text-primary">Músicos</p>
-              <p class="mt-1 font-brand text-lg font-bold">“Quem está no segundo trompete?”</p>
-            </li>
-            <li class="rounded-2xl bg-bg p-5">
-              <p class="text-sm font-semibold text-primary">Agenda</p>
-              <p class="mt-1 font-brand text-lg font-bold">“Que horas é a aula de quinta?”</p>
-            </li>
-            <li class="rounded-2xl bg-bg p-5">
-              <p class="text-sm font-semibold text-primary">Repertório</p>
-              <p class="mt-1 font-brand text-lg font-bold">“Quando tocamos isso pela última vez?”</p>
-            </li>
-            <li class="rounded-2xl bg-bg p-5">
-              <p class="text-sm font-semibold text-primary">Instrumentos</p>
-              <p class="mt-1 font-brand text-lg font-bold">“Com quem está aquele clarinete?”</p>
-            </li>
-          </ul>
+        <div class="text-center">
+          <h2 id="dor-titulo" class="mx-auto max-w-3xl text-3xl sm:text-5xl">Quanta coisa cabe na cabeça de um maestro?</h2>
+        </div>
+        <ul class="mt-10 flex flex-col items-start gap-x-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center gap-y-6 sm:mt-12 sm:gap-x-5 sm:gap-y-8">
+          <li class="bolha -rotate-2 bg-navy text-white sm:text-xl"><span class="bolha-tema">Músicos</span>Quem está no segundo trompete?</li>
+          <li class="bolha bolha-direita rotate-1 bg-accent text-text"><span class="bolha-tema">Agenda</span>Que horas é a aula de quinta?</li>
+          <li class="bolha rotate-[1.5deg] bg-primary text-white sm:text-2xl"><span class="bolha-tema">Repertório</span>Quando tocamos isso pela última vez?</li>
+          <li class="bolha bolha-direita -rotate-1 bg-surface text-text sm:text-xl"><span class="bolha-tema">Instrumentos</span>Com quem está aquele clarinete?</li>
+          <li class="bolha rotate-2 bg-sky text-navy"><span class="bolha-tema">Músicos</span>Quem faltou no último ensaio?</li>
+          <li class="bolha bolha-direita -rotate-[1.5deg] bg-navy-soft text-white sm:text-xl"><span class="bolha-tema">Agenda</span>Qual é o programa do próximo concerto?</li>
+          <li class="bolha rotate-1 bg-surface text-text"><span class="bolha-tema">Repertório</span>Todo mundo recebeu a partitura da sua parte?</li>
+          <li class="bolha bolha-direita -rotate-2 bg-accent text-text sm:text-xl"><span class="bolha-tema">Instrumentos</span>Quais instrumentos são da instituição?</li>
+        </ul>
+        <div class="mt-12 flex flex-col items-start gap-5 rounded-2xl bg-navy p-6 text-white sm:mt-14 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div>
+            <p class="font-brand text-2xl font-bold sm:text-3xl">O Planner Musical te ajuda a cuidar de tudo!</p>
+            <p class="mt-2 text-lg text-white/80">Descubra como o Planner Musical pode ajudar você e seu grupo.</p>
+          </div>
+          <a
+            href="#recursos"
+            class="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-navy hover:bg-white/90"
+            >Ver como funciona</a
+          >
         </div>
       </section>
 
@@ -229,7 +231,7 @@
       <section id="recursos" aria-labelledby="recursos-titulo" class="bg-surface py-16 md:py-24">
         <div class="mx-auto max-w-6xl px-4 sm:px-6">
           <p class="text-sm font-semibold uppercase tracking-wide text-primary">Como funciona</p>
-          <h2 id="recursos-titulo" class="mt-2 max-w-2xl text-3xl sm:text-4xl">Tudo o que o maestro precisa lembrar, no sistema</h2>
+          <h2 id="recursos-titulo" class="mt-2 max-w-2xl text-3xl sm:text-4xl">Tudo o que o maestro precisa, organizado em um só lugar</h2>
 
           <article class="mt-14 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
             <div>
@@ -276,15 +278,64 @@
             </figure>
           </article>
 
-          <article class="mt-16 rounded-3xl bg-bg p-8 sm:p-10">
-            <p class="text-sm font-semibold uppercase tracking-wide text-primary">Instrumentos</p>
-            <h3 class="mt-1 text-2xl sm:text-3xl">Cada instrumento com o seu responsável</h3>
-            <ul class="mt-6 grid gap-4 sm:grid-cols-3">
-              <li class="rounded-2xl bg-surface p-5 font-semibold shadow-sm ring-1 ring-border">Patrimônio da instituição</li>
-              <li class="rounded-2xl bg-surface p-5 font-semibold shadow-sm ring-1 ring-border">Empréstimos e devoluções</li>
-              <li class="rounded-2xl bg-surface p-5 font-semibold shadow-sm ring-1 ring-border">Histórico de manutenção</li>
-            </ul>
+          <article class="mt-16 grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+            <div class="lg:order-2">
+              <p class="text-sm font-semibold uppercase tracking-wide text-primary">Instrumentos</p>
+              <h3 class="mt-1 text-2xl sm:text-3xl">Cada instrumento com o seu responsável</h3>
+              <ul class="mt-5 space-y-2 text-lg text-muted">
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Patrimônio com número, estado e fotos</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Empréstimo com termo aceito pelo músico</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Prazos de devolução e manutenção</li>
+              </ul>
+            </div>
+            <figure class="rounded-2xl bg-bg p-2 ring-1 ring-border lg:order-1">
+              <img src="/site/instrumentos.webp" width="1600" height="1000" loading="lazy" decoding="async" class="h-auto w-full rounded-xl" alt="Acervo de instrumentos no Planner Musical com número de patrimônio, estado, músico responsável e prazo de devolução" />
+            </figure>
           </article>
+        </div>
+      </section>
+
+      <!-- Papéis -->
+      <section aria-labelledby="papeis-titulo" class="mx-auto max-w-6xl px-4 pt-16 sm:px-6 md:pt-24">
+        <div class="rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-border sm:p-10">
+          <p class="text-sm font-semibold uppercase tracking-wide text-primary">Para toda a equipe</p>
+          <h2 id="papeis-titulo" class="mt-2 text-3xl sm:text-4xl">Uma assinatura para toda a orquestra</h2>
+          <p class="mt-3 max-w-4xl text-balance text-lg text-muted">
+            Maestro, professores, chefes de naipe e músicos usam o mesmo sistema, e cada um vê o que precisa.
+          </p>
+          <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <li class="rounded-2xl bg-bg p-5">
+              <p class="font-brand text-xl font-bold">Maestro</p>
+              <ul class="mt-3 space-y-2 text-muted">
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Organizar agenda, repertório e músicos em um só lugar</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Fazer anotações de regência nas partituras de cada músico</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Consultar tudo o que a orquestra já tocou</li>
+              </ul>
+            </li>
+            <li class="rounded-2xl bg-bg p-5">
+              <p class="font-brand text-xl font-bold">Professores</p>
+              <ul class="mt-3 space-y-2 text-muted">
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Marcar na agenda as aulas de cada turma</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Passar tarefas de estudo e ouvir a gravação do aluno</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Liberar as lições do método aos poucos</li>
+              </ul>
+            </li>
+            <li class="rounded-2xl bg-bg p-5">
+              <p class="font-brand text-xl font-bold">Chefes de naipe</p>
+              <ul class="mt-3 space-y-2 text-muted">
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Marcar arcadas e respirações para o naipe todo</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Criar atalhos de repetições e saltos na partitura do naipe</li>
+              </ul>
+            </li>
+            <li class="rounded-2xl bg-bg p-5">
+              <p class="font-brand text-xl font-bold">Músicos</p>
+              <ul class="mt-3 space-y-2 text-muted">
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Ver a agenda e a sua parte no celular, até sem internet</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Fazer anotações pessoais na partitura</li>
+                <li class="flex gap-2"><span aria-hidden="true" class="text-primary">✓</span> Estudar com afinador, metrônomo e tarefas do professor</li>
+              </ul>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -307,7 +358,7 @@
                 <p class="mt-1 text-sm text-white/75">músicos na orquestra</p>
               </div>
               <div class="rounded-2xl bg-white/10 p-4">
-                <p class="font-brand text-3xl font-bold">50+</p>
+                <p class="font-brand text-3xl font-bold">60+</p>
                 <p class="mt-1 text-sm text-white/75">alunos de teoria musical e instrumentos</p>
               </div>
             </div>
@@ -376,7 +427,11 @@
       <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-10 pb-28 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="flex items-center gap-2.5">
           <img src="/logo.svg" alt="" width="28" height="28" class="h-7 w-7" />
-          <span><span class="font-brand font-bold text-white">Planner Musical</span> · por d9digital</span>
+          <span class="font-logo font-bold text-white">Planner Musical</span>
+          <span class="flex items-center gap-2">
+            por
+            <img src="/site/d9digital-logo.webp" alt="d9 Digital" width="380" height="120" loading="lazy" decoding="async" class="h-6 w-auto" />
+          </span>
         </div>
         <nav aria-label="Rodapé" class="flex flex-wrap gap-x-6 gap-y-2">
           <a href="/login" class="hover:text-white">Entrar</a>

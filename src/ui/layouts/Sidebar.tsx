@@ -13,8 +13,10 @@ import {
 } from '@/ui/components/icons';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import { OrgPickerPanel } from '@/ui/components/OrgPickerDropdown';
+import { NotificationBell } from '@/ui/features/notifications/NotificationBell';
 import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
 import { PwaInstallSidebarButton } from '@/ui/features/pwa/PwaInstallSidebarButton';
+import { PwaUpdateSidebarButton } from '@/ui/features/pwa/PwaUpdateIndicators';
 import { PWA_INSTALL_BANNER_LABEL } from '@/ui/features/pwa/pwa-install-labels';
 import { usePwaInstallContext } from '@/ui/features/pwa/PwaInstallContext';
 import { UserAvatar } from '@/ui/components/UserAvatar';
@@ -167,6 +169,11 @@ function ExpandedSidebar({
             <span>{item.label}</span>
           </NavLink>
         ))}
+        <NotificationBell
+          orgSlug={orgSlug}
+          variant="row"
+          className="app-sidebar-slide"
+        />
         <button
           type="button"
           onClick={onCollapse}
@@ -180,6 +187,7 @@ function ExpandedSidebar({
 
       <div className="border-t border-border p-3">
         <UserMenuButton variant="expanded" />
+        <PwaUpdateSidebarButton variant="expanded" />
         <PwaInstallSidebarButton />
       </div>
     </div>
@@ -229,6 +237,7 @@ function CollapsedSidebar({
             {item.icon}
           </NavLink>
         ))}
+        <NotificationBell orgSlug={orgSlug} variant="icon" className="app-sidebar-pop" />
         <button
           type="button"
           onClick={onExpand}
@@ -248,6 +257,7 @@ function CollapsedSidebar({
         style={sidebarIndexStyle(navItems.length + 2)}
       >
         <UserMenuButton variant="collapsed" />
+        <PwaUpdateSidebarButton variant="collapsed" />
         {installable ? (
           <button
             type="button"

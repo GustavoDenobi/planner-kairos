@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import type { PracticeTaskReferenceInput } from "@/domain/practice";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  PracticeTaskLocationInput,
+  PracticeTaskReferenceInput,
+} from "@/domain/practice";
 import type {
   PieceDetail,
   PieceFileTocEntry,
@@ -8,6 +11,10 @@ import type {
 import { useRepertoire } from "@/ui/app/AppServicesContext";
 import { IconPlus, IconX } from "@/ui/components/icons";
 import { EventProgramPiecePicker } from "@/ui/features/agenda/EventProgramPiecePicker";
+import {
+  ScoreExcerptScopeFields,
+  type ScoreExcerptScopeDraft,
+} from "@/ui/features/repertoire/ScoreExcerptScopeFields";
 
 type PracticeReferenceFieldProps = {
   organizationId: string;
@@ -23,7 +30,40 @@ const fieldClass =
 const linkButtonClass =
   "inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline disabled:opacity-50";
 
-type LocationKind = "whole_file" | "toc" | "point";
+function locationToDraft(location: PracticeTaskLocationInput | null): ScoreExcerptScopeDraft {
+  const empty: ScoreExcerptScopeDraft = {
+    scope: "full",
+    pieceFileTocEntryId: "",
+    startPage: "",
+    endPage: "",
+    navigationShortcutId: "",
+    label: "",
+  };
+  if (!location || location.kind === "whole_file") {
+    return empty;
+  }
+  if (location.kind === "toc") {
+    return { ...empty, scope: "toc", pieceFileTocEntryId: location.tocEntryId };
+  }
+  return {
+    ...empty,
+    scope: "pages",
+    startPage: String(location.page),
+    endPage: location.endPage != null ? String(location.endPage) : "",
+  };
+}
+
+function draftToLocation(draft: ScoreExcerptScopeDraft): PracticeTaskLocationInput {
+  if (draft.scope === "toc" && draft.pieceFileTocEntryId) {
+    return { kind: "toc", tocEntryId: draft.pieceFileTocEntryId };
+  }
+  if (draft.scope === "pages") {
+    const page = Math.max(1, Math.floor(Number(draft.startPage) || 1));
+    const end = Math.floor(Number(draft.endPage));
+    return { kind: "point", page, endPage: Number.isFinite(end) && end >= page ? end : null };
+  }
+  return { kind: "whole_file" };
+}
 
 export function PracticeReferenceField({
   organizationId,
@@ -97,6 +137,19 @@ export function PracticeReferenceField({
     .filter((file) => file.kind === "score")
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
+  // Com uma única partitura na obra, ela já vem escolhida.
+  const onlyScoreId = scoreFiles.length === 1 ? scoreFiles[0].id : null;
+  useEffect(() => {
+    if (value.kind === "piece" && onlyScoreId && piece?.id === value.pieceId) {
+      onChange({
+        kind: "file",
+        pieceId: value.pieceId,
+        pieceFileId: onlyScoreId,
+        location: { kind: "whole_file" },
+      });
+    }
+  }, [onChange, onlyScoreId, piece, value]);
+
   function selectFile(nextFileId: string) {
     if (!pieceId) {
       return;
@@ -113,22 +166,28 @@ export function PracticeReferenceField({
     });
   }
 
-  function selectLocationKind(kind: LocationKind) {
+  // Rascunho dos campos do trecho (como no editor da programação do evento).
+  // Os campos de página podem ficar vazios enquanto o professor digita.
+  const [scopeDraft, setScopeDraft] = useState<ScoreExcerptScopeDraft>(() =>
+    locationToDraft(value.kind === "file" ? value.location : null),
+  );
+  const draftFileId = useRef(fileId);
+  useEffect(() => {
+    if (draftFileId.current !== fileId) {
+      draftFileId.current = fileId;
+      setScopeDraft(locationToDraft(value.kind === "file" ? value.location : null));
+    }
+  }, [fileId, value]);
+
+  function changeScope(patch: Partial<ScoreExcerptScopeDraft>) {
     if (value.kind !== "file") {
       return;
     }
-    if (kind === "whole_file") {
-      onChange({ ...value, location: { kind: "whole_file" } });
-    } else if (kind === "toc") {
-      const first = tocEntries[0];
-      if (first) {
-        onChange({ ...value, location: { kind: "toc", tocEntryId: first.id } });
-      }
-    } else {
-      const page = value.location.kind === "point" ? value.location.page : 1;
-      onChange({ ...value, location: { kind: "point", page } });
-    }
+    const next = { ...scopeDraft, ...patch };
+    setScopeDraft(next);
+    onChange({ ...value, location: draftToLocation(next) });
   }
+
 
   if (value.kind === "none") {
     return (
@@ -155,9 +214,6 @@ export function PracticeReferenceField({
       </>
     );
   }
-
-  const locationKind: LocationKind | null =
-    value.kind === "file" ? value.location.kind : null;
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-bg p-3">
@@ -188,7 +244,9 @@ export function PracticeReferenceField({
             disabled={disabled}
             className={fieldClass}
           >
-            <option value="">Obra inteira (sem indicar partitura)</option>
+            <option value="" disabled>
+              Escolha a partitura
+            </option>
             {scoreFiles.map((file) => (
               <option key={file.id} value={file.id}>
                 {file.title}
@@ -198,87 +256,18 @@ export function PracticeReferenceField({
         </label>
       ) : piece ? (
         <p className="text-xs text-muted">
-          Esta obra não tem partituras cadastradas.
+          Esta obra não tem partituras cadastradas. Escolha outra obra, envie a
+          partitura na página da obra ou remova a obra da tarefa.
         </p>
       ) : null}
 
       {value.kind === "file" ? (
-        <fieldset className="space-y-2" disabled={disabled}>
-          <legend className="mb-1 text-xs text-muted">Trecho</legend>
-          <label className="flex items-center gap-2 text-sm text-text">
-            <input
-              type="radio"
-              name="practice-location"
-              checked={locationKind === "whole_file"}
-              onChange={() => selectLocationKind("whole_file")}
-            />
-            Partitura inteira
-          </label>
-          {tocEntries.length > 0 ? (
-            <div className="space-y-1">
-              <label className="flex items-center gap-2 text-sm text-text">
-                <input
-                  type="radio"
-                  name="practice-location"
-                  checked={locationKind === "toc"}
-                  onChange={() => selectLocationKind("toc")}
-                />
-                Item do sumário
-              </label>
-              {value.location.kind === "toc" ? (
-                <div className="pl-6">
-                  <select
-                    value={value.location.tocEntryId}
-                    onChange={(event) =>
-                      onChange({
-                        ...value,
-                        location: {
-                          kind: "toc",
-                          tocEntryId: event.target.value,
-                        },
-                      })
-                    }
-                    className={fieldClass}
-                  >
-                    {tocEntries.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label} (p. {entry.targetPageNumber})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-sm text-text">
-              <input
-                type="radio"
-                name="practice-location"
-                checked={locationKind === "point"}
-                onChange={() => selectLocationKind("point")}
-              />
-              A partir da página
-            </label>
-            {value.location.kind === "point" ? (
-              <input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                value={value.location.page}
-                onChange={(event) => {
-                  const page = Math.max(
-                    1,
-                    Math.floor(Number(event.target.value) || 1),
-                  );
-                  onChange({ ...value, location: { kind: "point", page } });
-                }}
-                aria-label="Página"
-                className={`${fieldClass} w-20`}
-              />
-            ) : null}
-          </div>
-        </fieldset>
+        <ScoreExcerptScopeFields
+          draft={scopeDraft}
+          shortcuts={[]}
+          tocEntries={tocEntries}
+          onChange={changeScope}
+        />
       ) : null}
     </div>
   );

@@ -1,4 +1,9 @@
 import type { TocSuggestionGateway } from '@/application/ports/toc-suggestion-gateway';
+import { Result } from '@/domain/shared';
+import type { ScoreAiGateway } from '@/application/ports/score-ai-gateway';
+import type { PdfPageSplitter } from '@/application/ports/pdf-page-splitter';
+import type { SplitPieceFileInput, SplitPieceFileProgress } from './part-split-use-cases';
+import { splitPieceFileIntoParts } from './part-split-use-cases';
 import type { FileStorage } from '@/application/ports/file-storage';
 import type { AssignmentRepository } from '@/application/ports/assignment-repository';
 import type { MembershipRepository } from '@/application/ports/membership-repository';
@@ -111,6 +116,8 @@ export type RepertoireDeps = {
   navigationShortcutRepo: PieceFileNavigationShortcutRepository;
   tocEntryRepo: PieceFileTocEntryRepository;
   tocSuggestionGateway: TocSuggestionGateway;
+  scoreAiGateway: ScoreAiGateway;
+  pdfSplitter: PdfPageSplitter;
   lessonReleaseRepo: PieceLessonReleaseRepository;
   playlistRepo: ReadingPlaylistRepository;
   reportRepo: RepertoireReportRepository;
@@ -355,6 +362,31 @@ export function createRepertoireUseCases(deps: RepertoireDeps) {
     /** Sugestões de lições feitas pela IA; nada é gravado até o professor confirmar. */
     suggestPieceFileTocEntries: (pieceFileId: string) =>
       deps.tocSuggestionGateway.suggestForFile(pieceFileId),
+    /** Trechos de cada parte num PDF com várias partes, sugeridos pela IA (nada é gravado). */
+    suggestPieceFilePartSplit: (pieceFileId: string) =>
+      deps.scoreAiGateway.suggestPartSplit(pieceFileId),
+    /** Ficha da obra lida pela IA na partitura (nada é gravado). */
+    suggestPieceDetails: (pieceFileId: string) =>
+      deps.scoreAiGateway.suggestPieceDetails(pieceFileId),
+    /**
+     * Parte de um PDF ainda na lista de envio, lida pela IA na primeira página.
+     * Só a primeira página sai do navegador. Nada é gravado.
+     */
+    suggestPartForUploadFile: async (organizationId: string, file: Blob, contentHash: string) => {
+      let firstPage: Blob;
+      try {
+        firstPage = await deps.pdfSplitter.extractFirstPage(file);
+      } catch {
+        return Result.fail('not_a_pdf' as const);
+      }
+      return deps.scoreAiGateway.suggestFilePart(organizationId, firstPage, contentHash);
+    },
+    /** Recorta o PDF revisado em um arquivo por parte. */
+    splitPieceFileIntoParts: (
+      organizationId: string,
+      input: SplitPieceFileInput,
+      onProgress?: (progress: SplitPieceFileProgress) => void,
+    ) => splitPieceFileIntoParts(deps, organizationId, input, onProgress),
 
     updatePieceGradualRelease: (
       organizationId: string,

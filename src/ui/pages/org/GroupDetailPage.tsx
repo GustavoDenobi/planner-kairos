@@ -36,6 +36,7 @@ import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
 import { PartSelect } from '@/ui/components/PartSelect';
 import { PartFilterInput } from '@/ui/components/PartFilterInput';
 import { filterPartsByName, shouldShowPartFilter } from '@/ui/utils/filter-parts';
+import { clickableRowClass, rowClick } from '@/ui/components/row-click';
 function toDateInputValue(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -1023,7 +1024,10 @@ export function GroupDetailPage() {
                       ariaLabel="Naipes"
                       className="flex flex-col gap-2"
                       renderItem={(section, handle) => (
-                        <div className="flex items-center gap-1 rounded-lg border border-border bg-surface py-3 pr-4 pl-1.5 text-sm">
+                        <div
+                          onClick={rowClick(() => openEditSectionModal(section))}
+                          className={`flex items-center gap-1 rounded-lg border border-border bg-surface py-3 pr-4 pl-1.5 text-sm ${clickableRowClass}`}
+                        >
                           <SortableDragHandle {...handle} label={`Reordenar ${section.name}`} />
                           <span className="min-w-0 flex-1 font-medium text-text">{section.name}</span>
                           <span className="flex shrink-0 items-center gap-1 text-sm text-muted mr-2">

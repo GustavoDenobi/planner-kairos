@@ -19,6 +19,7 @@ import {
 import { PART_KIND_OPTIONS } from '@/ui/features/ensemble/ensemble-labels';
 import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
 import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
+import { clickableRowClass, rowClick } from '@/ui/components/row-click';
 type DivisionModalState = {
   partId: string;
   partName: string;
@@ -308,7 +309,10 @@ export function PartsPage() {
 
   function renderPartCard(part: PartWithDivisions, handle?: SortableDragHandleProps) {
     return (
-      <div className="rounded-xl border border-border bg-surface py-3 pr-4 pl-1.5">
+      <div
+        onClick={rowClick(() => openEditPartModal(part))}
+        className={`rounded-xl border border-border bg-surface py-3 pr-4 pl-1.5 ${clickableRowClass}`}
+      >
         <div className="flex items-start gap-1">
           {handle ? (
             <SortableDragHandle {...handle} label={`Reordenar ${part.name}`} />

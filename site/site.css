@@ -1,5 +1,6 @@
 /* Landing pública (site/index.html). Folha própria: não herda as travas de toque/seleção do app. */
 @import 'tailwindcss' source(none);
+@import '@fontsource/libre-baskerville/latin-700.css';
 @import '@fontsource/ubuntu/latin-700.css';
 
 @source './index.html';
@@ -20,7 +21,8 @@
   --color-whatsapp-strong: #178a45;
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-brand: Ubuntu, system-ui, sans-serif;
+  --font-brand: 'Libre Baskerville', Georgia, serif;
+  --font-logo: Ubuntu, system-ui, sans-serif;
 }
 
 @layer base {
@@ -71,4 +73,69 @@ details > summary::-webkit-details-marker {
 
 details[open] .faq-chevron {
   transform: rotate(180deg);
+}
+
+/* Bloco "Quanta coisa cabe na cabeça de um maestro?": perguntas em balões de fala. */
+@layer components {
+  .bolha {
+    position: relative;
+    max-width: 18rem;
+    border-radius: 1.25rem;
+    padding: 1rem 1.25rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+    box-shadow: 0 10px 24px -12px rgb(14 42 78 / 0.35);
+    transition: rotate 0.2s ease, scale 0.2s ease;
+  }
+
+  .bolha::after {
+    content: '';
+    position: absolute;
+    bottom: -0.45rem;
+    left: 1.75rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.2rem;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+
+  .bolha-direita::after {
+    left: auto;
+    right: 1.75rem;
+  }
+
+  .bolha-tema {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+}
+
+/* No celular os balões alternam de lado, como uma conversa. */
+@media (max-width: 639px) {
+  .bolha {
+    max-width: 85%;
+  }
+
+  .bolha:nth-child(even) {
+    align-self: flex-end;
+  }
+}
+
+/* Fora da camada para vencer os utilitários rotate-* do Tailwind. */
+.bolha:hover {
+  rotate: 0deg;
+  scale: 1.04;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bolha {
+    transition: none;
+  }
 }

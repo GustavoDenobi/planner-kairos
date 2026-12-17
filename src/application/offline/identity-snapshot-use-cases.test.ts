@@ -117,7 +117,7 @@ describe('identity-snapshot-use-cases', () => {
         storedOrgSlug: 'kairos',
         snapshot: null,
       }),
-    ).toBe('/kairos/leitura');
+    ).toBe('/kairos/setlist');
 
     expect(
       resolveHomeRedirectPath({
@@ -126,7 +126,7 @@ describe('identity-snapshot-use-cases', () => {
         storedOrgSlug: null,
         snapshot,
       }),
-    ).toBe('/kairos/leitura');
+    ).toBe('/kairos/setlist');
   });
 
   it('only prompts offline org sync when offline or using cached data', () => {

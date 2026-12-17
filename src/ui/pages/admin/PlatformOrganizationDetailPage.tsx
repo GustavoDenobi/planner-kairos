@@ -19,6 +19,7 @@ import {
   usagePercent,
 } from '@/ui/features/platform/platform-labels';
 import { OrganizationBillingSection } from '@/ui/features/platform/OrganizationBillingSection';
+import { OrganizationMcpSection } from '@/ui/features/platform/OrganizationMcpSection';
 import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
 
 function StatCard({
@@ -264,6 +265,8 @@ export function PlatformOrganizationDetailPage() {
           </div>
         )}
       </section>
+
+      <OrganizationMcpSection organizationId={organization.id} />
     </div>
   );
 }

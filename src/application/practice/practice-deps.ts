@@ -1,4 +1,6 @@
 import type { AssignmentRepository } from '@/application/ports/assignment-repository';
+import type { PieceLessonReleaseRepository } from '@/application/ports/piece-lesson-release-repository';
+import type { GroupRepository } from '@/application/ports/group-repository';
 import type { FileStorage } from '@/application/ports/file-storage';
 import type { PieceFileRepository } from '@/application/ports/piece-file-repository';
 import type { PieceFileTocEntryRepository } from '@/application/ports/piece-file-toc-entry-repository';
@@ -22,7 +24,9 @@ export type LoadPracticeAccessContext = (
 export type PracticeDeps = {
   taskRepo: PracticeTaskRepository;
   submissionRepo: PracticeSubmissionRepository;
-  assignmentRepo: Pick<AssignmentRepository, 'listForGroup'>;
+  assignmentRepo: Pick<AssignmentRepository, 'listForGroup' | 'listForMusicians'>;
+  groupRepo: Pick<GroupRepository, 'listForOrg'>;
+  lessonReleaseRepo: Pick<PieceLessonReleaseRepository, 'listForPiece'>;
   pieceRepo: Pick<PieceRepository, 'getById'>;
   pieceFileRepo: Pick<PieceFileRepository, 'getById'>;
   tocRepo: Pick<PieceFileTocEntryRepository, 'listForFile'>;

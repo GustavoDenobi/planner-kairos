@@ -74,7 +74,11 @@ export async function deleteMusician(
   try {
     await musicianRepo.delete(organizationId, musicianId);
     return Result.ok(undefined);
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('musician_has_open_instrument_loans')) {
+      return Result.fail('musician_has_open_instrument_loans');
+    }
     return Result.fail('delete_failed');
   }
 }

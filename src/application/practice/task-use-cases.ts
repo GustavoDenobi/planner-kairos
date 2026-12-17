@@ -12,23 +12,23 @@ import {
   canCreatePracticeTasks,
   canManagePracticeTask,
   findUnreachablePracticeAudience,
+  practiceTaskExcerpt,
   normalizePracticeTaskInput,
   resolvePracticeTaskStudentProgress,
   resolvePracticeTaskStudents,
   validatePracticeTaskInput,
 } from '@/domain/practice';
+import { musiciansBlockedFromExcerpts, type ExcerptBlockReason } from '@/domain/repertoire';
 import { Result } from '@/domain/shared';
-import {
-  studentGroupIds,
-  type PracticeAccessContext,
-  type PracticeDeps,
-} from './practice-deps';
+import { studentGroupIds, type PracticeAccessContext, type PracticeDeps } from './practice-deps';
 
 export type PracticeTaskWriteError =
   | PracticeTaskValidationError
   | 'not_a_member'
   | 'not_allowed'
   | 'audience_not_allowed'
+  | 'audience_without_score_access'
+  | 'audience_lesson_locked'
   | 'not_found'
   | 'save_failed';
 
@@ -67,7 +67,11 @@ export type PracticeTaskDetail = {
   /** Só para quem gerencia a tarefa. */
   students: PracticeStudentRow[];
   /** Só para aluno da tarefa. */
-  mine: { musicianId: string; progress: PracticeTaskStudentProgress; submissions: PracticeSubmission[] } | null;
+  mine: {
+    musicianId: string;
+    progress: PracticeTaskStudentProgress;
+    submissions: PracticeSubmission[];
+  } | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -111,7 +115,13 @@ async function resolveReference(
   if (location.kind === 'point') {
     return {
       ...input,
-      location: { kind: 'point', page: location.page, x: location.x ?? null, y: location.y ?? null },
+      location: {
+        kind: 'point',
+        page: location.page,
+        endPage: location.endPage ?? null,
+        x: location.x ?? null,
+        y: location.y ?? null,
+      },
     };
   }
 
@@ -182,7 +192,11 @@ function buildStudentRows(
     return {
       ...student,
       submissions: own,
-      progress: resolvePracticeTaskStudentProgress({ task, submissions: own, now }),
+      progress: resolvePracticeTaskStudentProgress({
+        task,
+        submissions: own,
+        now,
+      }),
     };
   });
 }
@@ -217,7 +231,10 @@ export function countPracticeTaskStudents(rows: PracticeStudentRow[]): PracticeT
  * Em andamento primeiro (prazo mais próximo no topo), depois as de prazo vencido
  * (a que venceu por último primeiro) e por fim as encerradas (a mais recente primeiro).
  */
-export function sortPracticeTaskItems<T extends { task: PracticeTask }>(items: T[], now: Date): T[] {
+export function sortPracticeTaskItems<T extends { task: PracticeTask }>(
+  items: T[],
+  now: Date,
+): T[] {
   const nowMs = now.getTime();
   const bucket = (task: PracticeTask) =>
     task.closedAt !== null ? 2 : new Date(task.dueAt).getTime() < nowMs ? 1 : 0;
@@ -237,7 +254,9 @@ async function prepareWrite(
   organizationId: string,
   context: PracticeAccessContext,
   rawInput: PracticeTaskInput,
-): Promise<Result<{ input: PracticeTaskInput; reference: PracticeTaskReference }, PracticeTaskWriteError>> {
+): Promise<
+  Result<{ input: PracticeTaskInput; reference: PracticeTaskReference }, PracticeTaskWriteError>
+> {
   const input = normalizePracticeTaskInput(rawInput);
   const validationError = validatePracticeTaskInput(input);
   if (validationError) {
@@ -259,7 +278,104 @@ async function prepareWrite(
     return Result.fail('invalid_reference');
   }
 
+  if (reference.kind === 'file') {
+    const blocked = await studentsBlockedFromScore(deps, organizationId, input, reference);
+    if (blocked === null) {
+      return Result.fail('invalid_reference');
+    }
+    if (blocked.some((row) => row.reason !== 'lesson_locked')) {
+      return Result.fail('audience_without_score_access');
+    }
+    if (blocked.length > 0) {
+      return Result.fail('audience_lesson_locked');
+    }
+  }
+
   return Result.ok({ input, reference });
+}
+
+/**
+ * Alunos da tarefa que não chegariam ao trecho escolhido: sem acesso à
+ * partitura (mesma regra de `can_access_piece_file`) ou, na liberação gradual,
+ * com a lição do trecho ainda bloqueada. Sem isso o aluno não encontra a
+ * tarefa no leitor e não consegue gravar a entrega. Nulo se a partitura não existe.
+ */
+async function studentsBlockedFromScore(
+  deps: PracticeDeps,
+  organizationId: string,
+  input: PracticeTaskInput,
+  reference: Extract<PracticeTaskReference, { kind: 'file' }>,
+): Promise<Array<{ musicianId: string; reason: ExcerptBlockReason }> | null> {
+  const piece = await deps.pieceRepo.getById(organizationId, reference.pieceId);
+  const file = piece?.files.find(
+    (item) => item.id === reference.pieceFileId && item.kind === 'score',
+  );
+  if (!piece || !file) {
+    return null;
+  }
+
+  const groupMembers = (
+    await Promise.all(
+      input.groupIds.map((groupId) => deps.assignmentRepo.listForGroup(organizationId, groupId)),
+    )
+  ).flat();
+  const students = resolvePracticeTaskStudents({
+    groupIds: input.groupIds,
+    directMusicians: input.musicianIds.map((musicianId) => ({ musicianId, musicianName: '' })),
+    groupMembers: groupMembers.map((row) => ({
+      musicianId: row.musicianId,
+      musicianName: row.musicianName,
+      groupId: row.groupId,
+      ensembleRole: row.ensembleRole,
+    })),
+  });
+  if (students.length === 0) {
+    return [];
+  }
+
+  const [assignments, groups, tocEntries, releases] = await Promise.all([
+    deps.assignmentRepo.listForMusicians(
+      organizationId,
+      students.map((student) => student.musicianId),
+    ),
+    deps.groupRepo.listForOrg(organizationId, { includeArchived: true }),
+    piece.gradualRelease.enabled
+      ? deps.tocRepo.listForFile(organizationId, file.id)
+      : Promise.resolve([]),
+    piece.gradualRelease.enabled
+      ? deps.lessonReleaseRepo.listForPiece(organizationId, piece.id)
+      : Promise.resolve([]),
+  ]);
+
+  return musiciansBlockedFromExcerpts({
+    piece,
+    excerpts: [practiceTaskExcerpt(file.id, reference.location)],
+    groupSettingsById: new Map(
+      groups.map((group) => [
+        group.id,
+        {
+          fileAccessScope: group.fileAccessScope,
+          allowFileDownload: group.allowFileDownload,
+          audioAccessScope: group.audioAccessScope,
+          audioAllowDownload: group.audioAllowDownload,
+          allowPieceAccessOverride: group.allowPieceAccessOverride,
+        },
+      ]),
+    ),
+    musicians: students.map((student) => ({
+      musicianId: student.musicianId,
+      musicianName: student.musicianName,
+      assignments: assignments
+        .filter((assignment) => assignment.musicianId === student.musicianId)
+        .map((assignment) => ({
+          groupId: assignment.groupId,
+          ensembleRole: assignment.ensembleRole,
+          partId: assignment.partId,
+        })),
+    })),
+    tocEntriesByFileId: new Map([[file.id, tocEntries]]),
+    releases,
+  }).map((row) => ({ musicianId: row.musicianId, reason: row.reason }));
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +536,12 @@ export async function getPracticeTaskDetail(
   const submissions = await deps.submissionRepo.listForTask(organizationId, taskId);
 
   const students = canManage
-    ? buildStudentRows(task, await loadPracticeTaskStudents(deps, organizationId, task), submissions, now)
+    ? buildStudentRows(
+        task,
+        await loadPracticeTaskStudents(deps, organizationId, task),
+        submissions,
+        now,
+      )
     : [];
 
   let mine: PracticeTaskDetail['mine'] = null;
@@ -431,7 +552,11 @@ export async function getPracticeTaskDetail(
     mine = {
       musicianId: context.myMusicianId,
       submissions: own,
-      progress: resolvePracticeTaskStudentProgress({ task, submissions: own, now }),
+      progress: resolvePracticeTaskStudentProgress({
+        task,
+        submissions: own,
+        now,
+      }),
     };
   }
 
@@ -493,7 +618,10 @@ async function loadManagedTask(
   userId: string,
   taskId: string,
 ): Promise<
-  Result<{ task: PracticeTask; context: PracticeAccessContext }, 'not_a_member' | 'not_found' | 'not_allowed'>
+  Result<
+    { task: PracticeTask; context: PracticeAccessContext },
+    'not_a_member' | 'not_found' | 'not_allowed'
+  >
 > {
   const contextResult = await deps.loadContext(organizationId, userId);
   if (!contextResult.ok) {

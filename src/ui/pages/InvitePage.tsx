@@ -159,7 +159,7 @@ export function InvitePage() {
     }
 
     await setCurrentOrgBySlug(result.value.organizationSlug);
-    navigate(`/${result.value.organizationSlug}/agenda`);
+    navigate(`/${result.value.organizationSlug}/inicio`);
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -207,7 +207,7 @@ export function InvitePage() {
     }
 
     await setCurrentOrgBySlug(result.value.organizationSlug);
-    navigate(`/${result.value.organizationSlug}/agenda`);
+    navigate(`/${result.value.organizationSlug}/inicio`);
   }
 
   async function handleGoogleSignup() {

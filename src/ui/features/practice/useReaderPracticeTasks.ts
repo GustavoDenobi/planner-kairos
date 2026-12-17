@@ -28,7 +28,7 @@ function locationLabel(reference: PracticeTask['reference']): string {
   }
   return reference.location.kind === 'toc'
     ? reference.location.label
-    : pageLocationLabel(reference.location.page);
+    : pageLocationLabel(reference.location.page, reference.location.endPage);
 }
 
 function audienceLabel(task: PracticeTask): string {

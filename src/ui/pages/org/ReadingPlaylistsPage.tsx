@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { ReadingPlaylist, ReadingPlaylistDetail } from '@/domain/repertoire';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
@@ -19,6 +19,7 @@ import { locationPath } from '@/ui/navigation/return-to';
 import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
+import { clickableRowClass, rowClick } from '@/ui/components/row-click';
 
 function playlistFromCachedSnapshot(detail: ReadingPlaylistDetail): ReadingPlaylist {
   return {
@@ -158,27 +159,25 @@ export function ReadingPlaylistsPage() {
 
   const orgSlugResolved = orgSlug;
 
+  function openReader(playlistId: string) {
+    navigate(readingPlaylistReaderPath(orgSlugResolved, playlistId, 0), {
+      state: { returnTo: locationPath(location) },
+    });
+  }
+
   function renderPlaylistRow(playlist: ReadingPlaylist, archived: boolean) {
     return (
       <li
         key={playlist.id}
-        className={`flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3 ${
+        onClick={rowClick(() => openReader(playlist.id))}
+        className={`flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3 ${clickableRowClass} ${
           archived ? 'bg-bg' : 'bg-surface'
         }`}
       >
         <div className="min-w-0 flex-1">
-          {showOfflineUi ? (
-            <span className={`font-medium ${archived ? 'text-muted' : 'text-text'}`}>
-              {playlist.name}
-            </span>
-          ) : (
-            <Link
-              to={readingPlaylistEditPath(orgSlugResolved, playlist.id)}
-              className={`font-medium hover:underline ${archived ? 'text-muted' : 'text-text'}`}
-            >
-              {playlist.name}
-            </Link>
-          )}
+          <span className={`font-medium ${archived ? 'text-muted' : 'text-text'}`}>
+            {playlist.name}
+          </span>
           {(playlist.sourceEventKind ||
             (archived && playlist.archivedAt) ||
             cachedPlaylistIds.has(playlist.id)) && (
@@ -186,7 +185,7 @@ export function ReadingPlaylistsPage() {
               {[
                 playlist.sourceEventKind ? eventKindLabel(playlist.sourceEventKind) : null,
                 archived && playlist.archivedAt
-                  ? `Arquivada em ${new Date(playlist.archivedAt).toLocaleDateString('pt-BR')}`
+                  ? `Arquivado em ${new Date(playlist.archivedAt).toLocaleDateString('pt-BR')}`
                   : null,
                 cachedPlaylistIds.has(playlist.id) ? 'Disponível offline' : null,
               ]
@@ -198,11 +197,7 @@ export function ReadingPlaylistsPage() {
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            onClick={() =>
-              navigate(readingPlaylistReaderPath(orgSlugResolved, playlist.id, 0), {
-                state: { returnTo: locationPath(location) },
-              })
-            }
+            onClick={() => openReader(playlist.id)}
             aria-label="Abrir leitor"
             className="inline-flex items-center justify-center rounded-lg border border-border p-2 text-primary hover:bg-bg"
           >
@@ -228,10 +223,10 @@ export function ReadingPlaylistsPage() {
       header={
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-text">Playlist</h1>
+            <h1 className="text-2xl font-bold text-text">Setlist</h1>
             {showOfflineUi && (
               <p className="mt-1 text-sm text-muted">
-                Mostrando playlists salvas neste dispositivo.
+                Mostrando setlists salvos neste dispositivo.
               </p>
             )}
           </div>
@@ -242,7 +237,7 @@ export function ReadingPlaylistsPage() {
               className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white"
             >
               <IconPlus className="h-4 w-4" />
-              Playlist
+              Setlist
             </button>
           )}
         </div>
@@ -250,7 +245,7 @@ export function ReadingPlaylistsPage() {
       toolbar={
         !isLoading && !isEmpty ? (
           <label className="flex flex-col gap-1 text-sm">
-            <span className="sr-only">Buscar playlists</span>
+            <span className="sr-only">Buscar setlists</span>
             <input
               type="search"
               value={searchQuery}
@@ -269,11 +264,11 @@ export function ReadingPlaylistsPage() {
       ) : isEmpty ? (
         <p className="text-center text-sm text-muted">
           {showOfflineUi
-            ? 'Nenhuma playlist salva neste dispositivo. Com conexão, as partituras das playlists são salvas automaticamente.'
-            : 'Nenhuma playlist até agora.'}
+            ? 'Nenhum setlist salvo neste dispositivo. Com conexão, as partituras dos setlists são salvas automaticamente.'
+            : 'Nenhum setlist até agora.'}
         </p>
       ) : !hasSearchResults ? (
-        <p className="text-center text-sm text-muted">Nenhuma playlist encontrada.</p>
+        <p className="text-center text-sm text-muted">Nenhum setlist encontrado.</p>
       ) : isSearching ? (
         <ul className="space-y-2">
           {visiblePlaylists.map((playlist) =>
@@ -288,7 +283,7 @@ export function ReadingPlaylistsPage() {
             </ul>
           )}
           {filteredPlaylists.length === 0 && filteredArchivedPlaylists.length > 0 && !showArchived && (
-            <p className="text-center text-sm text-muted">Nenhuma playlist ativa.</p>
+            <p className="text-center text-sm text-muted">Nenhum setlist ativo.</p>
           )}
           {!showOfflineUi && archivedPlaylists.length > 0 && !showArchived && (
             <div className="pt-2 text-center">
@@ -297,7 +292,7 @@ export function ReadingPlaylistsPage() {
                 onClick={() => setShowArchived(true)}
                 className="text-sm font-medium text-primary hover:underline"
               >
-                Ver arquivadas
+                Ver arquivados
               </button>
             </div>
           )}

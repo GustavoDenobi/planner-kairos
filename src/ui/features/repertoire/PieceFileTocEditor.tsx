@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { SuggestedTocEntry } from '@/application/ports';
+import { aiSuggestionErrorMessage } from '@/ui/features/repertoire/ai-suggestion-labels';
 import type {
   CreatePieceFileTocEntryInput,
   PieceFileTocEntry,
@@ -31,16 +32,14 @@ type TocSuggestionResult =
   | { ok: true; value: SuggestedTocEntry[] }
   | { ok: false; error: string };
 
-const TOC_SUGGESTION_ERRORS: Record<string, string> = {
+const TOC_SUGGESTION_ERROR_OVERRIDES = {
   forbidden: 'Você não tem permissão para editar o sumário desta partitura.',
-  not_found: 'Arquivo não encontrado.',
   not_a_pdf: 'Só dá para sugerir lições para arquivos PDF.',
-  too_large: 'O PDF é grande demais para a análise automática (máximo de 50 MB).',
-  rate_limited: 'Muitas análises seguidas. Tente de novo em alguns minutos.',
   ai_busy:
     'O serviço de IA está sobrecarregado neste momento. Tente de novo em alguns minutos ou adicione as lições manualmente.',
+  quota_exceeded:
+    'A organização já usou todas as análises de IA deste mês. Adicione as lições manualmente; as análises renovam no dia 1º.',
   not_configured: 'A sugestão de lições ainda não está configurada no servidor.',
-  not_authenticated: 'Sua sessão expirou. Entre de novo para continuar.',
 };
 
 type SuggestionRow = SuggestedTocEntry & {
@@ -165,10 +164,7 @@ export function PieceFileTocEditor({
     try {
       const result = await onSuggest();
       if (!result.ok) {
-        setError(
-          TOC_SUGGESTION_ERRORS[result.error] ??
-            'Não foi possível analisar o PDF agora. Tente de novo.',
-        );
+        setError(aiSuggestionErrorMessage(result.error, TOC_SUGGESTION_ERROR_OVERRIDES));
         return;
       }
       const rows = buildSuggestionRows(result.value, entries, numPages);

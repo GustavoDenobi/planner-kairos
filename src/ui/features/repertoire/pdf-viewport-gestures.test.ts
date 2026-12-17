@@ -5,7 +5,10 @@ import {
   clampPan,
   clampScale,
   computePinchScale,
+  computeTouchPinchScale,
+  PINCH_DEADZONE_PX,
   isScaleZoomed,
+  MAX_PDF_SCALE,
   MIN_PDF_SCALE,
   nextDoubleTapFitMode,
   touchCenter,
@@ -31,8 +34,9 @@ describe('computePinchScale', () => {
     expect(computePinchScale(1, 10, 100)).toBe(MIN_PDF_SCALE);
   });
 
-  it('does not clamp large pinch scales', () => {
-    expect(computePinchScale(2, 400, 100)).toBe(8);
+  it('clamps large pinch scales to the maximum', () => {
+    expect(computePinchScale(1, 400, 100)).toBe(4);
+    expect(computePinchScale(2, 400, 100)).toBe(MAX_PDF_SCALE);
   });
 
   it('keeps the initial scale when the starting distance is zero', () => {
@@ -40,10 +44,28 @@ describe('computePinchScale', () => {
   });
 });
 
+describe('computeTouchPinchScale', () => {
+  it('ignores spread changes inside the dead zone', () => {
+    expect(computeTouchPinchScale(1.5, 100 + PINCH_DEADZONE_PX, 100)).toBe(1.5);
+    expect(computeTouchPinchScale(1.5, 100 - PINCH_DEADZONE_PX, 100)).toBe(1.5);
+  });
+
+  it('zooms less than the finger spread', () => {
+    const scale = computeTouchPinchScale(1, 200 + PINCH_DEADZONE_PX, 100);
+    expect(scale).toBeGreaterThan(1);
+    expect(scale).toBeLessThan(2);
+  });
+
+  it('starts continuously at the edge of the dead zone', () => {
+    expect(computeTouchPinchScale(1, 100 + PINCH_DEADZONE_PX + 0.01, 100)).toBeCloseTo(1, 3);
+  });
+});
+
 describe('clampScale', () => {
-  it('clamps below the minimum and keeps larger scales', () => {
+  it('clamps to the minimum and maximum and keeps scales in between', () => {
     expect(clampScale(0.1)).toBe(MIN_PDF_SCALE);
-    expect(clampScale(9)).toBe(9);
+    expect(clampScale(120)).toBe(MAX_PDF_SCALE);
+    expect(clampScale(4)).toBe(4);
     expect(clampScale(1.4)).toBe(1.4);
   });
 });
@@ -134,5 +156,32 @@ describe('adjustScrollForPinch', () => {
   it('keeps the focal point stable relative to the container', () => {
     const next = adjustScrollForPinch({ x: 40, y: 10 }, { x: 20, y: 30 }, 2);
     expect(next).toEqual({ x: 100, y: 50 });
+  });
+});
+
+describe('clampPan with a top-aligned page', () => {
+  it('keeps the page edges over the viewport edges when the page centre is offset', () => {
+    const bounds = {
+      pageWidth: 1000,
+      pageHeight: 1000,
+      viewportWidth: 400,
+      viewportHeight: 600,
+      layoutOffset: { x: 0, y: 200 },
+    };
+    // Page centre is 200px below the viewport centre, so pan.y may range over [-400, 0].
+    expect(clampPan({ x: 0, y: 100 }, bounds).y).toBe(0);
+    expect(clampPan({ x: 0, y: -900 }, bounds).y).toBe(-400);
+    expect(clampPan({ x: 999, y: 0 }, bounds).x).toBe(300);
+  });
+
+  it('leaves an axis alone when the page fits in it', () => {
+    const bounds = {
+      pageWidth: 300,
+      pageHeight: 300,
+      viewportWidth: 400,
+      viewportHeight: 600,
+      layoutOffset: { x: 0, y: -150 },
+    };
+    expect(clampPan({ x: 50, y: 50 }, bounds)).toEqual({ x: 0, y: 0 });
   });
 });

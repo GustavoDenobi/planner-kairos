@@ -37,7 +37,7 @@ export function ReadingPlaylistItemsModal({
   return (
     <Modal open={open} onClose={onClose} title={playlistName} size="lg">
       {items.length === 0 ? (
-        <p className="text-center text-sm text-muted">Nenhuma partitura na playlist.</p>
+        <p className="text-center text-sm text-muted">Nenhuma partitura no setlist.</p>
       ) : (
         <ol className="space-y-2">
           {items.map((item, index) => {

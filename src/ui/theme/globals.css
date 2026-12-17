@@ -124,6 +124,16 @@
   padding-bottom: var(--scroll-content-end-padding);
 }
 
+/*
+  Página com rolagem interna: o respiro já está no fim da própria rolagem; o espaçador do
+  layout fica parado sob ela, então só reserva a barra de navegação (sem a faixa vazia de 1rem).
+*/
+@media (max-width: 767px) {
+  main:has(.scroll-content-end-padding) .app-bottom-spacer {
+    height: var(--app-bottom-nav-offset);
+  }
+}
+
 /* Unlayered so 1rem wins over Tailwind text-sm (iOS zooms inputs below 16px). */
 input,
 select,
@@ -452,6 +462,7 @@ html[data-keyboard-open] [data-modal-overlay] {
   --storage-piece-score: #2a78d6;
   --storage-piece-audio: #eb6834;
   --storage-practice-audio: #1baf7a;
+  --storage-instrument-photos: #8b5cf6;
   --storage-branding: #eda100;
   --storage-other: #e87ba4;
 }
@@ -460,6 +471,7 @@ html[data-keyboard-open] [data-modal-overlay] {
   --storage-piece-score: #3987e5;
   --storage-piece-audio: #d95926;
   --storage-practice-audio: #199e70;
+  --storage-instrument-photos: #9d74f7;
   --storage-branding: #c98500;
   --storage-other: #d55181;
 }

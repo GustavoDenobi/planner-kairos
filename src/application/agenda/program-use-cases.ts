@@ -49,6 +49,41 @@ export async function getPreviousEventProgram(
   } satisfies PreviousEventProgram);
 }
 
+/**
+ * Último evento do mesmo tipo em que o músico estava, antes deste. Serve para retomar
+ * o trabalho quando uma série acaba (ex.: aulas do ano anterior). Devolve null quando
+ * o evento achado é da mesma série — aí a seção "Evento anterior" já o mostra.
+ */
+export async function getMusicianPreviousEventProgram(
+  eventRepo: EventRepository,
+  organizationId: string,
+  eventId: string,
+  musicianId: string,
+) {
+  const existing = await eventRepo.getById(organizationId, eventId);
+  if (!existing) {
+    return Result.fail('not_found');
+  }
+
+  const previous = await eventRepo.findLatestWithMusicianBefore(organizationId, {
+    typeId: existing.typeId,
+    musicianId,
+    before: existing.startsAt,
+    excludeEventId: existing.id,
+  });
+
+  if (!previous || (existing.recurrenceId && previous.recurrenceId === existing.recurrenceId)) {
+    return Result.ok(null);
+  }
+
+  return Result.ok({
+    eventId: previous.id,
+    startsAt: previous.startsAt,
+    endsAt: previous.endsAt,
+    program: previous.program,
+  } satisfies PreviousEventProgram);
+}
+
 export async function setEventProgram(
   eventRepo: EventRepository,
   pieceRepo: PieceRepository,

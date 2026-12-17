@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PreviousEventProgram } from '@/application/agenda';
 import type { ProgramItemDetail, ProgramItemStatus } from '@/domain/agenda';
@@ -46,28 +46,30 @@ function ProgramItemStatusBadge({ status }: { status: ProgramItemStatus }) {
 
 type EventPreviousProgramSectionProps = {
   orgSlug: string;
-  organizationId: string;
-  eventId: string;
-  recurrenceId: string;
-  occurrenceIndex: number;
+  title: string;
+  /** Muda quando o que deve ser carregado muda (refaz a busca). */
+  loadKey: string;
+  load: () => Promise<Result<PreviousEventProgram | null>>;
+  notFoundText: string;
+  /** Controles extras ao lado do título (ex.: escolher o integrante). */
+  headerExtra?: ReactNode;
+  /** Some quando não há evento (ex.: a seção da série já mostra o anterior). */
+  hideWhenEmpty?: boolean;
   canEditProgram: boolean;
   isSaving: boolean;
-  getPreviousEventProgram: (
-    organizationId: string,
-    eventId: string,
-  ) => Promise<Result<PreviousEventProgram | null>>;
   onInclude: (program: ProgramItemDetail[]) => Promise<boolean>;
 };
 
 export function EventPreviousProgramSection({
   orgSlug,
-  organizationId,
-  eventId,
-  recurrenceId,
-  occurrenceIndex,
+  title,
+  loadKey,
+  load,
+  notFoundText,
+  headerExtra,
+  hideWhenEmpty = false,
   canEditProgram,
   isSaving,
-  getPreviousEventProgram,
   onInclude,
 }: EventPreviousProgramSectionProps) {
   const [previous, setPrevious] = useState<PreviousEventProgram | null>(null);
@@ -75,20 +77,16 @@ export function EventPreviousProgramSection({
   const [error, setError] = useState<string | null>(null);
   const [isIncluding, setIsIncluding] = useState(false);
   const [includePerformed, setIncludePerformed] = useState(false);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   useEffect(() => {
-    if (occurrenceIndex <= 0) {
-      setPrevious(null);
-      setIsLoading(false);
-      return;
-    }
-
     let cancelled = false;
 
-    async function load() {
+    async function run() {
       setIsLoading(true);
       setError(null);
-      const result = await getPreviousEventProgram(organizationId, eventId);
+      const result = await loadRef.current();
       if (cancelled) {
         return;
       }
@@ -103,14 +101,14 @@ export function EventPreviousProgramSection({
       setIsLoading(false);
     }
 
-    void load();
+    void run();
 
     return () => {
       cancelled = true;
     };
-  }, [organizationId, eventId, occurrenceIndex, getPreviousEventProgram, recurrenceId]);
+  }, [loadKey]);
 
-  if (occurrenceIndex <= 0) {
+  if (hideWhenEmpty && !isLoading && !error && !previous) {
     return null;
   }
 
@@ -132,7 +130,10 @@ export function EventPreviousProgramSection({
     <section className="mt-8 space-y-3 border-t border-border pt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-text">Evento anterior</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-text">{title}</h3>
+            {headerExtra}
+          </div>
           {previous && (
             <p className="mt-0.5 text-sm text-muted">
               {formatPreviousEventDate(previous.startsAt)}
@@ -169,14 +170,14 @@ export function EventPreviousProgramSection({
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {isLoading ? (
-        <p className="text-sm text-muted">Carregando evento anterior…</p>
+        <p className="text-sm text-muted">Carregando…</p>
       ) : !previous ? (
-        <p className="text-sm text-muted">Evento anterior não encontrado.</p>
+        <p className="text-sm text-muted">{notFoundText}</p>
       ) : previous.program.length === 0 ? (
-        <p className="text-sm text-muted text-center">Nenhuma obra na programação do evento anterior.</p>
+        <p className="text-sm text-muted text-center">Nenhuma obra na programação.</p>
       ) : visibleItems.length === 0 ? (
         <p className="text-sm text-muted text-center">
-          Todas as obras do evento anterior foram executadas.
+          Todas as obras já foram executadas.
         </p>
       ) : (
         <ol className="space-y-2">

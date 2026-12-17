@@ -1,13 +1,14 @@
-import { clampPartTransposeSemitones } from '@/domain/ensemble';
+import { isPdfColorMode, type PdfColorMode } from "./pdf-color-mode";
+import { clampPartTransposeSemitones } from "@/domain/ensemble";
 import {
   DEFAULT_TUNER_REFERENCE_A4_HZ,
   normalizeTunerReferenceA4Hz,
   type TunerReferenceA4Hz,
-} from '@/ui/features/repertoire/tuner-reference-a4';
+} from "@/ui/features/repertoire/tuner-reference-a4";
 import {
   clampMetronomeBpm,
   normalizeBeatsPerMeasure,
-} from '@/ui/features/repertoire/metronome-engine';
+} from "@/ui/features/repertoire/metronome-engine";
 import {
   clampStrokeWidth,
   COVER_STROKE_WIDTH,
@@ -19,10 +20,13 @@ import {
   TEXT_FONT_SIZE,
   normalizeTextFontFamily,
   type TextFontFamily,
-} from '@/domain/repertoire';
-import type { CoverDrawMode, HighlightStrokeMode } from '@/ui/features/repertoire/highlight-brush';
+} from "@/domain/repertoire";
+import type {
+  CoverDrawMode,
+  HighlightStrokeMode,
+} from "@/ui/features/repertoire/highlight-brush";
 
-export type PdfNavigationMode = 'vertical' | 'horizontal';
+export type PdfNavigationMode = "vertical" | "horizontal";
 
 export type AnnotationToolPreferences = {
   penPresetId: string;
@@ -39,8 +43,11 @@ export type AnnotationToolPreferences = {
 
 export type PdfReaderPreferences = {
   inverted: boolean;
+  /** Modo de cor da partitura; `inverted` acompanha `colorMode === 'dark'`. */
+  colorMode?: PdfColorMode;
   navigation: PdfNavigationMode;
   navigationShortcutsVisible?: boolean;
+  detectContent?: boolean;
   metronomeBpm?: number;
   metronomeBeatsPerMeasure?: number;
   metronomeVolume?: number;
@@ -50,8 +57,8 @@ export type PdfReaderPreferences = {
   annotationTools?: AnnotationToolPreferences;
 };
 
-const STORAGE_KEY = 'planner-kairos:pdf-reader';
-const LEGACY_INVERT_KEY = 'planner-kairos:pdf-invert';
+const STORAGE_KEY = "planner-kairos:pdf-reader";
+const LEGACY_INVERT_KEY = "planner-kairos:pdf-invert";
 
 export const DEFAULT_METRONOME_BPM = 120;
 export const DEFAULT_METRONOME_BEATS = 1;
@@ -60,11 +67,11 @@ export const DEFAULT_METRONOME_VOLUME = 0.8;
 export const DEFAULT_ANNOTATION_TOOL_PREFERENCES: AnnotationToolPreferences = {
   penPresetId: PEN_COLOR_PRESETS[0]!.id,
   penStrokeWidth: PEN_STROKE_WIDTH.default,
-  highlightPresetId: 'yellow',
+  highlightPresetId: "yellow",
   highlightStrokeWidth: HIGHLIGHT_STROKE_WIDTH.default,
-  highlightStrokeMode: 'free',
+  highlightStrokeMode: "free",
   coverStrokeWidth: COVER_STROKE_WIDTH.default,
-  coverDrawMode: 'free',
+  coverDrawMode: "free",
   textPresetId: PEN_COLOR_PRESETS[0]!.id,
   textFontSize: TEXT_FONT_SIZE.default,
   textFontFamily: DEFAULT_TEXT_FONT_FAMILY,
@@ -72,8 +79,10 @@ export const DEFAULT_ANNOTATION_TOOL_PREFERENCES: AnnotationToolPreferences = {
 
 const DEFAULT_PREFERENCES: PdfReaderPreferences = {
   inverted: false,
-  navigation: 'horizontal',
+  colorMode: "light",
+  navigation: "horizontal",
   navigationShortcutsVisible: true,
+  detectContent: true,
   metronomeBpm: DEFAULT_METRONOME_BPM,
   metronomeBeatsPerMeasure: DEFAULT_METRONOME_BEATS,
   metronomeVolume: DEFAULT_METRONOME_VOLUME,
@@ -93,14 +102,14 @@ function parseHighlightStrokeMode(
   legacyHorizontal?: boolean,
 ): HighlightStrokeMode {
   if (
-    value === 'free'
-    || value === 'horizontal'
-    || value === 'vertical'
-    || value === 'rect'
+    value === "free" ||
+    value === "horizontal" ||
+    value === "vertical" ||
+    value === "rect"
   ) {
     return value;
   }
-  return legacyHorizontal === true ? 'horizontal' : 'free';
+  return legacyHorizontal === true ? "horizontal" : "free";
 }
 
 function parseCoverDrawMode(value: unknown): CoverDrawMode {
@@ -108,7 +117,7 @@ function parseCoverDrawMode(value: unknown): CoverDrawMode {
 }
 
 function parseMetronomeVolume(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
     return DEFAULT_METRONOME_VOLUME;
   }
   return Math.min(1, Math.max(0, value));
@@ -118,15 +127,15 @@ function parseMetronomePreferences(
   parsed: Partial<PdfReaderPreferences>,
 ): Pick<
   PdfReaderPreferences,
-  'metronomeBpm' | 'metronomeBeatsPerMeasure' | 'metronomeVolume'
+  "metronomeBpm" | "metronomeBeatsPerMeasure" | "metronomeVolume"
 > {
   return {
     metronomeBpm:
-      typeof parsed.metronomeBpm === 'number'
+      typeof parsed.metronomeBpm === "number"
         ? clampMetronomeBpm(parsed.metronomeBpm)
         : DEFAULT_METRONOME_BPM,
     metronomeBeatsPerMeasure:
-      typeof parsed.metronomeBeatsPerMeasure === 'number'
+      typeof parsed.metronomeBeatsPerMeasure === "number"
         ? normalizeBeatsPerMeasure(parsed.metronomeBeatsPerMeasure)
         : DEFAULT_METRONOME_BEATS,
     metronomeVolume: parseMetronomeVolume(parsed.metronomeVolume),
@@ -138,39 +147,40 @@ function parseAnnotationToolPreferences(
 ): AnnotationToolPreferences {
   const raw = parsed.annotationTools;
   const penPresetId =
-    typeof raw?.penPresetId === 'string' && raw.penPresetId.trim()
-      ? findPreset('stroke', raw.penPresetId).id
+    typeof raw?.penPresetId === "string" && raw.penPresetId.trim()
+      ? findPreset("stroke", raw.penPresetId).id
       : DEFAULT_ANNOTATION_TOOL_PREFERENCES.penPresetId;
   const highlightPresetId =
-    typeof raw?.highlightPresetId === 'string' && raw.highlightPresetId.trim()
-      ? findPreset('highlight', raw.highlightPresetId).id
+    typeof raw?.highlightPresetId === "string" && raw.highlightPresetId.trim()
+      ? findPreset("highlight", raw.highlightPresetId).id
       : DEFAULT_ANNOTATION_TOOL_PREFERENCES.highlightPresetId;
   const textPresetId =
-    typeof raw?.textPresetId === 'string' && raw.textPresetId.trim()
-      ? findPreset('text', raw.textPresetId).id
+    typeof raw?.textPresetId === "string" && raw.textPresetId.trim()
+      ? findPreset("text", raw.textPresetId).id
       : DEFAULT_ANNOTATION_TOOL_PREFERENCES.textPresetId;
 
   return {
     penPresetId,
     penStrokeWidth: clampStrokeWidth(
-      typeof raw?.penStrokeWidth === 'number'
+      typeof raw?.penStrokeWidth === "number"
         ? raw.penStrokeWidth
         : DEFAULT_ANNOTATION_TOOL_PREFERENCES.penStrokeWidth,
       PEN_STROKE_WIDTH,
     ),
     highlightPresetId,
     highlightStrokeWidth: clampStrokeWidth(
-      typeof raw?.highlightStrokeWidth === 'number'
+      typeof raw?.highlightStrokeWidth === "number"
         ? raw.highlightStrokeWidth
         : DEFAULT_ANNOTATION_TOOL_PREFERENCES.highlightStrokeWidth,
       HIGHLIGHT_STROKE_WIDTH,
     ),
     highlightStrokeMode: parseHighlightStrokeMode(
       raw?.highlightStrokeMode,
-      (raw as { highlightHorizontal?: boolean } | undefined)?.highlightHorizontal,
+      (raw as { highlightHorizontal?: boolean } | undefined)
+        ?.highlightHorizontal,
     ),
     coverStrokeWidth: clampStrokeWidth(
-      typeof raw?.coverStrokeWidth === 'number'
+      typeof raw?.coverStrokeWidth === "number"
         ? raw.coverStrokeWidth
         : DEFAULT_ANNOTATION_TOOL_PREFERENCES.coverStrokeWidth,
       COVER_STROKE_WIDTH,
@@ -178,7 +188,7 @@ function parseAnnotationToolPreferences(
     coverDrawMode: parseCoverDrawMode(raw?.coverDrawMode),
     textPresetId,
     textFontSize: clampStrokeWidth(
-      typeof raw?.textFontSize === 'number'
+      typeof raw?.textFontSize === "number"
         ? raw.textFontSize
         : DEFAULT_ANNOTATION_TOOL_PREFERENCES.textFontSize,
       TEXT_FONT_SIZE,
@@ -196,8 +206,15 @@ export function loadPdfReaderPreferences(userId: string): PdfReaderPreferences {
       const parsed = JSON.parse(raw) as Partial<PdfReaderPreferences>;
       return {
         inverted: parsed.inverted === true,
-        navigation: parsed.navigation === 'horizontal' ? 'horizontal' : 'vertical',
+        colorMode: isPdfColorMode(parsed.colorMode)
+          ? parsed.colorMode
+          : parsed.inverted === true
+            ? "dark"
+            : "light",
+        navigation:
+          parsed.navigation === "horizontal" ? "horizontal" : "vertical",
         navigationShortcutsVisible: parsed.navigationShortcutsVisible !== false,
+        detectContent: parsed.detectContent !== false,
         ...parseMetronomePreferences(parsed),
         annotationTools: parseAnnotationToolPreferences(parsed),
       };
@@ -205,7 +222,11 @@ export function loadPdfReaderPreferences(userId: string): PdfReaderPreferences {
 
     const legacyInvert = localStorage.getItem(legacyInvertKey(userId));
     if (legacyInvert !== null) {
-      return { ...DEFAULT_PREFERENCES, inverted: legacyInvert === 'true' };
+      return {
+        ...DEFAULT_PREFERENCES,
+        inverted: legacyInvert === "true",
+        colorMode: legacyInvert === "true" ? "dark" : "light",
+      };
     }
 
     return DEFAULT_PREFERENCES;
@@ -214,7 +235,10 @@ export function loadPdfReaderPreferences(userId: string): PdfReaderPreferences {
   }
 }
 
-export function savePdfReaderPreferences(userId: string, preferences: PdfReaderPreferences): void {
+export function savePdfReaderPreferences(
+  userId: string,
+  preferences: PdfReaderPreferences,
+): void {
   try {
     localStorage.setItem(storageKey(userId), JSON.stringify(preferences));
   } catch {
@@ -226,16 +250,26 @@ export function loadPdfInvertPreference(userId: string): boolean {
   return loadPdfReaderPreferences(userId).inverted;
 }
 
-export function savePdfInvertPreference(userId: string, inverted: boolean): void {
+export function savePdfInvertPreference(
+  userId: string,
+  inverted: boolean,
+): void {
   const current = loadPdfReaderPreferences(userId);
-  savePdfReaderPreferences(userId, { ...current, inverted });
+  savePdfReaderPreferences(userId, {
+    ...current,
+    inverted,
+    colorMode: inverted ? "dark" : "light",
+  });
 }
 
 export function loadPdfNavigationPreference(userId: string): PdfNavigationMode {
   return loadPdfReaderPreferences(userId).navigation;
 }
 
-export function savePdfNavigationPreference(userId: string, navigation: PdfNavigationMode): void {
+export function savePdfNavigationPreference(
+  userId: string,
+  navigation: PdfNavigationMode,
+): void {
   const current = loadPdfReaderPreferences(userId);
   savePdfReaderPreferences(userId, { ...current, navigation });
 }
@@ -244,14 +278,22 @@ export function loadNavigationShortcutsVisible(userId: string): boolean {
   return loadPdfReaderPreferences(userId).navigationShortcutsVisible !== false;
 }
 
-export function saveNavigationShortcutsVisible(userId: string, visible: boolean): void {
+export function saveNavigationShortcutsVisible(
+  userId: string,
+  visible: boolean,
+): void {
   const current = loadPdfReaderPreferences(userId);
-  savePdfReaderPreferences(userId, { ...current, navigationShortcutsVisible: visible });
+  savePdfReaderPreferences(userId, {
+    ...current,
+    navigationShortcutsVisible: visible,
+  });
 }
 
-export function loadMetronomePreferences(userId: string): Pick<
+export function loadMetronomePreferences(
+  userId: string,
+): Pick<
   PdfReaderPreferences,
-  'metronomeBpm' | 'metronomeBeatsPerMeasure' | 'metronomeVolume'
+  "metronomeBpm" | "metronomeBeatsPerMeasure" | "metronomeVolume"
 > {
   const preferences = loadPdfReaderPreferences(userId);
   return {
@@ -273,7 +315,8 @@ export function loadTunerTransposePreferences(userId: string): {
     tunerTransposeSemitones: clampPartTransposeSemitones(
       preferences.tunerTransposeSemitones ?? 0,
     ),
-    tunerTransposePartId: typeof partId === 'string' && partId.length > 0 ? partId : null,
+    tunerTransposePartId:
+      typeof partId === "string" && partId.length > 0 ? partId : null,
     tunerReferenceA4Hz: normalizeTunerReferenceA4Hz(
       preferences.tunerReferenceA4Hz ?? DEFAULT_TUNER_REFERENCE_A4_HZ,
     ),
@@ -285,7 +328,7 @@ export function saveTunerTransposePreferences(
   patch: Partial<
     Pick<
       PdfReaderPreferences,
-      'tunerTransposeSemitones' | 'tunerTransposePartId' | 'tunerReferenceA4Hz'
+      "tunerTransposeSemitones" | "tunerTransposePartId" | "tunerReferenceA4Hz"
     >
   >,
 ): void {
@@ -312,7 +355,7 @@ export function saveMetronomePreferences(
   patch: Partial<
     Pick<
       PdfReaderPreferences,
-      'metronomeBpm' | 'metronomeBeatsPerMeasure' | 'metronomeVolume'
+      "metronomeBpm" | "metronomeBeatsPerMeasure" | "metronomeVolume"
     >
   >,
 ): void {
@@ -323,8 +366,13 @@ export function saveMetronomePreferences(
   });
 }
 
-export function loadAnnotationToolPreferences(userId: string): AnnotationToolPreferences {
-  return loadPdfReaderPreferences(userId).annotationTools ?? DEFAULT_ANNOTATION_TOOL_PREFERENCES;
+export function loadAnnotationToolPreferences(
+  userId: string,
+): AnnotationToolPreferences {
+  return (
+    loadPdfReaderPreferences(userId).annotationTools ??
+    DEFAULT_ANNOTATION_TOOL_PREFERENCES
+  );
 }
 
 export function saveAnnotationToolPreferences(
@@ -339,19 +387,34 @@ export function saveAnnotationToolPreferences(
   savePdfReaderPreferences(userId, {
     ...current,
     annotationTools: {
-      penPresetId: findPreset('stroke', merged.penPresetId).id,
+      penPresetId: findPreset("stroke", merged.penPresetId).id,
       penStrokeWidth: clampStrokeWidth(merged.penStrokeWidth, PEN_STROKE_WIDTH),
-      highlightPresetId: findPreset('highlight', merged.highlightPresetId).id,
+      highlightPresetId: findPreset("highlight", merged.highlightPresetId).id,
       highlightStrokeWidth: clampStrokeWidth(
         merged.highlightStrokeWidth,
         HIGHLIGHT_STROKE_WIDTH,
       ),
       highlightStrokeMode: parseHighlightStrokeMode(merged.highlightStrokeMode),
-      coverStrokeWidth: clampStrokeWidth(merged.coverStrokeWidth, COVER_STROKE_WIDTH),
+      coverStrokeWidth: clampStrokeWidth(
+        merged.coverStrokeWidth,
+        COVER_STROKE_WIDTH,
+      ),
       coverDrawMode: parseCoverDrawMode(merged.coverDrawMode),
-      textPresetId: findPreset('text', merged.textPresetId).id,
+      textPresetId: findPreset("text", merged.textPresetId).id,
       textFontSize: clampStrokeWidth(merged.textFontSize, TEXT_FONT_SIZE),
       textFontFamily: normalizeTextFontFamily(merged.textFontFamily),
     },
   });
+}
+
+export function loadDetectContentPreference(userId: string): boolean {
+  return loadPdfReaderPreferences(userId).detectContent !== false;
+}
+
+export function saveDetectContentPreference(
+  userId: string,
+  detectContent: boolean,
+): void {
+  const current = loadPdfReaderPreferences(userId);
+  savePdfReaderPreferences(userId, { ...current, detectContent });
 }

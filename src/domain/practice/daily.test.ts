@@ -99,7 +99,7 @@ describe('fuso e dias', () => {
     const base = {
       title: 'Escalas',
       instructions: '',
-      reference: { kind: 'none' as const },
+      reference: { kind: 'file' as const, pieceId: 'p-1', pieceFileId: 'f-1', location: { kind: 'whole_file' as const } },
       dueAt: '',
       groupIds: [],
       musicianIds: ['m-1'],

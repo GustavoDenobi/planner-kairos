@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "vite.pdfjs-assets.ts", "vite.landing.ts"]
+  "include": ["vite.config.ts", "vite.pdfjs-assets.ts", "vite.landing.ts", "vite.mcp.ts"]
 }

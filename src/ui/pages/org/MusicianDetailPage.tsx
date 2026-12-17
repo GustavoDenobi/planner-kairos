@@ -26,6 +26,8 @@ import { BackButton, BackLink } from '@/ui/components/BackButton';
 import { IconPencil } from '@/ui/components/icons';
 import { ENSEMBLE_ROLE_OPTIONS, ensembleRoleLabel } from '@/ui/features/ensemble/ensemble-labels';
 import { MusicianHistorySection } from '@/ui/features/ensemble/MusicianHistorySection';
+import { MusicianInstrumentLoansSection } from '@/ui/features/instruments/MusicianInstrumentLoansSection';
+import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import {
   orgListPageHeightClass,
@@ -131,6 +133,7 @@ export function MusicianDetailPage() {
 
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
   const canEdit = isAdmin && !isOfflineReadOnly;
+  const orgToday = useOrgToday(org?.timeZone);
 
   useEffect(() => {
     if (!org || !musicianId || !userId) {
@@ -502,7 +505,11 @@ export function MusicianDetailPage() {
     setIsDeleting(false);
 
     if (!result.ok) {
-      setDeleteError('Não foi possível excluir o músico.');
+      setDeleteError(
+        result.error === 'musician_has_open_instrument_loans'
+          ? 'Este músico está com instrumento da organização (ou com um empréstimo aguardando aceite). Registre a devolução ou cancele o empréstimo antes de excluir.'
+          : 'Não foi possível excluir o músico.',
+      );
       return;
     }
 
@@ -855,6 +862,33 @@ export function MusicianDetailPage() {
                   </div>
                 ) : null,
             },
+            ...(isAdmin && orgSlug
+              ? [
+                  {
+                    id: 'instrumentos',
+                    label: 'Instrumentos',
+                    content: (
+                      <div
+                        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`}
+                      >
+                        <MusicianInstrumentLoansSection
+                          orgSlug={orgSlug}
+                          organizationId={org.id}
+                          musician={{
+                            id: musician.id,
+                            fullName: musician.fullName,
+                            partNames: assignments
+                              .map((assignment) => assignment.partName)
+                              .filter((name): name is string => Boolean(name)),
+                          }}
+                          today={orgToday}
+                          canEdit={canEdit}
+                        />
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
             {
               id: 'historico',
               label: 'Histórico',

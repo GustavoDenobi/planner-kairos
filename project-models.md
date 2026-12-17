@@ -780,6 +780,36 @@ UI: `/admin/organizacoes`, `/admin/usuarios`, `/admin/planos`.
 
 ---
 
+## 5.2 Instrumentos (acervo e empréstimos)
+
+Acervo físico da organização e empréstimo a músicos com aceite de termo. Código em `src/{domain,application}/instruments`. Migrations `20261204130000_instrument_loans.sql` e `20261204140000_instrument_photos.sql`; teste de RLS/RPC em `supabase/tests/instrument_loans_rls.sql`.
+
+| Entidade | Tabela | Descrição |
+|---|---|---|
+| Instrument | `instruments` | Item do acervo: `partId?` (catálogo `Part`), `name`, `assetTag?` (único na org, sem diferenciar maiúsculas), marca, modelo, nº de série, tamanho, `estimatedValue?`, `condition`, `status` |
+| InstrumentLoan | `instrument_loans` | Vínculo instrumento ↔ músico. Guarda o termo **renderizado na criação** (`termTitle`, `termMarkdown`, `termVersion`) e o nome do músico (cópia) |
+| InstrumentLoanAcceptance | `instrument_loan_acceptances` | Prova do aceite (1 por empréstimo, imutável): `method` (`digital` \| `in_person`), quem aceitou/assinou, `termHash` (sha256 de título + texto) |
+| InstrumentPhoto | `instrument_photos` | Foto JPEG no bucket `org-assets`, em `{org}/instruments/{instrumentId}/{photoId}.jpg`. `stage`: `catalog` (acervo, sem empréstimo), `checkout` (entrega) ou `return` (devolução), até 12 por grupo. O cliente reduz para no máximo 1600 px antes de enviar. `isPrimary` marca a capa (só `catalog`, uma por instrumento, via RPC `set_instrument_primary_photo`); sem capa escolhida, vale a foto do acervo mais antiga. A capa é a miniatura da listagem |
+| InstrumentLoanTerms | `instrument_loan_terms` | Modelo de termo da org (markdown com variáveis `{{musico}}`, `{{instrumento}}`, `{{valor}}`, `{{prazo}}`…), versionado. Sem linha = termo padrão do sistema (versão 0) |
+
+Enums: `InstrumentCondition` = `excellent` \| `good` \| `fair` \| `needs_repair`. `InstrumentStoredStatus` = `available` \| `maintenance` \| `retired`. `InstrumentLoanStatus` = `pending_acceptance` → `active` → `returned` (ou `cancelled`, só a partir de `pending_acceptance`).
+
+Regras:
+
+- "Reservado" e "emprestado" não são gravados no instrumento: saem do empréstimo aberto (`pending_acceptance` \| `active`). No máximo um empréstimo aberto por instrumento (índice único parcial).
+- Só instrumento `available` é emprestado. Com empréstimo aberto, o instrumento não vai para manutenção nem é baixado.
+- Toda transição do empréstimo é por RPC: `create_instrument_loan`, `accept_instrument_loan` (o próprio músico, logado), `register_in_person_instrument_loan_acceptance` (admin, termo assinado em papel), `return_instrument_loan` (atualiza o estado do instrumento e opcionalmente manda para manutenção), `cancel_instrument_loan`, `set_instrument_loan_due_on`. Não há INSERT/UPDATE direto em empréstimos e aceites.
+- Mudar o modelo de termo não altera empréstimos já criados.
+- Músico com empréstimo aberto não pode ser excluído. Excluído sem empréstimo aberto, o histórico fica com `musicianId` nulo e o nome copiado. Mesclar músicos leva os empréstimos para o destino.
+- Instrumento com histórico de empréstimo não é excluído (deve ser baixado).
+- **Leitura (RLS):** admin/owner vê tudo da org. Membro vê só os próprios empréstimos, os aceites deles e os instrumentos que já foram emprestados a ele.
+- **Fotos:** a linha é gravada antes do arquivo; o gatilho confere a cota de armazenamento do plano (`assert_org_plan_limit`) e a política do bucket só aceita arquivo com linha. Fotos da entrega só entram enquanto o empréstimo aguarda aceite e ficam travadas (linha e arquivo) depois do aceite. Fotos da devolução entram com o empréstimo em andamento ou devolvido. Membro vê as fotos dos próprios empréstimos e as do acervo dos instrumentos que recebeu. No uso de armazenamento, aparecem na categoria própria `instrument_photos` ("Fotos de instrumentos").
+- **PDF:** a página do empréstimo exporta um PDF (pdf-lib, no navegador) com resumo, termo, aceite com código completo, devolução e as fotos da entrega e da devolução.
+
+UI: `/:orgSlug/instrumentos` (admin: abas Acervo e Comigo; membro: Meus instrumentos), `/:orgSlug/instrumentos/:instrumentId`, `/:orgSlug/instrumentos/emprestimos/:loanId` (termo, aceite, devolução, fotos, exportar PDF), aba **Instrumentos** no detalhe do músico e aba **Termo de empréstimo** em Configuração.
+
+---
+
 ## 6. Entidades fora do núcleo (depois)
 
 Não modelar agora. Quando existirem, contexto novo — sem misturar em Repertoire/Agenda.

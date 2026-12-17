@@ -1,3 +1,4 @@
+import { pageLocationLabel } from '@/ui/features/practice/reader-task-groups';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -37,7 +38,7 @@ function referenceLabel(task: PracticeTask): string | null {
   }
   return reference.location.kind === 'toc'
     ? reference.location.label
-    : `Página ${reference.location.page}`;
+    : pageLocationLabel(reference.location.page, reference.location.endPage);
 }
 
 // ---------------------------------------------------------------------------

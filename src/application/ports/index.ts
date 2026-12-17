@@ -54,3 +54,6 @@ export type {
   TocSuggestionError,
   TocSuggestionGateway,
 } from './toc-suggestion-gateway';
+export { AI_SUGGESTION_ERRORS } from './score-ai-gateway';
+export type { AiSuggestionError, ScoreAiGateway } from './score-ai-gateway';
+export type { PdfPageSplitter } from './pdf-page-splitter';

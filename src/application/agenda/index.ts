@@ -33,6 +33,7 @@ import { listAssociableAudience } from './list-associable-audience';
 import {
   appendPieceToEvents,
   getPreviousEventProgram,
+  getMusicianPreviousEventProgram,
   listPieceProgramEntries,
   setEventProgram,
 } from './program-use-cases';
@@ -280,6 +281,8 @@ export function createAgendaUseCases(deps: AgendaDeps) {
     ) => setEventProgram(deps.eventRepo, deps.pieceRepo, deps.tocRepo, organizationId, eventId, items),
     getPreviousEventProgram: (organizationId: string, eventId: string) =>
       getPreviousEventProgram(deps.eventRepo, organizationId, eventId),
+    getMusicianPreviousEventProgram: (organizationId: string, eventId: string, musicianId: string) =>
+      getMusicianPreviousEventProgram(deps.eventRepo, organizationId, eventId, musicianId),
     appendPieceToEvents: (
       organizationId: string,
       pieceId: string,

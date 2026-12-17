@@ -373,12 +373,13 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
+# Servidor OAuth 2.1 do conector de IA (MCP): Claude/ChatGPT se cadastram sozinhos (DCR)
+# e o consentimento é a tela /oauth/consent do app. Ver plano-mcp-fase1.md.
+enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
-allow_dynamic_registration = false
+allow_dynamic_registration = true
 
 [functions.invite-signup]
 verify_jwt = false
@@ -393,6 +394,10 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.confirm-password-recovery]
+verify_jwt = false
+
+# Chamada só pelo banco (pg_net), autenticada pelo cabeçalho x-push-secret.
+[functions.send-push]
 verify_jwt = false
 
 [edge_runtime]

@@ -12,6 +12,7 @@ import {
   releaseMatchesTarget,
   summarizeLessonReleases,
 } from '@/domain/repertoire';
+import { isGroupWriterRole } from '@/domain/ensemble';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
 import { FieldHelp } from '@/ui/components/FieldHelp';
 import {
@@ -421,20 +422,6 @@ function LessonSourcesCard({
                   </button>
                 )}
               </div>
-              {group.hasToc && (
-                <ol className="space-y-0.5 border-l-2 border-border pl-3">
-                  {group.lessons.map((lesson) => {
-                    const pages = lessonPagesLabel(lesson);
-                    return (
-                      <li key={lessonKey(lesson)} className="flex items-baseline gap-2 text-sm">
-                        <span className="shrink-0 text-muted">{lesson.index + 1}.</span>
-                        <span className="truncate text-text">{lesson.label}</span>
-                        {pages && <span className="shrink-0 text-xs text-muted">{pages}</span>}
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
             </li>
           ))}
         </ul>
@@ -503,12 +490,15 @@ export function PieceLessonReleaseSection({
           groupIds: [],
         });
       }
+      /** Professores e maestros dos grupos da obra veem a obra mesmo com partes vinculadas. */
+      const groupWriterIds = new Set<string>();
       for (const { groupId, result } of groupResults) {
         if (!result.ok) {
           continue;
         }
         for (const assignment of result.value) {
-          if (assignment.ensembleRole === 'teacher' || assignment.ensembleRole === 'conductor') {
+          if (isGroupWriterRole(assignment.ensembleRole)) {
+            groupWriterIds.add(assignment.musicianId);
             continue;
           }
           const row = byMusician.get(assignment.musicianId) ?? {
@@ -522,9 +512,31 @@ export function PieceLessonReleaseSection({
           byMusician.set(assignment.musicianId, row);
         }
       }
-      setStudents(
-        [...byMusician.values()].sort((left, right) => left.name.localeCompare(right.name)),
-      );
+
+      // Obra vinculada a partes: só vê quem toca uma dessas partes (mesma regra de can_see_piece).
+      let candidates = [...byMusician.values()];
+      const linkedPartIds = new Set(piece.partLinks.map((link) => link.partId));
+      if (linkedPartIds.size > 0 && candidates.length > 0) {
+        const assignmentsResult = await ensemble.listAssignmentsForMusicians(
+          organizationId,
+          candidates.map((row) => row.musicianId),
+        );
+        if (cancelled) {
+          return;
+        }
+        if (assignmentsResult.ok) {
+          const matchingIds = new Set(
+            assignmentsResult.value
+              .filter((assignment) => assignment.partId && linkedPartIds.has(assignment.partId))
+              .map((assignment) => assignment.musicianId),
+          );
+          candidates = candidates.filter(
+            (row) => matchingIds.has(row.musicianId) || groupWriterIds.has(row.musicianId),
+          );
+        }
+      }
+
+      setStudents(candidates.sort((left, right) => left.name.localeCompare(right.name)));
       setLoading(false);
     }
 
@@ -532,7 +544,15 @@ export function PieceLessonReleaseSection({
     return () => {
       cancelled = true;
     };
-  }, [repertoire, ensemble, organizationId, piece.id, piece.groups, piece.musicians]);
+  }, [
+    repertoire,
+    ensemble,
+    organizationId,
+    piece.id,
+    piece.groups,
+    piece.musicians,
+    piece.partLinks,
+  ]);
 
   const lessons = useMemo(
     () => buildLessonSequence(piece.files, tocEntries),

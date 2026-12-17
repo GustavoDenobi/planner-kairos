@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BackButton } from '@/ui/components/BackButton';
+import { ReaderCloseContext } from '@/ui/layouts/reader-close-context';
 import { useLoadingBarPlacement } from '@/ui/app/loading-bar/useLoadingBar';
 
 type ReaderLayoutProps = {
@@ -28,6 +29,7 @@ export function ReaderLayout({
   useLoadingBarPlacement('belowReaderHeader');
 
   return (
+    <ReaderCloseContext.Provider value={backTo}>
     <div className="flex h-[var(--app-vh)] flex-col bg-bg">
       <header
         className="flex shrink-0 items-center gap-2 border-b border-border bg-surface py-3"
@@ -72,5 +74,6 @@ export function ReaderLayout({
       {offlineBanner}
       <main className="flex min-h-0 flex-1 flex-col">{children}</main>
     </div>
+    </ReaderCloseContext.Provider>
   );
 }

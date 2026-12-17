@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
   PieceCategory,
@@ -24,7 +24,8 @@ import {
   REPERTOIRE_UNLINKED_FILTER,
   REPERTOIRE_UNLINKED_LABEL,
 } from '@/ui/features/repertoire/repertoire-filter-ids';
-import type { PieceListSort } from '@/domain/repertoire';
+import { DEFAULT_PIECE_LIST_SORT, type PieceListSort } from '@/domain/repertoire';
+import { IconFilter } from '@/ui/components/icons';
 import { PIECE_LIST_SORT_OPTIONS } from '@/ui/features/repertoire/repertoire-labels';
 import { useScrollRestoration } from '@/ui/hooks/useScrollRestoration';
 import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
@@ -171,6 +172,12 @@ export function RepertoirePiecesSection({
     (showGroupPicker && groupChoiceCount > 1) || categoryChoices.choiceCount > 1;
   const showCategoryFilter = isMemberView ? showMemberCategoryButton : showAdminCategoryFilter;
 
+  const activeFilterCount =
+    (!isMemberView && showCategoryFilter && categoryFilter ? 1 : 0) +
+    (themeFilter ? 1 : 0) +
+    (sortFilter !== DEFAULT_PIECE_LIST_SORT ? 1 : 0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const filterSelectClass =
     'w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-text';
 
@@ -200,19 +207,39 @@ export function RepertoirePiecesSection({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-2">
-        <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
+        <div className="flex items-stretch gap-2">
           <input
             type="search"
             value={searchInput}
             onChange={(event) => onSearchInputChange(event.target.value)}
             placeholder="Título, compositor ou apelido"
-            className="w-full min-w-0 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-text md:flex-1"
+            className="w-full min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-text"
           />
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+              filtersOpen || activeFilterCount > 0
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-border bg-surface text-text hover:bg-bg'
+            }`}
+          >
+            <IconFilter className="h-4 w-4" />
+            Filtros
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-xs leading-5 text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2 md:flex md:min-w-0 md:flex-[2] md:gap-2">
+        {filtersOpen && (
+          <div className="grid gap-3 rounded-xl border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
             {showCategoryFilter && (
-              <label className="min-w-0 md:flex-1">
-                <span className="sr-only">Categoria</span>
+              <label className="block min-w-0">
+                <span className="mb-1 block text-xs font-medium text-muted">Categoria</span>
                 {isMemberView ? (
                   <button
                     type="button"
@@ -246,8 +273,8 @@ export function RepertoirePiecesSection({
             )}
 
             {themes.length > 0 && (
-              <label className="min-w-0 md:flex-1">
-                <span className="sr-only">Tema</span>
+              <label className="block min-w-0">
+                <span className="mb-1 block text-xs font-medium text-muted">Tema</span>
                 <select
                   aria-label="Tema"
                   value={themeFilter}
@@ -264,8 +291,8 @@ export function RepertoirePiecesSection({
               </label>
             )}
 
-            <label className="min-w-0 col-span-2 md:col-span-1 md:flex-1">
-              <span className="sr-only">Ordenar</span>
+            <label className="block min-w-0">
+              <span className="mb-1 block text-xs font-medium text-muted">Ordenar</span>
               <select
                 aria-label="Ordenar"
                 value={sortFilter}
@@ -280,7 +307,7 @@ export function RepertoirePiecesSection({
               </select>
             </label>
           </div>
-        </div>
+        )}
       </div>
 
       <div

@@ -58,7 +58,7 @@ export function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="font-medium text-text">Conteúdo da organização:</strong> agenda,
-              eventos, repertório, partituras (PDF), anotações em partituras, playlists de leitura e
+              eventos, repertório, partituras (PDF), anotações em partituras, setlists e
               imagens de identidade visual da organização.
             </li>
             <li>

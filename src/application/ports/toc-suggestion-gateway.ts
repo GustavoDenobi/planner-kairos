@@ -1,4 +1,5 @@
 import type { Result } from '@/domain/shared';
+import type { AiSuggestionError } from './score-ai-gateway';
 
 /** Início de lição sugerido pela IA para o sumário de uma partitura. */
 export type SuggestedTocEntry = {
@@ -11,17 +12,8 @@ export type SuggestedTocEntry = {
   targetY: number | null;
 };
 
-export type TocSuggestionError =
-  | 'forbidden'
-  | 'not_found'
-  | 'not_a_pdf'
-  | 'too_large'
-  | 'rate_limited'
-  /** O serviço de IA está sobrecarregado; costuma passar em alguns minutos. */
-  | 'ai_busy'
-  | 'not_configured'
-  | 'not_authenticated'
-  | 'suggestion_failed';
+/** Mesmos erros das demais análises de IA (cotas, permissão, arquivo). */
+export type TocSuggestionError = AiSuggestionError;
 
 export type TocSuggestionGateway = {
   /** Pede à IA as lições de uma partitura em PDF. Não grava nada. */

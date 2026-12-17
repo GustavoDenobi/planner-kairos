@@ -269,7 +269,7 @@ O schema espelha o domínio. Nomes de tabela no plural, `snake_case`, sempre com
 - `admin` / `owner`: escrita no tenant.
 - `profiles`: o próprio usuário lê e atualiza a linha dele (inclui `theme`).
 - `group_invites`: leitura pública só por token válido (RPC ou policy restrita); escrita admin/owner na org.
-- `password_recovery_codes`: escrita/leitura só via service role ou RPC — não expor hash na UI.
+- `password_recovery_codes`: escrita/setlist só via service role ou RPC — não expor hash na UI.
 - Storage: mesmo recorte por `organization_id` no path (`{organizationId}/pieces/...`, `{organizationId}/branding/...`).
 
 Policies detalhadas ficam nas migrations, não na UI.

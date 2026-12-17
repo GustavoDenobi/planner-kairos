@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { sanitizeLoginReturnPath } from '@/application/identity';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { AuthDivider } from '@/ui/components/AuthDivider';
 import { GoogleSignInButton } from '@/ui/components/GoogleSignInButton';
@@ -21,6 +22,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [offlineWithoutSnapshot, setOfflineWithoutSnapshot] = useState(false);
+  const returnPath = sanitizeLoginReturnPath(searchParams.get('voltar'));
 
   useEffect(() => {
     if (searchParams.get('error') === 'oauth_failed') {
@@ -42,7 +44,7 @@ export function LoginPage() {
 
       const slug = snapshot.currentOrgSlug ?? localStorage.getItem(ORG_STORAGE_KEY);
       if (slug) {
-        navigate(`/${slug}/leitura`, { replace: true });
+        navigate(`/${slug}/setlist`, { replace: true });
       } else {
         navigate('/orgs', { replace: true, state: AUTO_ENTER_SINGLE_ORG_STATE });
       }
@@ -68,6 +70,11 @@ export function LoginPage() {
       return;
     }
 
+    if (returnPath) {
+      navigate(returnPath, { replace: true });
+      return;
+    }
+
     navigate('/orgs', { state: AUTO_ENTER_SINGLE_ORG_STATE });
   }
 
@@ -80,7 +87,9 @@ export function LoginPage() {
     }
 
     setIsGoogleSubmitting(true);
-    const result = await identity.signInWithGoogle({ kind: 'login' });
+    const result = await identity.signInWithGoogle(
+      returnPath ? { kind: 'login', returnPath } : { kind: 'login' },
+    );
     if (!result.ok) {
       setIsGoogleSubmitting(false);
       setError(LOGIN_ERROR_MESSAGES.oauthFailed);
@@ -92,7 +101,7 @@ export function LoginPage() {
       <div className="rounded-xl border border-border bg-surface p-6 shadow-sm text-center">
         <h1 className="font-brand text-xl font-bold text-text">Sem conexão</h1>
         <p className="mt-2 text-sm text-muted">
-          Conecte-se à internet para fazer login. Se você já usou o app online e baixou playlists,
+          Conecte-se à internet para fazer login. Se você já usou o app online e baixou setlists,
           abra o app instalado com a conexão ativa uma vez para ativar o modo offline.
         </p>
       </div>

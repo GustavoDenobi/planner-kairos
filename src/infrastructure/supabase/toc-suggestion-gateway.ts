@@ -4,18 +4,7 @@ import type {
   TocSuggestionGateway,
 } from '@/application/ports';
 import { Result } from '@/domain/shared';
-import { supabase } from './client';
-
-const KNOWN_ERRORS: readonly TocSuggestionError[] = [
-  'forbidden',
-  'not_found',
-  'not_a_pdf',
-  'too_large',
-  'rate_limited',
-  'ai_busy',
-  'not_configured',
-  'not_authenticated',
-];
+import { aiErrorFromBody, invokeAiFunction } from './ai-function-client';
 
 function unitOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
@@ -28,8 +17,7 @@ export function mapTocSuggestionResponse(
 ): Result<SuggestedTocEntry[], TocSuggestionError> {
   const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   if (!Array.isArray(record.lessons)) {
-    const code = KNOWN_ERRORS.find((known) => known === record.error) ?? 'suggestion_failed';
-    return Result.fail(code);
+    return Result.fail(aiErrorFromBody(body));
   }
 
   const entries: SuggestedTocEntry[] = [];
@@ -56,47 +44,11 @@ export function mapTocSuggestionResponse(
   return Result.ok(entries);
 }
 
-/** Lê o corpo JSON de uma resposta não-2xx da edge function (FunctionsHttpError.context). */
-async function readErrorBody(error: unknown): Promise<unknown> {
-  const context = (error as { context?: unknown } | null)?.context;
-  if (context instanceof Response) {
-    try {
-      return await context.clone().json();
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-async function invokeSuggestToc(
-  pieceFileId: string,
-): Promise<Result<SuggestedTocEntry[], TocSuggestionError>> {
-  const { data, error } = await supabase.functions.invoke('suggest-toc', {
-    body: { pieceFileId },
-  });
-  if (error) {
-    return mapTocSuggestionResponse(await readErrorBody(error));
-  }
-  return mapTocSuggestionResponse(data);
-}
-
 export function createTocSuggestionGateway(): TocSuggestionGateway {
   return {
     async suggestForFile(pieceFileId) {
       try {
-        const result = await invokeSuggestToc(pieceFileId);
-        if (result.ok || result.error !== 'not_authenticated') {
-          return result;
-        }
-        // Token ainda válido, mas sessão encerrada no servidor: renova e tenta
-        // uma vez. Se a renovação falhar, o supabase-js encerra a sessão local
-        // e o app volta para o login.
-        const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
-        if (refreshError || !refreshed.session) {
-          return result;
-        }
-        return await invokeSuggestToc(pieceFileId);
+        return mapTocSuggestionResponse(await invokeAiFunction('suggest-toc', { pieceFileId }));
       } catch {
         return Result.fail('suggestion_failed');
       }

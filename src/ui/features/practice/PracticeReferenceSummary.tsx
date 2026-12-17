@@ -62,7 +62,12 @@ export function PracticeReferenceSummary({
     if (location.kind === 'toc') {
       locationLabel = `${location.label} (p. ${location.page})`;
     } else if (location.kind === 'point') {
-      locationLabel = `a partir da p. ${location.page}`;
+      locationLabel =
+        location.endPage !== null && location.endPage > location.page
+          ? `p. ${location.page}–${location.endPage}`
+          : location.endPage === location.page
+            ? `p. ${location.page}`
+            : `a partir da p. ${location.page}`;
     }
   }
 

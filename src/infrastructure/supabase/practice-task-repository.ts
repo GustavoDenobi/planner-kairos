@@ -12,7 +12,7 @@ import { supabase } from './client';
 
 const TASK_COLUMNS = `
   id, organization_id, created_by, title, instructions,
-  piece_id, piece_file_id, toc_entry_id, toc_label_snapshot, target_page, target_x, target_y,
+  piece_id, piece_file_id, toc_entry_id, toc_label_snapshot, target_page, target_end_page, target_x, target_y,
   due_at, accept_late_submissions, cadence, starts_on, ends_on, weekdays,
   linked_event_id, closed_at, created_at, updated_at,
   organizations (time_zone),
@@ -31,6 +31,7 @@ type TaskRow = {
   toc_entry_id: string | null;
   toc_label_snapshot: string | null;
   target_page: number | null;
+  target_end_page: number | null;
   target_x: number | null;
   target_y: number | null;
   due_at: string;

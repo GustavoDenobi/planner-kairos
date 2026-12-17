@@ -11,7 +11,7 @@ export type ReaderScorePlaylistNav = {
 type ReaderScoreHeadingProps = {
   pieceTitle: string;
   partLabel?: string | null;
-  fileTitle: string;
+  fileTitle?: string | null;
   segment?: string | null;
   observation?: string | null;
   onTitleClick?: () => void;

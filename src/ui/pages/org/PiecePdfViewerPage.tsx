@@ -23,7 +23,7 @@ import {
 import { resolvePdfDocument, revokePdfObjectUrl } from '@/ui/features/repertoire/pdf-load';
 import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
 import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
-import { OfflineBanner } from '@/ui/features/pwa/OfflineBanner';
+import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
 import {
   OfflineDownloadButton,
 } from '@/ui/features/pwa/OfflineDownloadButton';
@@ -1113,34 +1113,39 @@ export function PiecePdfViewerPage() {
     );
   }
 
+  const scoreHeading = (
+    <ReaderScoreHeading
+      pieceTitle={pieceDetail?.title ?? file.title}
+      partLabel={
+        file.partLinks.length > 0 && parts.length > 0
+          ? formatPartLinks(file.partLinks, parts)
+          : null
+      }
+      fileTitle={file.title}
+      onTitleClick={() => setInfoModalOpen(true)}
+    />
+  );
+
   return (
     <ReaderLayout
       backTo={detailPath}
-      centerContent={
-        <ReaderScoreHeading
-          pieceTitle={pieceDetail?.title ?? file.title}
-          partLabel={
-            file.partLinks.length > 0 && parts.length > 0
-              ? formatPartLinks(file.partLinks, parts)
-              : null
-          }
-          fileTitle={file.title}
-          onTitleClick={() => setInfoModalOpen(true)}
-        />
-      }
-      offlineBanner={<OfflineBanner isCached={isCachedLocally} />}
+      centerContent={scoreHeading}
       headerActions={
-        org && allowFileDownload ? (
-          <OfflineDownloadButton
-            organizationId={org.id}
-            pieceId={pieceId}
-            fileId={fileId}
-          />
-        ) : null
+        <>
+          <OfflineIndicator isCached={isCachedLocally} />
+          {org && allowFileDownload && (
+            <OfflineDownloadButton
+              organizationId={org.id}
+              pieceId={pieceId}
+              fileId={fileId}
+            />
+          )}
+        </>
       }
     >
       <PdfViewer
         key={fileId}
+        fullscreenHeading={scoreHeading}
         url={downloadUrl ?? ''}
         initialPage={initialPage}
         initialTocEditorOpen={searchParams.get(PDF_VIEWER_TOC_EDITOR_PARAM) === 'editar'}

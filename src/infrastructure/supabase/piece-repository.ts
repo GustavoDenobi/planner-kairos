@@ -6,7 +6,7 @@ import { createPieceFileRepository } from './piece-file-repository';
 import { supabase } from './client';
 
 const PIECE_COLUMNS =
-  'id, organization_id, title, category_id, composer, description, notes, aliases, deleted_at, created_at, file_organization, file_access_scope, allow_file_download, audio_access_scope, audio_allow_download, gradual_release_enabled';
+  'id, organization_id, title, category_id, composer, description, notes, aliases, deleted_at, created_at, file_organization, file_access_scope, allow_file_download, audio_access_scope, audio_allow_download, gradual_release_enabled, gradual_release_hide_locked';
 
 const CATEGORY_COLUMNS = 'id, organization_id, name, slug, sort_order, color';
 
@@ -283,6 +283,7 @@ async function buildPieceDetail(
     audio_access_scope: PieceDetail['audioAccessScope'];
     audio_allow_download: boolean | null;
     gradual_release_enabled?: boolean | null;
+    gradual_release_hide_locked?: boolean | null;
   },
   category: PieceCategory,
 ): Promise<PieceDetail> {
@@ -319,6 +320,7 @@ async function buildPieceDetail(
     partLinks: partLinksByPiece.get(pieceRow.id) ?? [],
     gradualRelease: {
       enabled: pieceRow.gradual_release_enabled ?? false,
+      hideLocked: pieceRow.gradual_release_hide_locked ?? false,
     },
   };
 }
