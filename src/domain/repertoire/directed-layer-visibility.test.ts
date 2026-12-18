@@ -3,6 +3,7 @@ import type { AnnotationSetGroup, AnnotationSetMusician } from './annotation-set
 import {
   annotationSetMatchesSourceEventAudience,
   buildDefaultVisibleLayers,
+  isAnnotationLayerVisible,
   matchDirectedAnnotationSetIds,
 } from './directed-layer-visibility';
 import type { ReadingPlaylistSourceEventAudience } from './reading-playlist';
@@ -86,5 +87,20 @@ describe('buildDefaultVisibleLayers', () => {
       section: true,
       directed: { a: false, b: true, c: false },
     });
+  });
+});
+
+describe('isAnnotationLayerVisible', () => {
+  it('keeps only annotations from visible layers', () => {
+    const layers = { personal: true, section: false, directed: { 'set-1': true } };
+    const visible = (
+      layer: 'personal' | 'section' | 'directed',
+      annotationSetId: string | null = null,
+    ) => isAnnotationLayerVisible({ layer, sectionId: null, annotationSetId }, layers);
+    expect(visible('personal')).toBe(true);
+    expect(visible('section')).toBe(false);
+    expect(visible('directed', 'set-1')).toBe(true);
+    expect(visible('directed', 'set-2')).toBe(false);
+    expect(visible('directed')).toBe(false);
   });
 });

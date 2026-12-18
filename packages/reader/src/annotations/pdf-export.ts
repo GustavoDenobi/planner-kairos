@@ -7,7 +7,6 @@ import type {
   TextGeometry,
 } from '../format';
 import { ANNOTATION_COLORS, resolveAnnotationAppearance, resolveCoverColor } from '../format';
-import { isAnnotationLayerVisible, type VisibleLayers } from './AnnotationOverlay';
 import { resolveAnnotationTextFontFamily } from '../geometry';
 import { buildHighlightBrushRects } from '../geometry';
 import { penStrokePath } from '../geometry';
@@ -32,14 +31,6 @@ const TEXT_RASTER_MAX_DIMENSION = 8192;
 const NOTE_ICON_SIZE = 18;
 /** Annotation flags: Print | NoZoom | NoRotate. */
 const NOTE_ANNOTATION_FLAGS = 4 | 8 | 16;
-
-/** Annotations from layers the reader currently shows, across all pages. */
-export function selectVisibleAnnotations<T extends ScoreAnnotation>(
-  annotations: readonly T[],
-  visibleLayers: VisibleLayers,
-): T[] {
-  return annotations.filter((annotation) => isAnnotationLayerVisible(annotation, visibleLayers));
-}
 
 /**
  * Same frame pdf.js uses for its default viewport: crop box, rotated by the page's /Rotate.

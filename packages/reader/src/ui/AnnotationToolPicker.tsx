@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import type { AnnotationEditTool } from '@kairos/reader/annotations';
+import type { AnnotationEditTool } from '../annotations';
 import {
   IconCover,
   IconEraser,
@@ -7,7 +7,7 @@ import {
   IconNote,
   IconPen,
   IconTextSize,
-} from '@/ui/components/icons';
+} from './icons';
 
 type AnnotationDrawMode = AnnotationEditTool;
 

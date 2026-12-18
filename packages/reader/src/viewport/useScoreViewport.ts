@@ -28,6 +28,9 @@ import {
 import { usePdfViewportGestures } from "./usePdfViewportGestures";
 import { usePdfVisiblePages } from "./usePdfVisiblePages";
 
+/** Distância do topo da tela até o ponto, em `goToPoint` alinhado ao topo. */
+const POINT_TOP_OFFSET_PX = 50;
+
 export type PageTransition = {
   /** Anima a troca de página (só no modo horizontal). */
   shouldAnimate: boolean;
@@ -622,6 +625,43 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     [resetPan],
   );
 
+  /**
+   * Vai direto para um ponto da página. No vertical rola até ele, deixando-o
+   * perto do topo ou no meio da tela; sem ponto, usa o centro da página.
+   */
+  const goToPoint = useCallback(
+    (
+      targetPage: number,
+      point: { x?: number | null; y?: number | null },
+      align: "top" | "center" = "center",
+    ) => {
+      const page = Math.min(Math.max(1, targetPage), numPages);
+      jumpToPage(page);
+      if (navigation === "horizontal") {
+        return;
+      }
+      requestAnimationFrame(() => {
+        const container = scrollRef.current;
+        const pageEl = container?.querySelector<HTMLElement>(
+          `[data-page-number="${page}"]`,
+        );
+        if (!container || !pageEl) {
+          return;
+        }
+        const offsetY = pageEl.offsetHeight * (point.y ?? 0.5);
+        const offsetX = pageEl.offsetWidth * (point.x ?? 0.5);
+        const topGap =
+          align === "top" ? POINT_TOP_OFFSET_PX : container.clientHeight / 2;
+        container.scrollTop = Math.max(0, pageEl.offsetTop + offsetY - topGap);
+        container.scrollLeft = Math.max(
+          0,
+          pageEl.offsetLeft + offsetX - container.clientWidth / 2,
+        );
+      });
+    },
+    [jumpToPage, navigation, numPages],
+  );
+
   /** Página de entrada de um documento recém-aberto, com a animação de chegada. */
   const enterDocument = useCallback(
     (page: number, entryDirection?: "next" | "prev") => {
@@ -688,6 +728,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     stepPage,
     goToPage,
     jumpToPage,
+    goToPoint,
     enterDocument,
   };
 }

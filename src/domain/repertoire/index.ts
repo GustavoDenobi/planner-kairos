@@ -184,6 +184,7 @@ export type { DefaultVisibleLayers } from './directed-layer-visibility';
 export {
   annotationSetMatchesSourceEventAudience,
   buildDefaultVisibleLayers,
+  isAnnotationLayerVisible,
   matchDirectedAnnotationSetIds,
 } from './directed-layer-visibility';
 export type {

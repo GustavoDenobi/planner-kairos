@@ -1,4 +1,4 @@
-import { isPdfColorMode, type PdfColorMode } from "./pdf-color-mode";
+import { isPdfColorMode, type PdfColorMode } from "@kairos/reader/ui/color-mode";
 import { clampPartTransposeSemitones } from "@/domain/ensemble";
 import {
   DEFAULT_TUNER_REFERENCE_A4_HZ,
@@ -385,16 +385,4 @@ export function saveAnnotationToolPreferences(
       textFontFamily: normalizeTextFontFamily(merged.textFontFamily),
     },
   });
-}
-
-export function loadDetectContentPreference(userId: string): boolean {
-  return loadPdfReaderPreferences(userId).detectContent !== false;
-}
-
-export function saveDetectContentPreference(
-  userId: string,
-  detectContent: boolean,
-): void {
-  const current = loadPdfReaderPreferences(userId);
-  savePdfReaderPreferences(userId, { ...current, detectContent });
 }

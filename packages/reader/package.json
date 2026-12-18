@@ -12,7 +12,12 @@
     "./annotations": "./src/annotations/index.ts",
     "./fonts": "./src/fonts/index.ts",
     "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts",
-    "./viewport": "./src/viewport/index.ts"
+    "./viewport": "./src/viewport/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./ui/color-mode": "./src/ui/pdf-color-mode.ts",
+    "./ui/floating-panel-position": "./src/ui/floating-panel-position.ts",
+    "./ui/load-progress": "./src/ui/load-progress.ts",
+    "./ui/reader.css": "./src/ui/reader.css"
   },
   "peerDependencies": {
     "pdf-lib": "^1.17.1",

@@ -1,8 +1,8 @@
 import {
   highlightBrushPreviewPixels,
   penStrokePreviewPixels,
-} from '@kairos/reader/geometry';
-import type { AnnotationToolKind } from '@/ui/features/repertoire/AnnotationToolOptions';
+} from '../geometry';
+import type { AnnotationToolKind } from './AnnotationToolOptions';
 
 type AnnotationBrushPreviewProps = {
   tool: AnnotationToolKind;

@@ -9,9 +9,9 @@ import {
   resolveCoverColor,
   resolvePresetVisualStroke,
   type StrokeWidthRange,
-} from '@/domain/repertoire';
-import { AnnotationBrushPreview } from '@/ui/features/repertoire/AnnotationBrushPreview';
-import type { CoverDrawMode, HighlightStrokeMode } from '@kairos/reader/geometry';
+} from '../format';
+import { AnnotationBrushPreview } from './AnnotationBrushPreview';
+import type { CoverDrawMode, HighlightStrokeMode } from '../geometry';
 
 const DRAW_MODE_CYCLE: HighlightStrokeMode[] = ['free', 'horizontal', 'vertical', 'rect'];
 

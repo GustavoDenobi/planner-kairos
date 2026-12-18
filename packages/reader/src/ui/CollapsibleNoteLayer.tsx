@@ -1,14 +1,12 @@
-import { useRef, type PointerEvent } from 'react';
-import type { NoteGeometry, NormalizedPoint, PdfAnnotation } from '@/domain/repertoire';
-import { ANNOTATION_COLORS } from '@/domain/repertoire';
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
-import { IconNote, IconPencil, IconX } from '@/ui/components/icons';
+import { useRef, type PointerEvent, type ReactNode } from 'react';
+import type { NoteGeometry, NormalizedPoint, ScoreAnnotation } from '../format';
+import { ANNOTATION_COLORS } from '../format';
+import { IconNote, IconPencil, IconX } from './icons';
 import {
-  annotationLayerOpacity,
+  annotationFocusOpacity,
   filterPageAnnotations,
-  type AnnotationEditingFocus,
-  type VisibleLayers,
-} from '@kairos/reader/annotations';
+  type AnnotationPredicate,
+} from '../annotations';
 
 export type NoteDisplayOffset = {
   dx: number;
@@ -27,26 +25,28 @@ type DragState = {
   persist: boolean;
 };
 
-type CollapsibleNoteLayerProps = {
+type CollapsibleNoteLayerProps<T extends ScoreAnnotation> = {
   pageNumber: number;
-  annotations: PdfAnnotation[];
-  visibleLayers: VisibleLayers;
-  editingFocus: AnnotationEditingFocus | null;
+  annotations: T[];
+  isVisible: AnnotationPredicate;
+  isInEditFocus: AnnotationPredicate | null;
   expandedNoteIds: ReadonlySet<string>;
   focusedNoteId: string | null;
   displayOffsets: Record<string, NoteDisplayOffset>;
   isAnnotating: boolean;
   editingNoteId: string | null;
   interactionBlocksNotes: boolean;
-  canEditNote: (annotation: PdfAnnotation) => boolean;
+  canEditNote: (annotation: T) => boolean;
   onToggleExpanded: (annotationId: string) => void;
   onFocus: (annotationId: string) => void;
-  onEdit: (annotation: PdfAnnotation) => void;
+  onEdit: (annotation: T) => void;
   onNoteMove: (annotationId: string, point: NormalizedPoint, options: { persist: boolean }) => void;
   onNoteDragEnd: (annotationId: string, persist: boolean) => void;
+  /** Como mostrar o texto da nota (ex.: markdown); sem isso, texto simples. */
+  renderNoteBody?: (body: string) => ReactNode;
 };
 
-function isNoteGeometry(geometry: PdfAnnotation['geometry']): geometry is NoteGeometry {
+function isNoteGeometry(geometry: ScoreAnnotation['geometry']): geometry is NoteGeometry {
   return 'body' in geometry && !('content' in geometry);
 }
 
@@ -58,11 +58,11 @@ function noteTitle(geometry: NoteGeometry): string {
   return geometry.title?.trim() ?? '';
 }
 
-export function CollapsibleNoteLayer({
+export function CollapsibleNoteLayer<T extends ScoreAnnotation>({
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   expandedNoteIds,
   focusedNoteId,
   displayOffsets,
@@ -75,15 +75,16 @@ export function CollapsibleNoteLayer({
   onEdit,
   onNoteMove,
   onNoteDragEnd,
-}: CollapsibleNoteLayerProps) {
+  renderNoteBody,
+}: CollapsibleNoteLayerProps<T>) {
   const layerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
 
-  const notes = filterPageAnnotations(annotations, pageNumber, visibleLayers).filter(
+  const notes = filterPageAnnotations(annotations, pageNumber, isVisible).filter(
     (annotation) => annotation.type === 'note' && isNoteGeometry(annotation.geometry),
   );
 
-  function displayPoint(annotation: PdfAnnotation, geometry: NoteGeometry): NormalizedPoint {
+  function displayPoint(annotation: T, geometry: NoteGeometry): NormalizedPoint {
     const offset = displayOffsets[annotation.id];
     return {
       x: clampUnit(geometry.x + (offset?.dx ?? 0)),
@@ -93,7 +94,7 @@ export function CollapsibleNoteLayer({
 
   function beginDrag(
     event: PointerEvent<HTMLElement>,
-    annotation: PdfAnnotation,
+    annotation: T,
     geometry: NoteGeometry,
   ) {
     if (editingNoteId === annotation.id || interactionBlocksNotes) {
@@ -174,7 +175,7 @@ export function CollapsibleNoteLayer({
         const point = displayPoint(annotation, geometry);
         const expanded = expandedNoteIds.has(annotation.id);
         const accent = ANNOTATION_COLORS[annotation.layer];
-        const opacity = annotationLayerOpacity(annotation, editingFocus);
+        const opacity = annotationFocusOpacity(annotation, isInEditFocus);
         const zIndex = focusedNoteId === annotation.id ? 30 : 10;
         const showEdit = canEditNote(annotation);
         const title = noteTitle(geometry);
@@ -236,7 +237,11 @@ export function CollapsibleNoteLayer({
                 </div>
                 <div className="max-h-48 overflow-auto px-2 py-1.5">
                   {geometry.body.trim() ? (
-                    <MarkdownContent markdown={geometry.body} compact />
+                    renderNoteBody ? (
+                      renderNoteBody(geometry.body)
+                    ) : (
+                      <p className="whitespace-pre-wrap text-xs text-text">{geometry.body}</p>
+                    )
                   ) : (
                     <p className="text-xs text-muted">Sem conteúdo.</p>
                   )}

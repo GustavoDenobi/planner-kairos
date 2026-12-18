@@ -71,11 +71,11 @@ import {
 
 } from '@/ui/features/repertoire/playlist-reader-item-cache';
 
-import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
+import { ReaderLoadProgress } from '@kairos/reader/ui/load-progress';
 
 import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenErrorPanel';
 
-import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
+import { useHybridLoadProgress } from '@kairos/reader/ui/load-progress';
 
 import { useGoBack } from '@/ui/hooks/useGoBack';
 

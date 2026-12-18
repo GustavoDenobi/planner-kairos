@@ -2,15 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH,
-} from '@/domain/repertoire';
-import { IconTrash } from '@/ui/components/icons';
+} from '../format';
+import { IconTrash } from './icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,
-} from '@/ui/features/repertoire/floating-panel-position';
+} from './floating-panel-position';
 
-import type { NoteAnnotationEditSession } from '@kairos/reader/annotations';
-export type { NoteAnnotationEditSession };
+import type { NoteAnnotationEditSession } from '../annotations';
 
 type NoteAnnotationEditorProps = {
   session: NoteAnnotationEditSession;

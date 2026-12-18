@@ -1,11 +1,4 @@
-import type { SuggestedTocEntry } from "@/application/ports";
 import {
-  PDF_PAGE_CANVAS_MAX_PIXELS,
-  cappedCanvasPixelRatio,
-} from "@kairos/reader/geometry";
-import {
-  Fragment,
-  memo,
   useCallback,
   useContext,
   useEffect,
@@ -14,242 +7,106 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import * as pdfjs from "pdfjs-dist";
+import type * as pdfjs from "pdfjs-dist";
+import { toNormalizedCoords } from "@kairos/reader/geometry";
+import {
+  isNextPageKey,
+  isPrevPageKey,
+  readerIconButtonClass,
+  readerMoreOptionClass,
+  ScoreReader,
+  useScoreReader,
+} from "@kairos/reader/ui";
+import type { SuggestedTocEntry } from "@/application/ports";
+import {
+  lockedPagesForFile,
+  lockedTocEntryIds,
+  type CreatePdfAnnotationInput,
+  type CreatePdfNavigationShortcutInput,
+  type CreatePieceFileTocEntryInput,
+  type LessonGate,
+  type NormalizedPoint,
+  type PdfAnnotation,
+  type PdfNavigationShortcut,
+  type PieceFilePartLink,
+  type PieceFileTocEntry,
+  type UpdatePdfAnnotationInput,
+  type UpdatePdfNavigationShortcutInput,
+  type UpdatePieceFileTocEntryInput,
+} from "@/domain/repertoire";
+import { useLoadingBar } from "@/ui/app/loading-bar/useLoadingBar";
+import { BackButton } from "@/ui/components/BackButton";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconGauge,
+  IconLock,
+  IconMetronome,
+  IconMic,
+  IconMusic,
+  IconPlaylist,
+  IconReturn,
+} from "@/ui/components/icons";
+import { MarkdownContent } from "@/ui/components/MarkdownContent";
+import { AnnotationLayerVisibilityDropdown } from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
+import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
 import {
   downloadPdfBytes,
   isShareCancellation,
   sharePdfBytes,
 } from "@/ui/features/repertoire/pdf-delivery";
+import { printPdfBytes } from "@/ui/features/repertoire/pdf-load";
 import {
-  openPdfDocument,
-  printPdfBytes,
-  wirePdfDownloadProgress,
-} from "@/ui/features/repertoire/pdf-load";
-import {
-  buildAnnotatedPdf,
-  selectVisibleAnnotations,
-} from "@kairos/reader/annotations";
-import { ReaderLoadProgress } from "@/ui/features/repertoire/ReaderLoadProgress";
-import { useHybridLoadProgress } from "@/ui/features/repertoire/useHybridLoadProgress";
-import { useScreenWakeLock } from "@/ui/features/repertoire/useScreenWakeLock";
-import type {
-  AnnotationLayer,
-  CreatePdfAnnotationInput,
-  CreatePdfNavigationShortcutInput,
-  HighlightGeometry,
-  NormalizedPoint,
-  PdfAnnotation,
-  PdfNavigationShortcut,
-  PieceFilePartLink,
-  PieceFileTocEntry,
-  CreatePieceFileTocEntryInput,
-  UpdatePieceFileTocEntryInput,
-  StrokeGeometry,
-  TextFontFamily,
-  UpdatePdfAnnotationInput,
-  UpdatePdfNavigationShortcutInput,
-} from "@/domain/repertoire";
-import { buildDefaultVisibleLayers } from "@/domain/repertoire";
-import {
-  lockedPagesForFile,
-  lockedTocEntryIds,
-  type LessonGate,
-} from "@/domain/repertoire";
-import { useLoadingBar } from "@/ui/app/loading-bar/useLoadingBar";
-import { ReaderScoreHeading } from "@/ui/features/repertoire/ReaderScoreHeading";
-import { Modal } from "@/ui/components/Modal";
-import {
-  IconArrowUpDown,
-  IconChevronLeft,
-  IconChevronRight,
-  IconMaximize,
-  IconGauge,
-  IconMetronome,
-  IconMic,
-  IconMoreVertical,
-  IconMinimize,
-  IconPlaylist,
-  IconMusic,
-  IconReturn,
-  IconAlertTriangle,
-  IconCheck,
-  IconLoader,
-  IconLock,
-  IconUndo,
-  IconZoomIn,
-} from "@/ui/components/icons";
-import {
-  PdfColorModeDropdown,
-  PdfColorModeFilters,
-} from "./PdfColorModeDropdown";
-import {
-  PDF_COLOR_MODE_META,
-  pdfPageFilterStyle,
-  type PdfColorMode,
-} from "./pdf-color-mode";
-import {
-  ANNOTATION_LAYER_Z_INDEX,
-  AnnotationCoverLayer,
-  AnnotationHighlightLayer,
-  AnnotationInteractionLayer,
-  AnnotationLaserLayer,
-  AnnotationPenLayer,
-  AnnotationTextLayer,
-  isAnnotationLayerVisible,
-  type AnnotationEditingFocus,
-  type AnnotationEditTool,
-  type AnnotationInteractionMode,
-  type LaserStroke,
-  type VisibleLayers,
-  useAnnotationTools,
-  type ScoreDraftBase,
-} from "@kairos/reader/annotations";
-import { AnnotationToolOptions } from "@/ui/features/repertoire/AnnotationToolOptions";
-import { CollapsibleNoteLayer } from "@/ui/features/repertoire/CollapsibleNoteLayer";
-import {
-  NoteAnnotationEditor,
-  type NoteAnnotationEditSession,
-} from "@/ui/features/repertoire/NoteAnnotationEditor";
-import { AnnotationToolPicker } from "@/ui/features/repertoire/AnnotationToolPicker";
-import {
-  AnnotationLayerVisibilityDropdown,
-  type LayerVisibilityOption,
-} from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
-import {
-  isDraftAnnotationId,
-  toNormalizedCoords,
-} from "@kairos/reader/geometry";
-import type {
-  CoverDrawMode,
-  HighlightStrokeMode,
-} from "@kairos/reader/geometry";
-import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
-import { TocEntryOverlay } from "@/ui/features/repertoire/TocEntryOverlay";
+  loadNavigationShortcutsVisible,
+  saveNavigationShortcutsVisible,
+} from "@/ui/features/repertoire/pdf-reader-preference-storage";
+import { PdfViewerChromeContext } from "@/ui/features/repertoire/pdf-viewer-chrome-context";
 import {
   PdfNavigationShortcutEditor,
   type ShortcutPickRequest,
   type ShortcutPickResult,
 } from "@/ui/features/repertoire/PdfNavigationShortcutEditor";
 import {
-  PieceFileTocEditor,
-  PieceFileTocPanel,
-  type TocPickResult,
-} from "@/ui/features/repertoire/PieceFileTocEditor";
-import {
-  loadAnnotationToolPreferences,
-  loadNavigationShortcutsVisible,
-  loadPdfReaderPreferences,
-  loadTunerTransposePreferences,
-  saveAnnotationToolPreferences,
-  saveNavigationShortcutsVisible,
-  savePdfReaderPreferences,
-  saveTunerTransposePreferences,
-  type AnnotationToolPreferences,
-  type PdfNavigationMode,
-  loadDetectContentPreference,
-  saveDetectContentPreference,
-} from "@/ui/features/repertoire/pdf-reader-preference-storage";
-import {
-  MAX_PDF_SCALE,
-  MIN_PDF_SCALE,
-} from "@kairos/reader/geometry";
-import {
-  getBasePageLayout,
-  scalePageLayout,
-  type PageLayoutSize,
-} from "@kairos/reader/render";
-import {
-  annotationsBoundsRect,
-  cropForPage,
-  FULL_PAGE_RECT,
-  type PageContentRect,
-} from "@kairos/reader/render";
-import {
-  getCachedPageRender,
-  storeCachedPageRender,
-} from "@kairos/reader/render";
-import { useScoreViewport } from "@kairos/reader/viewport";
-import {
-  useAnnotationSession,
-  type AnnotationSaveProgress,
-} from "@kairos/reader/annotations";
-import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";
-import {
-  PdfViewerTranspositionModal,
-  type PdfViewerTransposePartOption,
-} from "@/ui/features/repertoire/PdfViewerTranspositionModal";
-import { inferDefaultTunerTransposeFromFilePartLinks } from "@/ui/features/repertoire/transpose-part-options";
-import {
-  PdfViewerRecorderBar,
-  type PdfViewerRecordingContext,
-} from "@/ui/features/repertoire/PdfViewerRecorderBar";
-import { PdfViewerTunerBar } from "@/ui/features/repertoire/PdfViewerTunerBar";
-import { PdfViewerChromeContext } from "@/ui/features/repertoire/pdf-viewer-chrome-context";
-import { ReaderCloseContext } from "@/ui/layouts/reader-close-context";
-import { BackButton } from "@/ui/components/BackButton";
-import { useStudyRecordingSession } from "@/ui/features/study-tools/recording-session/recording-session-context";
-import {
-  clampPartTransposeSemitones,
-  formatTransposeKeyWithSemitones,
-  transposeKeyPitchClass,
-} from "@/domain/ensemble";
-import {
-  DEFAULT_TUNER_REFERENCE_A4_HZ,
-  type TunerReferenceA4Hz,
-} from "@/ui/features/repertoire/tuner-reference-a4";
-import { PdfViewerPageNavBar } from "@/ui/features/repertoire/PdfViewerPageNavBar";
-import {
   PdfReaderInfoModal,
   type PdfReaderPartInfo,
   type PdfReaderPieceInfo,
 } from "@/ui/features/repertoire/PdfReaderInfoModal";
+import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";
 import {
-  TextAnnotationEditor,
-  type TextAnnotationEditSession,
-} from "@/ui/features/repertoire/TextAnnotationEditor";
+  PdfViewerRecorderBar,
+  type PdfViewerRecordingContext,
+} from "@/ui/features/repertoire/PdfViewerRecorderBar";
+import {
+  PdfViewerTranspositionModal,
+  type PdfViewerTransposePartOption,
+} from "@/ui/features/repertoire/PdfViewerTranspositionModal";
+import { PdfViewerTunerBar } from "@/ui/features/repertoire/PdfViewerTunerBar";
+import {
+  PieceFileTocEditor,
+  PieceFileTocPanel,
+  type TocPickResult,
+} from "@/ui/features/repertoire/PieceFileTocEditor";
+import { ReaderScoreHeading } from "@/ui/features/repertoire/ReaderScoreHeading";
+import { TocEntryOverlay } from "@/ui/features/repertoire/TocEntryOverlay";
+import {
+  useReaderAnnotationLayers,
+  type DirectedSetOption,
+  type SectionLeadOption,
+} from "@/ui/features/repertoire/useReaderAnnotationLayers";
+import { useReaderPreferenceAdapters } from "@/ui/features/repertoire/useReaderPreferenceAdapters";
+import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransposition";
+import { useStudyRecordingSession } from "@/ui/features/study-tools/recording-session/recording-session-context";
+import { ReaderCloseContext } from "@/ui/layouts/reader-close-context";
 
-const SWIPE_THRESHOLD_PX = 48;
-const SHORTCUT_TARGET_TOP_OFFSET_PX = 50;
 const SHORTCUT_TARGET_PULSE_MS = 2100;
-const PAGE_NAV_BAR_BOTTOM_ZONE_RATIO = 0.5;
+const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
+const EMPTY_LOCKED_TOC_IDS: ReadonlySet<string> = new Set();
 
-function isInteractivePointerTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        "button, select, input, textarea, a, [role='button'], [contenteditable='true']",
-      ),
-    )
-  );
-}
+const renderNoteBody = (body: string) => (
+  <MarkdownContent markdown={body} compact />
+);
 
-function isNextPageKey(key: string): boolean {
-  return key === "ArrowRight" || key === "PageDown" || key === "ArrowDown";
-}
-
-function isPrevPageKey(key: string): boolean {
-  return key === "ArrowLeft" || key === "PageUp" || key === "ArrowUp";
-}
-
-export type SectionLeadOption = {
-  id: string;
-  name: string;
-  groupName: string;
-};
-
-function formatSectionLeadLabel(lead: SectionLeadOption): string {
-  return `${lead.groupName} - ${lead.name}`;
-}
-
-export type DirectedSetOption = {
-  id: string;
-  label: string;
-  authorLabel?: string;
-  canEdit: boolean;
-  /** Camada compatível com a audiência da aula (playlist de evento). */
-  matchesLessonAudience?: boolean;
-};
+export type { DirectedSetOption, SectionLeadOption };
 
 export type PdfViewerPlaylistContext = {
   name: string;
@@ -405,528 +262,6 @@ type PdfViewerProps = {
 
 export type { PdfViewerTransposePartOption };
 
-type PdfPageFrameProps = {
-  /** Page blends into the viewer: no shadow, background matches the page. */
-  continuous?: boolean;
-  pdf: pdfjs.PDFDocumentProxy;
-  pageNumber: number;
-  scale: number;
-  layoutSize: PageLayoutSize;
-  inverted: boolean;
-  colorMode: PdfColorMode;
-  annotations: PdfAnnotation[];
-  interactionMode: AnnotationInteractionMode;
-  visibleLayers: VisibleLayers;
-  editingFocus: AnnotationEditingFocus | null;
-  penColor: string;
-  highlightColor: string;
-  penStrokeWidth: number;
-  highlightStrokeWidth: number;
-  highlightStrokeMode: HighlightStrokeMode;
-  coverStrokeWidth: number;
-  coverDrawMode: CoverDrawMode;
-  laserStrokes: LaserStroke[];
-  laserColor: string;
-  laserStrokeWidth: number;
-  readOnly: boolean;
-  canEraseAnnotation: (annotation: PdfAnnotation) => boolean;
-  onStrokeComplete: (pageNumber: number, geometry: StrokeGeometry) => void;
-  onHighlightComplete: (pageNumber: number, geometry: StrokeGeometry) => void;
-  onHighlightRectComplete: (
-    pageNumber: number,
-    geometry: HighlightGeometry,
-  ) => void;
-  onCoverComplete: (pageNumber: number, geometry: StrokeGeometry) => void;
-  onCoverRectComplete: (
-    pageNumber: number,
-    geometry: HighlightGeometry,
-  ) => void;
-  onLaserStrokeComplete: (pageNumber: number, geometry: StrokeGeometry) => void;
-  onEraseAnnotation: (annotationId: string) => void;
-  onTextPlace: (pageNumber: number, point: NormalizedPoint) => void;
-  onTextSelect: (annotation: PdfAnnotation) => void;
-  onTextMove: (annotationId: string, point: NormalizedPoint) => void;
-  onTextDragComplete: (annotationId: string) => void;
-  textEditSession: TextAnnotationEditSession | null;
-  onTextEditCommit: (session: TextAnnotationEditSession) => void;
-  onTextEditCancel: () => void;
-  onTextEditDelete?: () => void;
-  onTextEditClone: (session: TextAnnotationEditSession) => void;
-  onTextEditorStylePreferenceChange: (prefs: {
-    textPresetId: string;
-    textFontSize: number;
-    textFontFamily: TextFontFamily;
-  }) => void;
-  isAnnotating: boolean;
-  expandedNoteIds: ReadonlySet<string>;
-  focusedNoteId: string | null;
-  noteDisplayOffsets: Record<string, { dx: number; dy: number }>;
-  noteEditSession: NoteAnnotationEditSession | null;
-  onToggleNoteExpanded: (annotationId: string) => void;
-  onFocusNote: (annotationId: string) => void;
-  onEditNote: (annotation: PdfAnnotation) => void;
-  onNoteMove: (
-    annotationId: string,
-    point: NormalizedPoint,
-    options: { persist: boolean },
-  ) => void;
-  onNoteDragEnd: (annotationId: string, persist: boolean) => void;
-  onNotePlace: (pageNumber: number, point: NormalizedPoint) => void;
-  onNoteEditCommit: (session: NoteAnnotationEditSession) => void;
-  onNoteEditCancel: () => void;
-  onNoteEditDelete?: () => void;
-  gesturesActive: boolean;
-  navigationShortcuts: PdfNavigationShortcut[];
-  onNavigationShortcutPress: (shortcut: PdfNavigationShortcut) => void;
-  navigationShortcutsVisible: boolean;
-  pulsingShortcutId: string | null;
-  shortcutPulseToken: number;
-  tocEntries: PieceFileTocEntry[];
-  showTocOverlay: boolean;
-  onTocEntryPress?: (entry: PieceFileTocEntry) => void;
-  shortcutPickRequest: ShortcutPickRequest;
-  tocPickActive: boolean;
-  onShortcutPageTap: (pageNumber: number, point: NormalizedPoint) => void;
-  registerEditorFlush: (flush: () => void) => () => void;
-};
-
-function PdfPageFrameComponent({
-  continuous = false,
-  pdf,
-  pageNumber,
-  scale,
-  layoutSize,
-  inverted,
-  colorMode,
-  annotations,
-  interactionMode,
-  visibleLayers,
-  editingFocus,
-  penColor,
-  highlightColor,
-  penStrokeWidth,
-  highlightStrokeWidth,
-  highlightStrokeMode,
-  coverStrokeWidth,
-  coverDrawMode,
-  laserStrokes,
-  laserColor,
-  laserStrokeWidth,
-  readOnly,
-  canEraseAnnotation,
-  onStrokeComplete,
-  onHighlightComplete,
-  onHighlightRectComplete,
-  onCoverComplete,
-  onCoverRectComplete,
-  onLaserStrokeComplete,
-  onEraseAnnotation,
-  onTextPlace,
-  onTextSelect,
-  onTextMove,
-  onTextDragComplete,
-  textEditSession,
-  onTextEditCommit,
-  onTextEditCancel,
-  onTextEditDelete,
-  onTextEditClone,
-  onTextEditorStylePreferenceChange,
-  isAnnotating,
-  expandedNoteIds,
-  focusedNoteId,
-  noteDisplayOffsets,
-  noteEditSession,
-  onToggleNoteExpanded,
-  onFocusNote,
-  onEditNote,
-  onNoteMove,
-  onNoteDragEnd,
-  onNotePlace,
-  onNoteEditCommit,
-  onNoteEditCancel,
-  onNoteEditDelete,
-  gesturesActive,
-  navigationShortcuts,
-  onNavigationShortcutPress,
-  navigationShortcutsVisible,
-  pulsingShortcutId,
-  shortcutPulseToken,
-  tocEntries,
-  showTocOverlay,
-  onTocEntryPress,
-  shortcutPickRequest,
-  tocPickActive,
-  onShortcutPageTap,
-  registerEditorFlush,
-}: PdfPageFrameProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [draftStroke, setDraftStroke] = useState<NormalizedPoint[] | null>(
-    null,
-  );
-  const [draftRect, setDraftRect] = useState<HighlightGeometry | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let renderTask: pdfjs.RenderTask | null = null;
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    // Render the backing bitmap at device resolution so HiDPI screens stay sharp;
-    // the CSS size stays at layoutSize.
-    const pixelRatio = cappedCanvasPixelRatio(
-      layoutSize.width,
-      layoutSize.height,
-      Math.min(window.devicePixelRatio || 1, 3),
-      PDF_PAGE_CANVAS_MAX_PIXELS,
-    );
-    const pixelScale = scale * pixelRatio;
-    const cached = getCachedPageRender(pdf, pageNumber, pixelScale);
-    if (cached) {
-      canvas.width = cached.width;
-      canvas.height = cached.height;
-      const context = canvas.getContext("2d");
-      context?.drawImage(cached, 0, 0);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    canvas.width = Math.round(layoutSize.width * pixelRatio);
-    canvas.height = Math.round(layoutSize.height * pixelRatio);
-
-    pdf.getPage(pageNumber).then((page) => {
-      if (cancelled) {
-        return;
-      }
-
-      const viewport = page.getViewport({ scale: pixelScale });
-      const activeCanvas = canvasRef.current;
-      if (!activeCanvas) {
-        return;
-      }
-
-      activeCanvas.width = viewport.width;
-      activeCanvas.height = viewport.height;
-
-      const context = activeCanvas.getContext("2d");
-      if (!context) {
-        return;
-      }
-
-      renderTask = page.render({
-        canvasContext: context,
-        viewport,
-        canvas: activeCanvas,
-      });
-      return renderTask.promise.then(() => {
-        if (!cancelled && canvasRef.current) {
-          storeCachedPageRender(pdf, pageNumber, pixelScale, canvasRef.current);
-        }
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      renderTask?.cancel();
-    };
-  }, [pdf, pageNumber, scale, layoutSize.height, layoutSize.width]);
-
-  const handleStrokeComplete = useCallback(
-    (geometry: StrokeGeometry) => {
-      onStrokeComplete(pageNumber, geometry);
-    },
-    [onStrokeComplete, pageNumber],
-  );
-
-  const handleHighlightComplete = useCallback(
-    (geometry: StrokeGeometry) => {
-      onHighlightComplete(pageNumber, geometry);
-    },
-    [onHighlightComplete, pageNumber],
-  );
-
-  const handleHighlightRectComplete = useCallback(
-    (geometry: HighlightGeometry) => {
-      onHighlightRectComplete(pageNumber, geometry);
-    },
-    [onHighlightRectComplete, pageNumber],
-  );
-
-  const handleCoverComplete = useCallback(
-    (geometry: StrokeGeometry) => {
-      onCoverComplete(pageNumber, geometry);
-    },
-    [onCoverComplete, pageNumber],
-  );
-
-  const handleCoverRectComplete = useCallback(
-    (geometry: HighlightGeometry) => {
-      onCoverRectComplete(pageNumber, geometry);
-    },
-    [onCoverRectComplete, pageNumber],
-  );
-
-  const handleLaserStrokeComplete = useCallback(
-    (geometry: StrokeGeometry) => {
-      onLaserStrokeComplete(pageNumber, geometry);
-    },
-    [onLaserStrokeComplete, pageNumber],
-  );
-
-  const handleTextPlace = useCallback(
-    (point: NormalizedPoint) => {
-      onTextPlace(pageNumber, point);
-    },
-    [onTextPlace, pageNumber],
-  );
-
-  const handleNotePlace = useCallback(
-    (point: NormalizedPoint) => {
-      onNotePlace(pageNumber, point);
-    },
-    [onNotePlace, pageNumber],
-  );
-
-  const pageAspectRatio = layoutSize.width / layoutSize.height;
-  const pageTextEditSession =
-    textEditSession && textEditSession.pageNumber === pageNumber
-      ? textEditSession
-      : null;
-  const textEditAnnotation =
-    pageTextEditSession?.editingId != null
-      ? annotations.find(
-          (annotation) => annotation.id === pageTextEditSession.editingId,
-        )
-      : undefined;
-  const canDeleteTextEdit =
-    textEditAnnotation != null && canEraseAnnotation(textEditAnnotation);
-
-  return (
-    <div
-      className="relative h-full w-full"
-      style={{
-        width: layoutSize.width,
-        height: layoutSize.height,
-      }}
-    >
-      <div
-        className={`relative h-full w-full ${inverted ? "invert" : ""}`}
-        style={pdfPageFilterStyle(colorMode)}
-      >
-        <canvas
-          ref={canvasRef}
-          className={`block h-full w-full ${inverted ? "bg-black" : "bg-white"} ${
-            inverted || continuous ? "" : "shadow-sm"
-          }`}
-          style={{ width: layoutSize.width, height: layoutSize.height }}
-        />
-      </div>
-      <AnnotationCoverLayer
-        pageNumber={pageNumber}
-        annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
-        inverted={inverted}
-        pageAspectRatio={pageAspectRatio}
-        coverStrokeWidth={coverStrokeWidth}
-        draftStroke={draftStroke}
-        draftRect={draftRect}
-        showDraft={interactionMode === "cover"}
-      />
-      <div
-        className={`pointer-events-none absolute inset-0 ${inverted ? "invert" : ""}`}
-        style={{ zIndex: ANNOTATION_LAYER_Z_INDEX.ink }}
-      >
-        <AnnotationPenLayer
-          pageNumber={pageNumber}
-          annotations={annotations}
-          visibleLayers={visibleLayers}
-          editingFocus={editingFocus}
-          inverted={inverted}
-          penColor={penColor}
-          penStrokeWidth={penStrokeWidth}
-          draftStroke={draftStroke}
-          showDraft={interactionMode === "pen"}
-        />
-        <AnnotationTextLayer
-          pageNumber={pageNumber}
-          annotations={annotations}
-          visibleLayers={visibleLayers}
-          editingFocus={editingFocus}
-          inverted={inverted}
-          pageAspectRatio={pageAspectRatio}
-        />
-      </div>
-      <AnnotationHighlightLayer
-        pageNumber={pageNumber}
-        annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
-        inverted={inverted}
-        pageAspectRatio={pageAspectRatio}
-        highlightColor={highlightColor}
-        highlightStrokeWidth={highlightStrokeWidth}
-        draftStroke={draftStroke}
-        draftRect={draftRect}
-        showDraft={interactionMode === "highlight"}
-      />
-      <div
-        className={`pointer-events-none absolute inset-0 ${inverted ? "invert" : ""}`}
-        style={{ zIndex: ANNOTATION_LAYER_Z_INDEX.laser }}
-      >
-        <AnnotationLaserLayer
-          pageNumber={pageNumber}
-          laserStrokes={laserStrokes}
-          laserColor={laserColor}
-          laserStrokeWidth={laserStrokeWidth}
-          draftStroke={draftStroke}
-          showDraft={interactionMode === "laser"}
-        />
-      </div>
-      <AnnotationInteractionLayer
-        pageNumber={pageNumber}
-        annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
-        mode={interactionMode}
-        readOnly={readOnly}
-        gesturesActive={gesturesActive}
-        pageAspectRatio={pageAspectRatio}
-        penStrokeWidth={penStrokeWidth}
-        highlightStrokeWidth={highlightStrokeWidth}
-        highlightStrokeMode={highlightStrokeMode}
-        coverStrokeWidth={coverStrokeWidth}
-        coverDrawMode={coverDrawMode}
-        laserStrokeWidth={laserStrokeWidth}
-        canEraseAnnotation={canEraseAnnotation}
-        onStrokeComplete={handleStrokeComplete}
-        onHighlightComplete={handleHighlightComplete}
-        onHighlightRectComplete={handleHighlightRectComplete}
-        onCoverComplete={handleCoverComplete}
-        onCoverRectComplete={handleCoverRectComplete}
-        onLaserStrokeComplete={handleLaserStrokeComplete}
-        onEraseAnnotation={onEraseAnnotation}
-        onDraftStrokeChange={setDraftStroke}
-        onDraftRectChange={setDraftRect}
-        onTextPlace={handleTextPlace}
-        onTextSelect={onTextSelect}
-        onTextMove={onTextMove}
-        onTextDragComplete={onTextDragComplete}
-        onNotePlace={handleNotePlace}
-        textEditing={pageTextEditSession != null}
-      />
-      {pageTextEditSession ? (
-        <TextAnnotationEditor
-          session={pageTextEditSession}
-          pageWidth={layoutSize.width}
-          pageAspectRatio={pageAspectRatio}
-          inverted={inverted}
-          onCommit={onTextEditCommit}
-          onCancel={onTextEditCancel}
-          onDelete={canDeleteTextEdit ? onTextEditDelete : undefined}
-          symbolsOnly={interactionMode === "symbol"}
-          onClone={onTextEditClone}
-          onStylePreferenceChange={onTextEditorStylePreferenceChange}
-          registerFlush={registerEditorFlush}
-        />
-      ) : null}
-      <CollapsibleNoteLayer
-        pageNumber={pageNumber}
-        annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
-        expandedNoteIds={expandedNoteIds}
-        focusedNoteId={focusedNoteId}
-        displayOffsets={noteDisplayOffsets}
-        isAnnotating={isAnnotating}
-        editingNoteId={
-          noteEditSession?.pageNumber === pageNumber
-            ? (noteEditSession.editingId ?? null)
-            : null
-        }
-        interactionBlocksNotes={
-          interactionMode === "eraser" || interactionMode === "laser"
-        }
-        canEditNote={canEraseAnnotation}
-        onToggleExpanded={onToggleNoteExpanded}
-        onFocus={onFocusNote}
-        onEdit={onEditNote}
-        onNoteMove={onNoteMove}
-        onNoteDragEnd={onNoteDragEnd}
-      />
-      {noteEditSession?.pageNumber === pageNumber ? (
-        <NoteAnnotationEditor
-          session={noteEditSession}
-          onCommit={onNoteEditCommit}
-          onCancel={onNoteEditCancel}
-          registerFlush={registerEditorFlush}
-          onDelete={
-            noteEditSession.editingId &&
-            annotations.some(
-              (annotation) =>
-                annotation.id === noteEditSession.editingId &&
-                canEraseAnnotation(annotation),
-            )
-              ? onNoteEditDelete
-              : undefined
-          }
-        />
-      ) : null}
-      <NavigationShortcutOverlay
-        shortcuts={navigationShortcuts}
-        pageNumber={pageNumber}
-        onShortcutPress={onNavigationShortcutPress}
-        inverted={inverted}
-        disabled={shortcutPickRequest != null || tocPickActive}
-        visible={navigationShortcutsVisible}
-        pulsingShortcutId={pulsingShortcutId}
-        pulseToken={shortcutPulseToken}
-      />
-      {showTocOverlay && (
-        <TocEntryOverlay
-          entries={tocEntries}
-          pageNumber={pageNumber}
-          onEntryPress={onTocEntryPress}
-          inverted={inverted}
-          disabled={
-            gesturesActive || shortcutPickRequest != null || tocPickActive
-          }
-        />
-      )}
-      {(shortcutPickRequest != null || tocPickActive) && (
-        <button
-          type="button"
-          className="absolute inset-0 z-30 cursor-crosshair bg-primary/5"
-          aria-label="Selecionar posição na partitura"
-          onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            onShortcutPageTap(
-              pageNumber,
-              toNormalizedCoords(event.clientX, event.clientY, rect),
-            );
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-const PdfPageFrame = memo(PdfPageFrameComponent);
-
-type PdfPageSlotProps = Omit<PdfPageFrameProps, "layoutSize"> & {
-  shouldRender: boolean;
-  locked?: boolean;
-  /** Visible part of the page (normalized); null while its detection is pending. */
-  contentCrop?: PageContentRect | null;
-};
-
-const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
-const EMPTY_LOCKED_TOC_IDS: ReadonlySet<string> = new Set();
-
 function LockedPagePlaceholder({ inverted }: { inverted: boolean }) {
   return (
     <div
@@ -947,230 +282,12 @@ function LockedPagePlaceholder({ inverted }: { inverted: boolean }) {
   );
 }
 
-function PdfPageSlot({
-  shouldRender,
-  locked = false,
-  pdf,
-  pageNumber,
-  scale,
-  inverted,
-  contentCrop = FULL_PAGE_RECT,
-  ...frameProps
-}: PdfPageSlotProps) {
-  const [baseLayout, setBaseLayout] = useState<{
-    pageNumber: number;
-    layout: PageLayoutSize;
-  } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void getBasePageLayout(pdf, pageNumber).then((layout) => {
-      if (cancelled) {
-        return;
-      }
-      setBaseLayout({ pageNumber, layout });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pdf, pageNumber]);
-
-  const layoutSize =
-    baseLayout && baseLayout.pageNumber === pageNumber
-      ? scalePageLayout(baseLayout.layout, scale)
-      : null;
-
-  const pageAspect = baseLayout
-    ? baseLayout.layout.width / baseLayout.layout.height
-    : null;
-  const annotationsRect = useMemo(
-    () =>
-      contentCrop && contentCrop !== FULL_PAGE_RECT && pageAspect
-        ? annotationsBoundsRect(frameProps.annotations, pageAspect)
-        : null,
-    [contentCrop, frameProps.annotations, pageAspect],
-  );
-  const cropPending = contentCrop === null && !locked;
-  const baseCrop = contentCrop ?? FULL_PAGE_RECT;
-  const effectiveCrop = annotationsRect
-    ? cropForPage(baseCrop, annotationsRect)
-    : baseCrop;
-  const cropped =
-    effectiveCrop !== FULL_PAGE_RECT && !locked && layoutSize != null;
-  const slotWidth = layoutSize
-    ? layoutSize.width * (cropped ? effectiveCrop.width : 1)
-    : undefined;
-  const slotHeight = layoutSize
-    ? layoutSize.height * (cropped ? effectiveCrop.height : 1)
-    : undefined;
-
-  return (
-    <div
-      className={`relative mx-auto shrink-0 ${cropped ? "overflow-hidden" : ""}`}
-      data-page-number={pageNumber}
-      style={{
-        width: slotWidth,
-        height: slotHeight,
-        minHeight: slotHeight,
-      }}
-    >
-      <div
-        className="absolute"
-        style={{
-          left: cropped ? -effectiveCrop.x * layoutSize.width : 0,
-          top: cropped ? -effectiveCrop.y * layoutSize.height : 0,
-          width: layoutSize?.width,
-          height: layoutSize?.height,
-        }}
-      >
-        {locked && layoutSize ? (
-          <LockedPagePlaceholder inverted={inverted} />
-        ) : shouldRender && layoutSize && !cropPending ? (
-          <PdfPageFrame
-            pdf={pdf}
-            pageNumber={pageNumber}
-            scale={scale}
-            layoutSize={layoutSize}
-            inverted={inverted}
-            {...frameProps}
-          />
-        ) : layoutSize ? (
-          <div
-            className={`h-full w-full ${
-              frameProps.continuous
-                ? ""
-                : `${inverted ? "bg-black/80" : "bg-white/80"} shadow-sm`
-            }`}
-            aria-hidden
-          />
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 /**
- * Subtle page boundary for the continuous (content-detected) view: a hairline
- * with the page number, so "start of page 2" stays easy to find.
+ * Leitor do Planner: o `ScoreReader` do pacote com o que é do Planner em
+ * volta (camadas, setlist, sumário, atalhos, liberação de lições e
+ * ferramentas de estudo).
  */
-function ContinuousPageDivider({
-  pageNumber,
-  inverted,
-}: {
-  pageNumber: number;
-  inverted: boolean;
-}) {
-  const lineClass = inverted ? "bg-neutral-800" : "bg-neutral-200";
-  return (
-    <div
-      className={`flex items-center gap-2 py-1 text-[11px] tabular-nums ${
-        inverted ? "text-neutral-500" : "text-neutral-400"
-      }`}
-      role="separator"
-      aria-label={`Página ${pageNumber}`}
-    >
-      <span className={`h-px flex-1 ${lineClass}`} />
-      <span>{pageNumber}</span>
-      <span className={`h-px flex-1 ${lineClass}`} />
-    </div>
-  );
-}
-
-function defaultPreferences(userId: string | null) {
-  return userId
-    ? loadPdfReaderPreferences(userId)
-    : {
-        inverted: false,
-        colorMode: "light" as PdfColorMode,
-        navigation: "horizontal" as PdfNavigationMode,
-      };
-}
-
-function dedupeSectionLeadOptions(
-  options: SectionLeadOption[],
-): SectionLeadOption[] {
-  const seen = new Set<string>();
-  const result: SectionLeadOption[] = [];
-  for (const option of options) {
-    if (seen.has(option.id)) {
-      continue;
-    }
-    seen.add(option.id);
-    result.push(option);
-  }
-  return result;
-}
-
-function createDraftAnnotation(
-  input: Omit<CreatePdfAnnotationInput, "pieceFileId">,
-  userId: string,
-): PdfAnnotation {
-  const now = new Date().toISOString();
-  return {
-    id: `draft-${crypto.randomUUID()}`,
-    organizationId: "",
-    pieceFileId: "",
-    pageNumber: input.pageNumber,
-    layer: input.layer,
-    type: input.type,
-    geometry: input.geometry,
-    color: input.color,
-    authorUserId: userId,
-    sectionId: input.sectionId ?? null,
-    annotationSetId: input.annotationSetId ?? null,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-function draftToCreateInput(
-  draft: PdfAnnotation,
-): Omit<CreatePdfAnnotationInput, "pieceFileId"> {
-  return {
-    pageNumber: draft.pageNumber,
-    layer: draft.layer,
-    type: draft.type,
-    geometry: draft.geometry,
-    color: draft.color,
-    sectionId: draft.sectionId,
-    annotationSetId: draft.annotationSetId,
-  };
-}
-
-const EMPTY_PAGE_ANNOTATIONS: PdfAnnotation[] = [];
-
-function stabilizePageSlices(
-  annotations: PdfAnnotation[],
-  previous: Map<number, PdfAnnotation[]>,
-): Map<number, PdfAnnotation[]> {
-  const grouped = new Map<number, PdfAnnotation[]>();
-  for (const annotation of annotations) {
-    const bucket = grouped.get(annotation.pageNumber);
-    if (bucket) {
-      bucket.push(annotation);
-    } else {
-      grouped.set(annotation.pageNumber, [annotation]);
-    }
-  }
-
-  const stable = new Map<number, PdfAnnotation[]>();
-  for (const [pageNumber, next] of grouped) {
-    const prior = previous.get(pageNumber);
-    if (
-      prior &&
-      prior.length === next.length &&
-      prior.every((annotation, index) => annotation === next[index])
-    ) {
-      stable.set(pageNumber, prior);
-    } else {
-      stable.set(pageNumber, next);
-    }
-  }
-
-  return stable;
-}
 export function PdfViewer({
   url,
   userId,
@@ -1227,242 +344,16 @@ export function PdfViewer({
   onFullscreenChange,
   fullscreenHeading,
 }: PdfViewerProps) {
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const tapStartRef = useRef<{ x: number; y: number } | null>(null);
-  const loadedDocumentRef = useRef<{
-    pdf: pdfjs.PDFDocumentProxy;
-    initialPage: number;
-    entryDirection?: "next" | "prev";
-  } | null>(null);
-
-  const leadOptions = useMemo(
-    () => dedupeSectionLeadOptions(sectionLeadOptions),
-    [sectionLeadOptions],
-  );
-  const canEditSectionLayer = leadOptions.length > 0;
-
-  const [pdf, setPdf] = useState<pdfjs.PDFDocumentProxy | null>(null);
-  const [numPages, setNumPages] = useState(0);
-  const viewportSingleTapRef = useRef<
-    (point: { x: number; y: number }) => void
-  >(() => {});
-  const [loading, setLoading] = useState(true);
-  const { progress: pdfLoadProgress, reportDownloadProgress } =
-    useHybridLoadProgress(loading && !preloadedPdf);
-  useLoadingBar("pdf", loading);
-  const [error, setError] = useState<string | null>(null);
-  useScreenWakeLock(!error);
-  const [colorMode, setColorModeState] = useState<PdfColorMode>(
-    () => defaultPreferences(userId).colorMode ?? "light",
-  );
-  const inverted = colorMode === "dark";
-  const [navigation, setNavigation] = useState<PdfNavigationMode>(
-    () => defaultPreferences(userId).navigation,
-  );
-  const [navigationShortcutsVisible, setNavigationShortcutsVisible] = useState(
-    () => (userId ? loadNavigationShortcutsVisible(userId) : true),
-  );
-  const [detectContent, setDetectContent] = useState(() =>
-    userId ? loadDetectContentPreference(userId) : true,
-  );
-  const [isAnnotating, setIsAnnotating] = useState(false);
-  const [pointerActive, setPointerActive] = useState(false);
-  const isAnnotatingRef = useRef(isAnnotating);
-  isAnnotatingRef.current = isAnnotating;
-  const pointerActiveRef = useRef(pointerActive);
-  pointerActiveRef.current = pointerActive;
-  const pageGestureLock = isAnnotating || pointerActive;
-  const viewport = useScoreViewport<PdfAnnotation>({
-    pdf,
-    numPages,
-    navigation,
-    detectContent,
-    lockPageGestures: pageGestureLock,
-    navigationLocked: isAnnotating,
-    onBeforePageChange: () => flushPendingAnnotationChangesRef.current(),
-    onPageChange,
-    onSingleTap: (point) => viewportSingleTapRef.current(point),
-    pageRequest,
-  });
-  const {
-    viewportRef,
-    scrollRef,
-    contentRef,
-    getViewportElement,
-    currentPage,
-    currentPageRef,
-    setScale,
-    displayScale,
-    isGesturing,
-    isZoomed,
-    contentTransformStyle,
-    pageRenderWidth,
-    visiblePages,
-    contentCropForPage,
-    annotationsByPageRef,
-    visibleCoversByPageRef,
-    fitToWidth,
-    fitToPage,
-    refit,
-    stepPage: navigateHorizontal,
-    goToPage,
-    jumpToPage,
-    enterDocument,
-  } = viewport;
-  const { shouldAnimate, slideDirection, horizontalSlideKey } =
-    viewport.transition;
-  const [annotationExitProgress, setAnnotationExitProgress] =
-    useState<AnnotationSaveProgress | null>(null);
-  const annotationSession = useAnnotationSession<
-    PdfAnnotation,
-    Omit<CreatePdfAnnotationInput, "pieceFileId">
-  >({
-    annotations,
-    canPersist: Boolean(userId),
-    store: {
-      createMany: onAnnotationCreateMany,
-      update: onAnnotationUpdate,
-      delete: onAnnotationDelete,
-    },
-    createDraft: (input) => createDraftAnnotation(input, userId ?? ""),
-    toCreateInput: draftToCreateInput,
-  });
-  const {
-    saveStatus,
-    displayAnnotations,
-    registerEditorFlush,
-    flush: flushPendingAnnotationChanges,
-    applyUpdate: applyLocalAnnotationUpdate,
-    recordUpdate: recordAnnotationUpdate,
-  } = annotationSession;
-  const flushPendingAnnotationChangesRef = useRef(flushPendingAnnotationChanges);
-  flushPendingAnnotationChangesRef.current = flushPendingAnnotationChanges;
-  const [interactionMode, setInteractionMode] =
-    useState<AnnotationEditTool>("pen");
-  const [activeLayer, setActiveLayer] = useState<AnnotationLayer>("personal");
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(
-    leadOptions[0]?.id ?? null,
-  );
-  const canShowDirectedLayer =
-    canEditDirectedLayer || directedSetOptions.length > 0;
-  const editableDirectedSets = useMemo(
-    () => directedSetOptions.filter((option) => option.canEdit),
-    [directedSetOptions],
-  );
-
-  const [activeDirectedSetId, setActiveDirectedSetId] = useState<string | null>(
-    editableDirectedSets[0]?.id ?? directedSetOptions[0]?.id ?? null,
-  );
-
-  const activeDirectedSet = directedSetOptions.find(
-    (option) => option.id === activeDirectedSetId,
-  );
-  const canEditActiveDirectedSet = Boolean(activeDirectedSet?.canEdit);
-  const annotationReadOnly =
-    !userId ||
-    (activeLayer === "section" && (!canEditSectionLayer || !activeSectionId)) ||
-    (activeLayer === "directed" &&
-      (!canEditActiveDirectedSet || !activeDirectedSetId));
-  const annotationToolPreferencesAdapter = useMemo(
-    () =>
-      userId
-        ? {
-            load: () => loadAnnotationToolPreferences(userId),
-            save: (patch: Partial<AnnotationToolPreferences>) => {
-              saveAnnotationToolPreferences(userId, patch);
-              return loadAnnotationToolPreferences(userId);
-            },
-          }
-        : null,
-    [userId],
-  );
-  const addLayeredDraft = useCallback(
-    (base: ScoreDraftBase) =>
-      annotationSession.addDraft({
-        ...base,
-        layer: activeLayer,
-        sectionId: activeLayer === "section" ? activeSectionId : null,
-        annotationSetId: activeLayer === "directed" ? activeDirectedSetId : null,
-      }),
-    [activeDirectedSetId, activeLayer, activeSectionId, annotationSession],
-  );
-  const annotationTools = useAnnotationTools<PdfAnnotation>({
-    annotations: displayAnnotations,
-    readOnly: annotationReadOnly,
-    inverted,
-    isGesturing,
-    preferences: annotationToolPreferencesAdapter,
-    addDraft: addLayeredDraft,
-    applyUpdate: applyLocalAnnotationUpdate,
-    recordUpdate: recordAnnotationUpdate,
-    erase: annotationSession.erase,
-  });
-  const {
-    preferences: annotationToolPrefs,
-    textEditSession,
-    noteEditSession,
-    expandedNoteIds,
-    focusedNoteId,
-    noteDisplayOffsets,
-    laserStrokes,
-    clearLaserStrokes,
-    penColor,
-    highlightColor,
-    laserColor,
-    laserStrokeWidth,
-  } = annotationTools;
-  const penStrokeWidth = annotationToolPrefs.penStrokeWidth;
-  const highlightStrokeWidth = annotationToolPrefs.highlightStrokeWidth;
-  const highlightStrokeMode = annotationToolPrefs.highlightStrokeMode;
-  const coverStrokeWidth = annotationToolPrefs.coverStrokeWidth;
-  const coverDrawMode = annotationToolPrefs.coverDrawMode;
-  const directedSetOptionsRef = useRef(directedSetOptions);
-  directedSetOptionsRef.current = directedSetOptions;
-  const autoVisibleSetIdsRef = useRef(directedLayerAutoVisibleSetIds);
-  autoVisibleSetIdsRef.current = directedLayerAutoVisibleSetIds;
-  const manualDirectedVisibilityRef = useRef(new Set<string>());
-  const [visibleLayers, setVisibleLayers] = useState<VisibleLayers>(() =>
-    buildDefaultVisibleLayers(
-      directedSetOptions.map((option) => option.id),
-      directedLayerAutoVisibleSetIds ?? [],
-    ),
-  );
-  const [isFullscreen, setIsFullscreen] = useState(initialFullscreen);
+  const cancelPick = () => {
+    setShortcutPickRequest(null);
+    setTocPickActive(false);
+  };
   const readerCloseTo = useContext(ReaderCloseContext);
-  const controlsBarRef = useRef<HTMLDivElement>(null);
-  const [controlsBarHeight, setControlsBarHeight] = useState(0);
-  useEffect(() => {
-    const element = controlsBarRef.current;
-    if (!isFullscreen || !element) {
-      return;
-    }
-    const update = () => setControlsBarHeight(element.offsetHeight);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isFullscreen]);
-  const onFullscreenChangeRef = useRef(onFullscreenChange);
-  onFullscreenChangeRef.current = onFullscreenChange;
-  useEffect(() => {
-    onFullscreenChangeRef.current?.(isFullscreen);
-  }, [isFullscreen]);
-  const [fullscreenControlsVisible, setFullscreenControlsVisible] =
-    useState(false);
-  const [mobileToolbarPanel, setMobileToolbarPanel] = useState<
-    "zoom" | "more" | null
-  >(null);
   const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [tunerOpen, setTunerOpen] = useState(false);
   const [recorderOpen, setRecorderOpen] = useState(false);
   const recordingSession = useStudyRecordingSession();
   const [transposeModalOpen, setTransposeModalOpen] = useState(false);
-  const [tunerTransposeSemitones, setTunerTransposeSemitones] = useState(0);
-  const [tunerTransposePartId, setTunerTransposePartId] = useState<
-    string | null
-  >(null);
-  const [tunerReferenceA4Hz, setTunerReferenceA4Hz] =
-    useState<TunerReferenceA4Hz>(DEFAULT_TUNER_REFERENCE_A4_HZ);
   const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
   const [shortcutPickRequest, setShortcutPickRequest] =
     useState<ShortcutPickRequest>(null);
@@ -1479,7 +370,99 @@ export function PdfViewer({
   const [tocPickResult, setTocPickResult] = useState<TocPickResult | null>(
     null,
   );
-  const [pageNavBarVisible, setPageNavBarVisible] = useState(false);
+  const isPicking = shortcutPickRequest != null || tocPickActive;
+  const [navigationShortcutsVisible, setNavigationShortcutsVisible] = useState(
+    () => (userId ? loadNavigationShortcutsVisible(userId) : true),
+  );
+  useEffect(() => {
+    if (userId) {
+      setNavigationShortcutsVisible(loadNavigationShortcutsVisible(userId));
+    }
+  }, [userId]);
+
+  const transposition = useReaderTransposition({
+    fileKey: url,
+    userId,
+    transposePartOptions,
+    filePartLinks,
+  });
+  const layers = useReaderAnnotationLayers({
+    fileKey: url,
+    userId,
+    sectionLeadOptions,
+    directedSetOptions,
+    canEditDirectedLayer,
+    directedSetSelectRequest,
+    directedLayerAutoVisibleSetIds,
+    onActiveDirectedSetChange,
+  });
+  const { preferences, toolPreferences } = useReaderPreferenceAdapters(userId);
+
+  const reader = useScoreReader<
+    PdfAnnotation,
+    Omit<CreatePdfAnnotationInput, "pieceFileId">
+  >({
+    url,
+    preloadedPdf,
+    initialPage,
+    entryDirection,
+    annotations,
+    canAnnotate: Boolean(userId),
+    store: {
+      createMany: onAnnotationCreateMany,
+      update: onAnnotationUpdate,
+      delete: onAnnotationDelete,
+    },
+    completeDraft: layers.completeDraft,
+    createDraft: layers.createDraft,
+    toCreateInput: layers.toCreateInput,
+    readOnly: layers.readOnly,
+    canErase: layers.canErase,
+    isVisible: layers.isVisible,
+    isInEditFocus: layers.isInEditFocus,
+    preferences,
+    toolPreferences,
+    interactionLocked: isPicking,
+    initialFullscreen,
+    pageRequest,
+    onPageChange,
+    onFullscreenChange,
+    onAnnotatingChange,
+    onBeforeAnnotating: () => {
+      setMetronomeOpen(false);
+      setTunerOpen(false);
+    },
+    onPastEdge: (direction) => {
+      if (direction === "next" && playlist?.canGoNext) {
+        playlist.onContinueToNextItem();
+      } else if (direction === "prev" && playlist?.canGoPrevious) {
+        playlist.onContinueToPreviousItem();
+      }
+    },
+    onKeyDown: handleReaderKey,
+  });
+  const {
+    pdf,
+    numPages,
+    currentPage,
+    navigation,
+    inverted,
+    isAnnotating,
+    isFullscreen,
+    enterAnnotationMode,
+    flush: flushAnnotations,
+    getAnnotatedPdf,
+    setToolbarPanel,
+  } = reader;
+  const { goToPoint, currentPageRef } = reader.viewport;
+  useLoadingBar("pdf", reader.loading);
+
+  const { ensureEditableLayer, changeEditLayer } = layers;
+  useEffect(() => {
+    if (isAnnotating) {
+      ensureEditableLayer();
+    }
+  }, [ensureEditableLayer, isAnnotating]);
 
   const sortedNavigationShortcuts = useMemo(
     () => [...navigationShortcuts].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -1504,531 +487,26 @@ export function PdfViewer({
     [lessonLock],
   );
 
-  useEffect(() => {
-    annotationTools.reloadPreferences();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
-
-  useEffect(() => {
-    if (!userId) {
-      setTunerTransposeSemitones(0);
-      setTunerTransposePartId(null);
-      setTunerReferenceA4Hz(DEFAULT_TUNER_REFERENCE_A4_HZ);
-      return;
+  const toggleMetronome = () => {
+    if (!metronomeOpen) {
+      setToolbarPanel(null);
+      setTunerOpen(false);
     }
-    const preferences = loadTunerTransposePreferences(userId);
-    setTunerTransposeSemitones(preferences.tunerTransposeSemitones);
-    setTunerTransposePartId(preferences.tunerTransposePartId);
-    setTunerReferenceA4Hz(preferences.tunerReferenceA4Hz);
-  }, [userId]);
-
-  useEffect(() => {
-    if (!userId || !tunerTransposePartId || transposePartOptions.length === 0) {
-      return;
+    setMetronomeOpen(!metronomeOpen);
+  };
+  const toggleTuner = () => {
+    if (!tunerOpen) {
+      setToolbarPanel(null);
+      setMetronomeOpen(false);
     }
-    if (
-      transposePartOptions.some((option) => option.id === tunerTransposePartId)
-    ) {
-      return;
+    setTunerOpen(!tunerOpen);
+  };
+  const toggleRecorder = () => {
+    if (!recorderOpen) {
+      setToolbarPanel(null);
     }
-    setTunerTransposePartId(null);
-    saveTunerTransposePreferences(userId, { tunerTransposePartId: null });
-  }, [transposePartOptions, tunerTransposePartId, userId]);
-
-  useEffect(() => {
-    const inferred = inferDefaultTunerTransposeFromFilePartLinks(
-      filePartLinks,
-      transposePartOptions,
-    );
-    if (inferred) {
-      const semitones = clampPartTransposeSemitones(inferred.semitones);
-      setTunerTransposePartId(inferred.partId);
-      setTunerTransposeSemitones(semitones);
-      return;
-    }
-    setTunerTransposePartId(null);
-    setTunerTransposeSemitones(0);
-  }, [filePartLinks, transposePartOptions, url]);
-
-  useEffect(() => {
-    manualDirectedVisibilityRef.current = new Set();
-    setVisibleLayers(
-      buildDefaultVisibleLayers(
-        directedSetOptionsRef.current.map((option) => option.id),
-        autoVisibleSetIdsRef.current ?? [],
-      ),
-    );
-  }, [url]);
-
-  useEffect(() => {
-    const autoVisible = new Set(directedLayerAutoVisibleSetIds ?? []);
-    setVisibleLayers((current) => {
-      const directed = { ...current.directed };
-      let changed = false;
-      for (const option of directedSetOptions) {
-        if (manualDirectedVisibilityRef.current.has(option.id)) {
-          if (directed[option.id] === undefined) {
-            directed[option.id] = autoVisible.has(option.id);
-            changed = true;
-          }
-          continue;
-        }
-        const nextVisible = autoVisible.has(option.id);
-        if (directed[option.id] !== nextVisible) {
-          directed[option.id] = nextVisible;
-          changed = true;
-        }
-      }
-      return changed ? { ...current, directed } : current;
-    });
-  }, [directedLayerAutoVisibleSetIds, directedSetOptions]);
-
-  useEffect(() => {
-    if (leadOptions.length === 0) {
-      setActiveSectionId(null);
-      setActiveLayer("personal");
-      return;
-    }
-    setActiveSectionId((current) => {
-      if (current && leadOptions.some((option) => option.id === current)) {
-        return current;
-      }
-      return leadOptions[0]?.id ?? null;
-    });
-  }, [leadOptions]);
-
-  useEffect(() => {
-    if (directedSetOptions.length === 0) {
-      setActiveDirectedSetId(null);
-      return;
-    }
-
-    setActiveDirectedSetId((current) => {
-      if (
-        current &&
-        directedSetOptions.some((option) => option.id === current)
-      ) {
-        return current;
-      }
-      return editableDirectedSets[0]?.id ?? directedSetOptions[0]?.id ?? null;
-    });
-  }, [directedSetOptions, editableDirectedSets]);
-
-  useEffect(() => {
-    if (!directedSetSelectRequest) {
-      return;
-    }
-    const { id } = directedSetSelectRequest;
-    if (!directedSetOptions.some((option) => option.id === id)) {
-      return;
-    }
-    setActiveDirectedSetId(id);
-    setActiveLayer("directed");
-  }, [directedSetSelectRequest, directedSetOptions]);
-
-  useEffect(() => {
-    onActiveDirectedSetChange?.(
-      activeLayer === "directed" ? activeDirectedSetId : null,
-    );
-  }, [activeDirectedSetId, activeLayer, onActiveDirectedSetChange]);
-
-  useEffect(() => {
-    onAnnotatingChange?.(isAnnotating);
-  }, [isAnnotating, onAnnotatingChange]);
-
-  const layerMenuOptions = useMemo((): LayerVisibilityOption[] => {
-    const options: LayerVisibilityOption[] = [];
-
-    if (userId) {
-      options.push({
-        id: "personal",
-        label: "Pessoal",
-        visible: visibleLayers.personal,
-        canEdit: true,
-        editValue: "personal",
-      });
-    }
-
-    if (canEditSectionLayer) {
-      for (const lead of leadOptions) {
-        options.push({
-          id: "section",
-          label: formatSectionLeadLabel(lead),
-          visible: visibleLayers.section,
-          canEdit: true,
-          editValue: `section:${lead.id}`,
-        });
-      }
-    }
-
-    if (canShowDirectedLayer) {
-      for (const option of directedSetOptions) {
-        options.push({
-          id: option.id,
-          label: option.label,
-          authorLabel: option.authorLabel,
-          badge: option.matchesLessonAudience ? "Aula" : undefined,
-          visible: visibleLayers.directed[option.id] ?? false,
-          canEdit: option.canEdit,
-          editValue: option.canEdit ? `directed:${option.id}` : undefined,
-        });
-      }
-    }
-
-    return options;
-  }, [
-    userId,
-    canEditSectionLayer,
-    canShowDirectedLayer,
-    leadOptions,
-    directedSetOptions,
-    visibleLayers,
-  ]);
-
-  const toggleLayerVisibility = useCallback((id: string) => {
-    if (id === "personal") {
-      setVisibleLayers((current) => ({
-        ...current,
-        personal: !current.personal,
-      }));
-      return;
-    }
-
-    if (id === "section") {
-      setVisibleLayers((current) => ({
-        ...current,
-        section: !current.section,
-      }));
-      return;
-    }
-
-    setVisibleLayers((current) => {
-      manualDirectedVisibilityRef.current.add(id);
-      return {
-        ...current,
-        directed: {
-          ...current.directed,
-          [id]: !(current.directed[id] ?? false),
-        },
-      };
-    });
-  }, []);
-
-  const hideAllLayers = useCallback(() => {
-    for (const option of directedSetOptions) {
-      manualDirectedVisibilityRef.current.add(option.id);
-    }
-    setVisibleLayers((current) => {
-      const directed = { ...current.directed };
-      for (const id of Object.keys(directed)) {
-        directed[id] = false;
-      }
-      for (const option of directedSetOptions) {
-        directed[option.id] = false;
-      }
-      return { personal: false, section: false, directed };
-    });
-  }, [directedSetOptions]);
-
-  const editLayerOptions = useMemo(() => {
-    const options: Array<{ value: string; label: string }> = [
-      { value: "personal", label: "Pessoal" },
-    ];
-
-    if (canEditSectionLayer) {
-      for (const lead of leadOptions) {
-        options.push({
-          value: `section:${lead.id}`,
-          label: formatSectionLeadLabel(lead),
-        });
-      }
-    }
-
-    if (canEditDirectedLayer) {
-      for (const set of editableDirectedSets) {
-        options.push({
-          value: `directed:${set.id}`,
-          label: set.label,
-        });
-      }
-    }
-
-    return options;
-  }, [
-    canEditSectionLayer,
-    canEditDirectedLayer,
-    leadOptions,
-    editableDirectedSets,
-  ]);
-
-  const activeEditLayerValue = useMemo(() => {
-    if (activeLayer === "section" && activeSectionId) {
-      return `section:${activeSectionId}`;
-    }
-    if (activeLayer === "directed" && activeDirectedSetId) {
-      return `directed:${activeDirectedSetId}`;
-    }
-    if (editLayerOptions.some((option) => option.value === "personal")) {
-      return "personal";
-    }
-    return editLayerOptions[0]?.value ?? "personal";
-  }, [activeLayer, activeSectionId, activeDirectedSetId, editLayerOptions]);
-
-  const handleEditLayerChange = useCallback((value: string) => {
-    if (value === "personal") {
-      setActiveLayer("personal");
-      return;
-    }
-
-    if (value.startsWith("section:")) {
-      setActiveLayer("section");
-      setActiveSectionId(value.slice("section:".length));
-      return;
-    }
-
-    if (value.startsWith("directed:")) {
-      setActiveLayer("directed");
-      setActiveDirectedSetId(value.slice("directed:".length));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isAnnotating) {
-      return;
-    }
-
-    if (
-      editLayerOptions.some((option) => option.value === activeEditLayerValue)
-    ) {
-      return;
-    }
-
-    const fallback = editLayerOptions[0]?.value;
-    if (fallback) {
-      handleEditLayerChange(fallback);
-    }
-  }, [
-    isAnnotating,
-    editLayerOptions,
-    activeEditLayerValue,
-    handleEditLayerChange,
-  ]);
-
-  const persistPreferences = useCallback(
-    (
-      patch: Partial<{
-        inverted: boolean;
-        colorMode: PdfColorMode;
-        navigation: PdfNavigationMode;
-      }>,
-    ) => {
-      if (!userId) {
-        return;
-      }
-      const current = loadPdfReaderPreferences(userId);
-      savePdfReaderPreferences(userId, { ...current, ...patch });
-    },
-    [userId],
-  );
-
-  useEffect(() => {
-    if (!userId) {
-      return;
-    }
-    const preferences = loadPdfReaderPreferences(userId);
-    setColorModeState(preferences.colorMode ?? "light");
-    setNavigation(preferences.navigation);
-    setNavigationShortcutsVisible(
-      preferences.navigationShortcutsVisible !== false,
-    );
-    setDetectContent(preferences.detectContent !== false);
-  }, [userId]);
-
-  const toggleDetectContent = useCallback(() => {
-    setDetectContent((current) => {
-      const next = !current;
-      if (userId) {
-        saveDetectContentPreference(userId, next);
-      }
-      return next;
-    });
-  }, [userId]);
-
-  const setNavigationShortcutsVisiblePreference = useCallback(
-    (visible: boolean) => {
-      setNavigationShortcutsVisible(visible);
-      if (userId) {
-        saveNavigationShortcutsVisible(userId, visible);
-      }
-    },
-    [userId],
-  );
-
-  const changeColorMode = useCallback(
-    (mode: PdfColorMode) => {
-      setColorModeState(mode);
-      persistPreferences({ colorMode: mode, inverted: mode === "dark" });
-    },
-    [persistPreferences],
-  );
-
-  const toggleNavigation = useCallback(() => {
-    setNavigation((current) => {
-      const next: PdfNavigationMode =
-        current === "vertical" ? "horizontal" : "vertical";
-      persistPreferences({ navigation: next });
-      if (next === "horizontal") {
-        jumpToPage(1);
-      } else {
-        setPageNavBarVisible(false);
-      }
-      return next;
-    });
-  }, [persistPreferences, jumpToPage]);
-
-  const enterFullscreen = useCallback(() => {
-    setIsFullscreen(true);
-    setFullscreenControlsVisible(false);
-  }, []);
-
-  const exitFullscreen = useCallback(() => {
-    setIsFullscreen(false);
-    setFullscreenControlsVisible(false);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    if (isFullscreen) {
-      exitFullscreen();
-    } else {
-      enterFullscreen();
-    }
-  }, [isFullscreen, enterFullscreen, exitFullscreen]);
-
-  const toggleMetronome = useCallback(() => {
-    setMetronomeOpen((current) => {
-      const next = !current;
-      if (next) {
-        setMobileToolbarPanel(null);
-        setTunerOpen(false);
-      }
-      return next;
-    });
-  }, []);
-
-  const closeMetronome = useCallback(() => {
-    setMetronomeOpen(false);
-  }, []);
-
-  const handleTransposeSemitonesChange = useCallback(
-    (nextSemitones: number) => {
-      const clamped = clampPartTransposeSemitones(nextSemitones);
-      setTunerTransposeSemitones(clamped);
-      if (userId) {
-        saveTunerTransposePreferences(userId, {
-          tunerTransposeSemitones: clamped,
-        });
-      }
-    },
-    [userId],
-  );
-
-  const handleTransposePartPresetChange = useCallback(
-    (partId: string | null) => {
-      setTunerTransposePartId(partId);
-      if (partId === null) {
-        setTunerTransposeSemitones(0);
-        if (userId) {
-          saveTunerTransposePreferences(userId, {
-            tunerTransposePartId: null,
-            tunerTransposeSemitones: 0,
-          });
-        }
-        return;
-      }
-
-      const part = transposePartOptions.find((option) => option.id === partId);
-      const semitones = clampPartTransposeSemitones(
-        part?.defaultTransposeSemitones ?? 0,
-      );
-      setTunerTransposeSemitones(semitones);
-      if (userId) {
-        saveTunerTransposePreferences(userId, {
-          tunerTransposePartId: partId,
-          tunerTransposeSemitones: semitones,
-        });
-      }
-    },
-    [transposePartOptions, userId],
-  );
-
-  const tunerTransposePartName = useMemo(() => {
-    if (!tunerTransposePartId) {
-      return null;
-    }
-    return (
-      transposePartOptions.find((option) => option.id === tunerTransposePartId)
-        ?.name ?? null
-    );
-  }, [tunerTransposePartId, transposePartOptions]);
-
-  const isTransposeActive =
-    tunerTransposeSemitones !== 0 || tunerTransposePartId !== null;
-
-  const handleTunerReferenceA4Change = useCallback(
-    (next: TunerReferenceA4Hz) => {
-      setTunerReferenceA4Hz(next);
-      if (userId) {
-        saveTunerTransposePreferences(userId, { tunerReferenceA4Hz: next });
-      }
-    },
-    [userId],
-  );
-
-  const transposeButtonLabel = useMemo(() => {
-    if (!isTransposeActive) {
-      return "Transpor";
-    }
-    return `Transpor: ${transposeKeyPitchClass(tunerTransposeSemitones)}`;
-  }, [isTransposeActive, tunerTransposeSemitones]);
-
-  const transposeCompactLabel = useMemo(() => {
-    if (!isTransposeActive) {
-      return transposeKeyPitchClass(0);
-    }
-    return transposeKeyPitchClass(tunerTransposeSemitones);
-  }, [isTransposeActive, tunerTransposeSemitones]);
-
-  const transposeButtonHint = useMemo(() => {
-    if (!isTransposeActive) {
-      return "Transpor";
-    }
-    const keyLabel = formatTransposeKeyWithSemitones(tunerTransposeSemitones);
-    if (tunerTransposePartName) {
-      return `${keyLabel} — ${tunerTransposePartName}`;
-    }
-    return keyLabel;
-  }, [isTransposeActive, tunerTransposePartName, tunerTransposeSemitones]);
-
-  const toggleTuner = useCallback(() => {
-    setTunerOpen((current) => {
-      const next = !current;
-      if (next) {
-        setMobileToolbarPanel(null);
-        setMetronomeOpen(false);
-      }
-      return next;
-    });
-  }, []);
-
-  const toggleRecorder = useCallback(() => {
-    setRecorderOpen((current) => {
-      const next = !current;
-      if (next) {
-        setMobileToolbarPanel(null);
-      }
-      return next;
-    });
-  }, []);
+    setRecorderOpen(!recorderOpen);
+  };
 
   const canRecord = Boolean(recordingContext && userId) && !recorderEmbedded;
   // Com uma gravação em andamento a barra fica sempre visível, mesmo que tenha começado em outra tela.
@@ -2055,46 +533,8 @@ export function PdfViewer({
     recordingPieceFileId,
   ]);
 
-  /** Visible-layer annotations, kept current below once display annotations are known. */
-  const deliveryAnnotationsRef = useRef<PdfAnnotation[]>([]);
-  const deliveryCacheRef = useRef<{
-    pdf: pdfjs.PDFDocumentProxy;
-    annotations: PdfAnnotation[];
-    bytes: Promise<Uint8Array>;
-  } | null>(null);
-
-  /** PDF bytes for share, download and print: active annotation layers are drawn in. */
-  const resolveDeliveryBytes = useCallback((): Promise<Uint8Array> | null => {
-    if (!pdf) {
-      return null;
-    }
-    const annotations = deliveryAnnotationsRef.current;
-    const cached = deliveryCacheRef.current;
-    if (cached && cached.pdf === pdf && cached.annotations === annotations) {
-      return cached.bytes;
-    }
-
-    const bytes = (async () => {
-      const original = await pdf.getData();
-      if (annotations.length === 0) {
-        return original;
-      }
-      try {
-        return await buildAnnotatedPdf(original, annotations);
-      } catch (error) {
-        console.error(
-          "[pdf-export] Não foi possível incluir as anotações no PDF.",
-          error,
-        );
-        return original;
-      }
-    })();
-    deliveryCacheRef.current = { pdf, annotations, bytes };
-    return bytes;
-  }, [pdf]);
-
   const handleShare = useCallback(() => {
-    const bytes = allowDownload ? resolveDeliveryBytes() : null;
+    const bytes = allowDownload ? getAnnotatedPdf() : null;
     if (!bytes) {
       return;
     }
@@ -2105,269 +545,57 @@ export function PdfViewer({
           return;
         }
       });
-  }, [allowDownload, resolveDeliveryBytes, readerInfo?.downloadName]);
+  }, [allowDownload, getAnnotatedPdf, readerInfo?.downloadName]);
 
   const handleDownload = useCallback(async () => {
-    const bytes = allowDownload ? resolveDeliveryBytes() : null;
+    const bytes = allowDownload ? getAnnotatedPdf() : null;
     if (!bytes) {
       return;
     }
     downloadPdfBytes(await bytes, readerInfo?.downloadName);
-  }, [allowDownload, resolveDeliveryBytes, readerInfo?.downloadName]);
+  }, [allowDownload, getAnnotatedPdf, readerInfo?.downloadName]);
 
   const handlePrint = useCallback(() => {
-    const bytes = allowDownload ? resolveDeliveryBytes() : null;
+    const bytes = allowDownload ? getAnnotatedPdf() : null;
     if (!bytes) {
       return;
     }
     void bytes.then(printPdfBytes).catch(() => {});
-  }, [allowDownload, resolveDeliveryBytes]);
+  }, [allowDownload, getAnnotatedPdf]);
 
-  const enterAnnotationMode = useCallback(() => {
-    setMetronomeOpen(false);
-    setTunerOpen(false);
-    annotationSession.start();
-    pointerActiveRef.current = false;
-    setPointerActive(false);
-    clearLaserStrokes();
-    setInteractionMode("pen");
-    annotationTools.reloadPreferences();
-    setIsAnnotating(true);
-    setMobileToolbarPanel(null);
-    setPageNavBarVisible(false);
-  }, [annotationSession, annotationTools, clearLaserStrokes]);
+  // Build the annotated file while the info modal is open, so share keeps its user activation.
+  const readerInfoOpen = readerInfo?.open ?? false;
+  useEffect(() => {
+    if (readerInfoOpen && allowDownload) {
+      void getAnnotatedPdf()?.catch(() => {});
+    }
+  }, [readerInfoOpen, allowDownload, getAnnotatedPdf]);
 
   const handleLayerEdit = useCallback(
     (editValue: string) => {
-      handleEditLayerChange(editValue);
-      if (!isAnnotatingRef.current) {
-        enterAnnotationMode();
-      }
+      changeEditLayer(editValue);
+      enterAnnotationMode();
     },
-    [handleEditLayerChange, enterAnnotationMode],
+    [changeEditLayer, enterAnnotationMode],
   );
-
+  const { activeEditLayerValue } = layers;
   const handleCreateLayer = useCallback(() => {
-    if (!onManageDirectedSet) {
-      return;
-    }
-    onManageDirectedSet({
+    onManageDirectedSet?.({
       activeDirectedSetId: activeEditLayerValue.startsWith("directed:")
         ? activeEditLayerValue.slice("directed:".length)
         : null,
     });
   }, [onManageDirectedSet, activeEditLayerValue]);
 
-  const exitAnnotationMode = useCallback(async (): Promise<boolean> => {
-    const finished = await annotationSession.finish(setAnnotationExitProgress);
-    if (!finished) {
-      return false;
-    }
-    isAnnotatingRef.current = false;
-    setIsAnnotating(false);
-    clearLaserStrokes();
-    setMobileToolbarPanel(null);
-    return true;
-  }, [annotationSession, clearLaserStrokes]);
-
-  const handleTogglePointer = useCallback(async () => {
-    if (pointerActiveRef.current) {
-      pointerActiveRef.current = false;
-      setPointerActive(false);
-      clearLaserStrokes();
-      return;
-    }
-
-    if (isAnnotatingRef.current) {
-      const exited = await exitAnnotationMode();
-      if (!exited) {
-        return;
+  const changeNavigationShortcutsVisible = useCallback(
+    (visible: boolean) => {
+      setNavigationShortcutsVisible(visible);
+      if (userId) {
+        saveNavigationShortcutsVisible(userId, visible);
       }
-    }
-
-    pointerActiveRef.current = true;
-    setPointerActive(true);
-  }, [clearLaserStrokes, exitAnnotationMode]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const resolvedInitialPage = Math.max(1, initialPage);
-
-    if (preloadedPdf) {
-      const previous = loadedDocumentRef.current;
-      if (
-        previous?.pdf === preloadedPdf &&
-        previous.initialPage === resolvedInitialPage &&
-        previous.entryDirection === entryDirection
-      ) {
-        return;
-      }
-
-      loadedDocumentRef.current = {
-        pdf: preloadedPdf,
-        initialPage: resolvedInitialPage,
-        entryDirection,
-      };
-      setError(null);
-      setPdf(preloadedPdf);
-      setNumPages(preloadedPdf.numPages);
-      enterDocument(
-        Math.min(resolvedInitialPage, preloadedPdf.numPages),
-        entryDirection,
-      );
-      setLoading(false);
-      return;
-    }
-
-    loadedDocumentRef.current = null;
-
-    const loadingTask = openPdfDocument({ url });
-    wirePdfDownloadProgress(loadingTask, reportDownloadProgress);
-
-    setLoading(true);
-    setError(null);
-    setPdf(null);
-    setNumPages(0);
-    enterDocument(resolvedInitialPage, entryDirection);
-
-    loadingTask.promise
-      .then((document) => {
-        if (cancelled) {
-          void loadingTask.destroy();
-          return;
-        }
-        setPdf(document);
-        setNumPages(document.numPages);
-        enterDocument(
-          Math.min(resolvedInitialPage, document.numPages),
-          entryDirection,
-        );
-        setLoading(false);
-      })
-      .catch(() => {
-        if (cancelled) {
-          return;
-        }
-        setError(
-          "Não foi possível carregar a partitura. Verifique a conexão ou baixe o arquivo para uso offline.",
-        );
-        setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      void loadingTask.destroy();
-    };
-  }, [
-    url,
-    preloadedPdf,
-    initialPage,
-    entryDirection,
-    reportDownloadProgress,
-    enterDocument,
-  ]);
-
-  // Entrar ou sair da anotação muda as barras: reajusta o zoom.
-  useEffect(() => {
-    if (!pdf || numPages === 0) {
-      return;
-    }
-    refit();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAnnotating]);
-
-  useEffect(() => {
-    if (!isFullscreen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isFullscreen]);
-
-  useEffect(() => {
-    if (!isFullscreen || !pdf) {
-      return;
-    }
-
-    const frameId = requestAnimationFrame(refit);
-
-    return () => cancelAnimationFrame(frameId);
-  }, [isFullscreen, pdf, refit]);
-
-  useEffect(() => {
-    if (!isFullscreen) {
-      return;
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") {
-        return;
-      }
-
-      if (fullscreenControlsVisible) {
-        setFullscreenControlsVisible(false);
-      } else {
-        exitFullscreen();
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isFullscreen, fullscreenControlsVisible, exitFullscreen]);
-
-  const goToPreviousPage = useCallback(() => {
-    if (isAnnotating) {
-      return;
-    }
-    if (currentPage <= 1) {
-      if (navigation === "horizontal" && playlist?.canGoPrevious) {
-        flushPendingAnnotationChangesRef.current();
-        playlist.onContinueToPreviousItem();
-      }
-      return;
-    }
-    navigateHorizontal("prev");
-  }, [currentPage, isAnnotating, navigateHorizontal, navigation, playlist]);
-
-  const goToNextPage = useCallback(() => {
-    if (isAnnotating) {
-      return;
-    }
-    if (currentPage >= numPages) {
-      if (navigation === "horizontal" && playlist?.canGoNext) {
-        flushPendingAnnotationChangesRef.current();
-        playlist.onContinueToNextItem();
-      }
-      return;
-    }
-    navigateHorizontal("next");
-  }, [
-    currentPage,
-    isAnnotating,
-    numPages,
-    navigateHorizontal,
-    navigation,
-    playlist,
-  ]);
-
-  const goToFirstPage = useCallback(() => {
-    goToPage(1);
-  }, [goToPage]);
-
-  const closePageNavBar = useCallback(() => {
-    setPageNavBarVisible(false);
-  }, []);
-
-  const openTocPanel = useCallback(() => {
-    setTocPanelOpen(true);
-    closePageNavBar();
-  }, [closePageNavBar]);
-
-  const showTocButton = sortedTocEntries.length > 0 || canManageToc;
+    },
+    [userId],
+  );
 
   const startShortcutTargetPulse = useCallback((shortcutId: string) => {
     setPulsingShortcutId(shortcutId);
@@ -2390,114 +618,27 @@ export function PdfViewer({
     [],
   );
 
-  const goToShortcut = useCallback(
-    (shortcut: PdfNavigationShortcut) => {
-      if (isAnnotating || shortcutPickRequest != null) {
-        return;
-      }
+  const goToShortcut = (shortcut: PdfNavigationShortcut) => {
+    if (isAnnotating || shortcutPickRequest != null) {
+      return;
+    }
+    startShortcutTargetPulse(shortcut.id);
+    goToPoint(
+      shortcut.targetPageNumber,
+      { x: shortcut.targetX, y: shortcut.targetY },
+      "top",
+    );
+  };
 
-      const targetPage = Math.min(
-        Math.max(1, shortcut.targetPageNumber),
-        numPages,
-      );
-      currentPageRef.current = targetPage;
-      startShortcutTargetPulse(shortcut.id);
-      jumpToPage(targetPage);
-
-      if (navigation === "horizontal") {
-        return;
-      }
-
-      requestAnimationFrame(() => {
-        const container = scrollRef.current;
-        const pageEl = container?.querySelector(
-          `[data-page-number="${targetPage}"]`,
-        ) as HTMLElement | null;
-        if (!container || !pageEl) {
-          return;
-        }
-        const offsetY =
-          shortcut.targetY != null
-            ? pageEl.offsetHeight * shortcut.targetY
-            : pageEl.offsetHeight * 0.5;
-        const offsetX =
-          shortcut.targetX != null
-            ? pageEl.offsetWidth * shortcut.targetX
-            : pageEl.offsetWidth * 0.5;
-        container.scrollTop = Math.max(
-          0,
-          pageEl.offsetTop + offsetY - SHORTCUT_TARGET_TOP_OFFSET_PX,
-        );
-        container.scrollLeft = Math.max(
-          0,
-          pageEl.offsetLeft + offsetX - container.clientWidth / 2,
-        );
-      });
-    },
-    [
-      isAnnotating,
-      shortcutPickRequest,
-      numPages,
-      navigation,
-      currentPageRef,
-      jumpToPage,
-      scrollRef,
-      startShortcutTargetPulse,
-    ],
-  );
-
-  const goToTocEntry = useCallback(
-    (entry: PieceFileTocEntry) => {
-      if (shortcutPickRequest != null || tocPickActive) {
-        return;
-      }
-
-      const targetPage = Math.min(
-        Math.max(1, entry.targetPageNumber),
-        numPages,
-      );
-      if (targetPage !== currentPage) {
-        flushPendingAnnotationChanges();
-      }
-      jumpToPage(targetPage);
-
-      if (navigation !== "horizontal") {
-        requestAnimationFrame(() => {
-          const container = scrollRef.current;
-          const pageEl = container?.querySelector(
-            `[data-page-number="${targetPage}"]`,
-          ) as HTMLElement | null;
-          if (!container || !pageEl) {
-            return;
-          }
-          const offsetY =
-            entry.targetY != null
-              ? pageEl.offsetHeight * entry.targetY
-              : pageEl.offsetHeight * 0.5;
-          const offsetX =
-            entry.targetX != null
-              ? pageEl.offsetWidth * entry.targetX
-              : pageEl.offsetWidth * 0.5;
-          container.scrollTop =
-            pageEl.offsetTop + offsetY - container.clientHeight / 2;
-          container.scrollLeft = Math.max(
-            0,
-            pageEl.offsetLeft + offsetX - container.clientWidth / 2,
-          );
-        });
-      }
-    },
-    [
-      currentPage,
-      flushPendingAnnotationChanges,
-      shortcutPickRequest,
-      tocPickActive,
-      numPages,
-      navigation,
-      jumpToPage,
-      scrollRef,
-    ],
-  );
+  const goToTocEntry = (entry: PieceFileTocEntry) => {
+    if (isPicking) {
+      return;
+    }
+    if (entry.targetPageNumber !== currentPage) {
+      flushAnnotations();
+    }
+    goToPoint(entry.targetPageNumber, { x: entry.targetX, y: entry.targetY });
+  };
 
   const handleShortcutPageTap = useCallback(
     (pageNumber: number, point: NormalizedPoint) => {
@@ -2521,49 +662,6 @@ export function PdfViewer({
     [shortcutPickRequest, tocPickActive],
   );
 
-  const handleViewportSingleTap = useCallback(
-    (point: { x: number; y: number }) => {
-      if (pageGestureLock || shortcutPickRequest != null || tocPickActive) {
-        return;
-      }
-
-      const hit = document.elementFromPoint(point.x, point.y);
-      if (isInteractivePointerTarget(hit)) {
-        return;
-      }
-
-      const viewport = getViewportElement();
-      if (!viewport) {
-        return;
-      }
-
-      const rect = viewport.getBoundingClientRect();
-      const relativeY = point.y - rect.top;
-      const bottomZoneTop =
-        viewport.clientHeight * (1 - PAGE_NAV_BAR_BOTTOM_ZONE_RATIO);
-      const inBottomHalf = relativeY >= bottomZoneTop;
-
-      if (!isZoomed && inBottomHalf) {
-        setPageNavBarVisible((current) => !current);
-        return;
-      }
-
-      if (isFullscreen) {
-        setFullscreenControlsVisible((current) => !current);
-      }
-    },
-    [
-      getViewportElement,
-      pageGestureLock,
-      isFullscreen,
-      isZoomed,
-      navigation,
-      shortcutPickRequest,
-      tocPickActive,
-    ],
-  );
-  viewportSingleTapRef.current = handleViewportSingleTap;
-
   const goToPreviousItem = useCallback(() => {
     if (isAnnotating || !playlist?.canGoPrevious) {
       return;
@@ -2578,693 +676,45 @@ export function PdfViewer({
     playlist.onGoNextItem();
   }, [isAnnotating, playlist]);
 
-  useEffect(() => {
-    if (isAnnotating) {
-      return;
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (shortcutPickRequest != null || tocPickActive) {
-        if (isNextPageKey(event.key)) {
-          event.preventDefault();
-          navigateHorizontal("next");
-        } else if (isPrevPageKey(event.key)) {
-          event.preventDefault();
-          navigateHorizontal("prev");
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          setShortcutPickRequest(null);
-          setTocPickActive(false);
-        }
-        return;
-      }
-
-      if (
-        allowDownload &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === "p"
-      ) {
-        event.preventDefault();
-        handlePrint();
-        return;
-      }
-
-      const shortcutIndex = Number.parseInt(event.key, 10);
-      if (
-        !event.shiftKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        shortcutIndex >= 1 &&
-        shortcutIndex <= 9
-      ) {
-        const shortcut = sortedNavigationShortcuts[shortcutIndex - 1];
-        if (shortcut) {
-          event.preventDefault();
-          goToShortcut(shortcut);
-          return;
-        }
-      }
-
-      if (playlist && event.shiftKey) {
-        if (isNextPageKey(event.key)) {
-          event.preventDefault();
-          goToNextItem();
-          return;
-        }
-        if (isPrevPageKey(event.key)) {
-          event.preventDefault();
-          goToPreviousItem();
-          return;
-        }
-      }
-
-      if (isNextPageKey(event.key)) {
-        event.preventDefault();
-        goToNextPage();
-      } else if (isPrevPageKey(event.key)) {
-        event.preventDefault();
-        goToPreviousPage();
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    isAnnotating,
-    shortcutPickRequest,
-    tocPickActive,
-    navigateHorizontal,
-    goToNextPage,
-    goToPreviousPage,
-    goToShortcut,
-    sortedNavigationShortcuts,
-    playlist,
-    goToNextItem,
-    goToPreviousItem,
-    handlePrint,
-    allowDownload,
-  ]);
-
-  const handleTouchStart = useCallback(
-    (event: React.TouchEvent) => {
-      if (
-        isFullscreen ||
-        isZoomed ||
-        isGesturing ||
-        event.touches.length !== 1
-      ) {
-        return;
-      }
-      if (isInteractivePointerTarget(event.target)) {
-        return;
-      }
-
-      const touch = event.touches[0];
-      if (!touch) {
-        return;
-      }
-      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-    },
-    [isFullscreen, isGesturing, isZoomed],
-  );
-
-  const handleFullscreenPointerDown = useCallback(
-    (event: React.PointerEvent) => {
-      if (!isFullscreen || pageGestureLock || isGesturing) {
-        return;
-      }
-      if (isInteractivePointerTarget(event.target)) {
-        return;
-      }
-
-      tapStartRef.current = { x: event.clientX, y: event.clientY };
-    },
-    [isFullscreen, pageGestureLock, isGesturing],
-  );
-
-  const handleFullscreenPointerUp = useCallback(
-    (event: React.PointerEvent) => {
-      if (
-        !isFullscreen ||
-        pageGestureLock ||
-        isGesturing ||
-        !tapStartRef.current
-      ) {
-        return;
-      }
-
-      const startX = tapStartRef.current.x;
-      const startY = tapStartRef.current.y;
-      tapStartRef.current = null;
-
-      const deltaX = event.clientX - startX;
-      const deltaY = event.clientY - startY;
-      const absX = Math.abs(deltaX);
-      const absY = Math.abs(deltaY);
-
-      if (
-        !isZoomed &&
-        navigation === "horizontal" &&
-        absX >= SWIPE_THRESHOLD_PX &&
-        absX > absY
-      ) {
-        if (deltaX < 0) {
-          goToNextPage();
-        } else {
-          goToPreviousPage();
-        }
-      }
-    },
-    [
-      isFullscreen,
-      pageGestureLock,
-      isGesturing,
-      isZoomed,
-      navigation,
-      goToNextPage,
-      goToPreviousPage,
-    ],
-  );
-
-  const handleTouchEnd = useCallback(
-    (event: React.TouchEvent) => {
-      if (
-        isFullscreen ||
-        navigation !== "horizontal" ||
-        !touchStartRef.current ||
-        pageGestureLock ||
-        isZoomed ||
-        isGesturing
-      ) {
-        return;
-      }
-
-      const touch = event.changedTouches[0];
-      if (!touch) {
-        touchStartRef.current = null;
-        return;
-      }
-
-      const deltaX = touch.clientX - touchStartRef.current.x;
-      const deltaY = touch.clientY - touchStartRef.current.y;
-      touchStartRef.current = null;
-
-      if (
-        Math.abs(deltaX) < SWIPE_THRESHOLD_PX ||
-        Math.abs(deltaX) < Math.abs(deltaY)
-      ) {
-        return;
-      }
-
-      if (deltaX < 0) {
-        goToNextPage();
-      } else {
-        goToPreviousPage();
-      }
-    },
-    [
-      isFullscreen,
-      navigation,
-      pageGestureLock,
-      isGesturing,
-      isZoomed,
-      goToNextPage,
-      goToPreviousPage,
-    ],
-  );
-
-  const handlePenPresetChange = annotationTools.setPenPreset;
-  const handlePenStrokeWidthChange = annotationTools.setPenStrokeWidth;
-  const handleHighlightPresetChange = annotationTools.setHighlightPreset;
-  const handleHighlightStrokeWidthChange = annotationTools.setHighlightStrokeWidth;
-  const handleHighlightStrokeModeChange = annotationTools.setHighlightStrokeMode;
-  const handleCoverStrokeWidthChange = annotationTools.setCoverStrokeWidth;
-  const handleCoverDrawModeChange = annotationTools.setCoverDrawMode;
-
-
-  const deliveryAnnotations = useMemo(
-    () => selectVisibleAnnotations(displayAnnotations, visibleLayers),
-    [displayAnnotations, visibleLayers],
-  );
-  deliveryAnnotationsRef.current = deliveryAnnotations;
-
-  // Build the annotated file while the info modal is open, so share keeps its user activation.
-  const readerInfoOpen = readerInfo?.open ?? false;
-  useEffect(() => {
-    if (readerInfoOpen && allowDownload) {
-      void resolveDeliveryBytes()?.catch(() => {});
-    }
-  }, [
-    readerInfoOpen,
-    allowDownload,
-    deliveryAnnotations,
-    resolveDeliveryBytes,
-  ]);
-
-  const pageSliceCacheRef = useRef<Map<number, PdfAnnotation[]>>(new Map());
-  const annotationsByPage = useMemo(() => {
-    const stable = stabilizePageSlices(
-      displayAnnotations,
-      pageSliceCacheRef.current,
-    );
-    pageSliceCacheRef.current = stable;
-    return stable;
-  }, [displayAnnotations]);
-  annotationsByPageRef.current = annotationsByPage;
-  const visibleCoversByPage = useMemo(() => {
-    const byPage = new Map<number, PdfAnnotation[]>();
-    for (const [pageNumber, pageAnnotations] of annotationsByPage) {
-      const covers = pageAnnotations.filter(
-        (annotation) =>
-          annotation.type === "cover" &&
-          isAnnotationLayerVisible(annotation, visibleLayers),
-      );
-      if (covers.length > 0) byPage.set(pageNumber, covers);
-    }
-    return byPage;
-  }, [annotationsByPage, visibleLayers]);
-  visibleCoversByPageRef.current = visibleCoversByPage;
-
-  const annotationEditingFocus = useMemo((): AnnotationEditingFocus | null => {
-    if (!isAnnotating) {
-      return null;
-    }
-    if (activeLayer === "section" && activeSectionId) {
-      return { layer: "section", sectionId: activeSectionId };
-    }
-    if (activeLayer === "directed" && activeDirectedSetId) {
-      return { layer: "directed", annotationSetId: activeDirectedSetId };
-    }
-    return { layer: "personal" };
-  }, [activeDirectedSetId, activeLayer, activeSectionId, isAnnotating]);
-
-  const canEraseAnnotation = useCallback(
-    (annotation: PdfAnnotation) => {
-      if (!userId) {
-        return false;
-      }
-
-      if (isDraftAnnotationId(annotation.id)) {
+  function handleReaderKey(event: KeyboardEvent): boolean {
+    if (isPicking) {
+      if (event.key === "Escape") {
+        cancelPick();
         return true;
       }
-
-      if (annotation.authorUserId !== userId) {
-        return false;
-      }
-
-      if (annotation.layer === "personal") {
-        return true;
-      }
-
-      if (annotation.layer === "section") {
-        return (
-          annotation.sectionId !== null &&
-          leadOptions.some((option) => option.id === annotation.sectionId)
-        );
-      }
-
-      if (annotation.layer === "directed") {
-        const setId = annotation.annotationSetId;
-        if (!setId) {
-          return false;
-        }
-
-        const matchingSet = directedSetOptions.find(
-          (option) => option.id === setId,
-        );
-        if (matchingSet?.canEdit) {
-          return true;
-        }
-
-        if (setId.startsWith("draft-set-")) {
-          return directedSetOptions.some((option) => option.canEdit);
-        }
-
-        return false;
-      }
-
       return false;
-    },
-    [userId, leadOptions, directedSetOptions],
-  );
-
-  const handleStrokeComplete = annotationTools.completeStroke;
-  const handleHighlightComplete = annotationTools.completeHighlight;
-  const handleHighlightRectComplete = annotationTools.completeHighlight;
-  const handleCoverComplete = annotationTools.completeCover;
-  const handleCoverRectComplete = annotationTools.completeCover;
-  const handleTextPlace = annotationTools.placeText;
-  const handleTextSelect = annotationTools.selectText;
-  const handleTextMove = annotationTools.moveText;
-  const handleTextDragComplete = annotationTools.finishTextDrag;
-  const handleTextEditCommit = annotationTools.commitText;
-  const handleTextEditClone = annotationTools.cloneText;
-  const handleTextEditCancel = annotationTools.cancelText;
-  const handleTextEditDelete = annotationTools.deleteEditingText;
-  const handleTextEditorStylePreferenceChange = annotationTools.setTextStyle;
-  const handleToggleNoteExpanded = annotationTools.toggleNoteExpanded;
-  const handleFocusNote = annotationTools.focusNote;
-  const handleEditNote = annotationTools.editNote;
-  const handleNoteMove = annotationTools.moveNote;
-  const handleNoteDragEnd = annotationTools.finishNoteDrag;
-  const handleNotePlace = annotationTools.placeNote;
-  const handleNoteEditCommit = annotationTools.commitNote;
-  const handleNoteEditCancel = annotationTools.cancelNote;
-  const handleNoteEditDelete = annotationTools.deleteEditingNote;
-  const handleLaserStrokeComplete = annotationTools.completeLaserStroke;
-  const handleEraseAnnotation = annotationTools.eraseAnnotation;
-
-  const handleUndoLast = annotationSession.undo;
-
-  useEffect(() => {
-    if (!isAnnotating) {
-      return;
     }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        event.shiftKey ||
-        event.key.toLowerCase() !== "z"
-      ) {
-        return;
-      }
-
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      handleUndoLast();
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isAnnotating, handleUndoLast]);
-
-  if (loading) {
-    return (
-      <ReaderLoadProgress progress={pdfLoadProgress} onCancel={onLoadCancel} />
-    );
-  }
-
-  if (error) {
-    return <p className="p-4 text-sm text-red-600">{error}</p>;
-  }
-
-  if (!pdf || numPages === 0) {
-    return <p className="p-4 text-sm text-muted">PDF vazio.</p>;
-  }
-
-  const pageNumbers = Array.from({ length: numPages }, (_, index) => index + 1);
-  const surfaceClass = inverted ? "bg-black" : "bg-bg";
-  const slideClass = shouldAnimate
-    ? slideDirection === "next"
-      ? "upload-entry-slide-in-next"
-      : "upload-entry-slide-in-prev"
-    : "";
-  const effectiveInteractionMode: AnnotationInteractionMode = isAnnotating
-    ? interactionMode
-    : pointerActive
-      ? "laser"
-      : "read";
-
-  const pageFrameProps = {
-    pdf,
-    scale: viewport.scale,
-    inverted,
-    colorMode,
-    continuous: detectContent,
-    interactionMode: effectiveInteractionMode,
-    visibleLayers,
-    editingFocus: annotationEditingFocus,
-    penColor,
-    highlightColor,
-    penStrokeWidth,
-    highlightStrokeWidth,
-    highlightStrokeMode,
-    coverStrokeWidth,
-    coverDrawMode,
-    laserStrokes,
-    laserColor,
-    laserStrokeWidth,
-    readOnly:
-      !userId ||
-      (effectiveInteractionMode !== "eraser" &&
-        effectiveInteractionMode !== "laser" &&
-        annotationReadOnly),
-    canEraseAnnotation,
-    onStrokeComplete: handleStrokeComplete,
-    onHighlightComplete: handleHighlightComplete,
-    onHighlightRectComplete: handleHighlightRectComplete,
-    onCoverComplete: handleCoverComplete,
-    onCoverRectComplete: handleCoverRectComplete,
-    onLaserStrokeComplete: handleLaserStrokeComplete,
-    onEraseAnnotation: handleEraseAnnotation,
-    onTextPlace: handleTextPlace,
-    onTextSelect: handleTextSelect,
-    onTextMove: handleTextMove,
-    onTextDragComplete: handleTextDragComplete,
-    textEditSession,
-    onTextEditCommit: handleTextEditCommit,
-    onTextEditCancel: handleTextEditCancel,
-    onTextEditDelete: handleTextEditDelete,
-    onTextEditClone: handleTextEditClone,
-    onTextEditorStylePreferenceChange: handleTextEditorStylePreferenceChange,
-    isAnnotating,
-    expandedNoteIds,
-    focusedNoteId,
-    noteDisplayOffsets,
-    noteEditSession,
-    onToggleNoteExpanded: handleToggleNoteExpanded,
-    onFocusNote: handleFocusNote,
-    onEditNote: handleEditNote,
-    onNoteMove: handleNoteMove,
-    onNoteDragEnd: handleNoteDragEnd,
-    onNotePlace: handleNotePlace,
-    onNoteEditCommit: handleNoteEditCommit,
-    onNoteEditCancel: handleNoteEditCancel,
-    onNoteEditDelete: handleNoteEditDelete,
-    gesturesActive: isGesturing || shortcutPickRequest != null || tocPickActive,
-    navigationShortcuts: sortedNavigationShortcuts,
-    onNavigationShortcutPress: goToShortcut,
-    navigationShortcutsVisible,
-    pulsingShortcutId,
-    shortcutPulseToken,
-    tocEntries: sortedTocEntries,
-    showTocOverlay: tocEditorOpen || tocPanelOpen,
-    onTocEntryPress: goToTocEntry,
-    shortcutPickRequest,
-    tocPickActive,
-    onShortcutPageTap: handleShortcutPageTap,
-    registerEditorFlush,
-  };
-
-  const showFullscreenControls =
-    !isFullscreen || pageGestureLock || fullscreenControlsVisible;
-  const controlsBarClass = isFullscreen
-    ? `pdf-fullscreen-controls absolute inset-x-0 top-0 z-20 flex flex-col border-b border-border bg-surface/95 pt-[var(--safe-area-top)] shadow-md backdrop-blur-sm ${
-        showFullscreenControls ? "" : "pdf-fullscreen-controls-hidden"
-      }`
-    : "flex shrink-0 flex-col border-b border-border";
-  const rootClass = isFullscreen
-    ? `fixed inset-x-0 z-50 flex flex-col ${surfaceClass}`
-    : "relative flex min-h-0 flex-1 flex-col";
-  const viewportPadding = isFullscreen ? "p-0" : "p-2";
-  // With content detection the pages have almost no margin, so the viewer
-  // takes the page color and the pages read as one continuous sheet.
-  const viewerSurfaceClass = detectContent
-    ? inverted
-      ? "bg-black"
-      : "bg-white"
-    : surfaceClass;
-  const viewerSurfaceStyle =
-    detectContent && (colorMode === "dim" || colorMode === "sepia")
-      ? { backgroundColor: PDF_COLOR_MODE_META[colorMode].paper }
-      : undefined;
-  const viewportInteractionProps =
-    isFullscreen && !pageGestureLock
-      ? {
-          onPointerDown: handleFullscreenPointerDown,
-          onPointerUp: handleFullscreenPointerUp,
-          onPointerCancel: () => {
-            tapStartRef.current = null;
-          },
-        }
-      : {};
-
-  const controlsRowClass =
-    "flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 py-2";
-  const toolbarIconButtonClass = (active = false) =>
-    `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm ${
-      active
-        ? "border-primary bg-primary/10 text-primary"
-        : "border-border text-text"
-    }`;
-  const annotationPanelRowClass = `${controlsRowClass} border-t border-border`;
-
-  const showThirdPartyLayersButton =
-    canLoadThirdPartyDirectedLayers &&
-    !includeThirdPartyDirectedLayers &&
-    Boolean(onIncludeThirdPartyDirectedLayers);
-
-  const renderAnnotationLayerMenu = () => (
-    <AnnotationLayerVisibilityDropdown
-      options={layerMenuOptions}
-      preserveOptionOrder={directedSetOptionsPreserveOrder}
-      onToggle={toggleLayerVisibility}
-      showHideAllLayers={directedSetOptions.length > 3}
-      onHideAllLayers={hideAllLayers}
-      onEditLayer={
-        layerMenuOptions.some((option) => option.canEdit)
-          ? handleLayerEdit
-          : undefined
-      }
-      onCreateLayer={
-        canEditDirectedLayer && onManageDirectedSet
-          ? handleCreateLayer
-          : undefined
-      }
-      onShowThirdPartyLayers={onIncludeThirdPartyDirectedLayers}
-      showThirdPartyLayersButton={showThirdPartyLayersButton}
-      isLoadingThirdPartyLayers={isLoadingThirdPartyDirectedLayers}
-      activeEditValue={isAnnotating ? activeEditLayerValue : null}
-      isAnnotating={isAnnotating}
-      pointerActive={pointerActive}
-      onTogglePointer={userId ? () => void handleTogglePointer() : undefined}
-      buttonClassName={toolbarIconButtonClass(false)}
-    />
-  );
-
-  const renderZoomControls = () => (
-    <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
-      <button
-        type="button"
-        onClick={() =>
-          setScale((current) => Math.max(MIN_PDF_SCALE, current - 0.15))
-        }
-        className="rounded-lg border border-border px-2 py-1 text-sm text-text"
-        aria-label="Diminuir zoom"
-      >
-        −
-      </button>
-      <span className="min-w-10 text-center text-sm text-text lg:min-w-12">
-        {Math.round(displayScale * 100)}%
-      </span>
-      <button
-        type="button"
-        onClick={() =>
-          setScale((current) => Math.min(MAX_PDF_SCALE, current + 0.15))
-        }
-        className="rounded-lg border border-border px-2 py-1 text-sm text-text"
-        aria-label="Aumentar zoom"
-      >
-        +
-      </button>
-      <button
-        type="button"
-        onClick={() => void fitToWidth(true)}
-        className="rounded-lg border border-border px-2 py-1 text-sm text-text"
-        aria-label="Ajustar largura"
-        title="Ajustar largura"
-      >
-        <span className="lg:hidden">Largura</span>
-        <span className="hidden lg:inline">Ajustar largura</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => void fitToPage(true)}
-        className="rounded-lg border border-border px-2 py-1 text-sm text-text"
-        aria-label="Ajustar página"
-        title="Ajustar página"
-      >
-        <span className="lg:hidden">Página</span>
-        <span className="hidden lg:inline">Ajustar página</span>
-      </button>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={detectContent}
-        onClick={toggleDetectContent}
-        className="flex items-center gap-2 rounded-lg border border-border px-2 py-1 text-sm text-text"
-        title="Recorta as margens em branco ao ajustar o zoom"
-      >
-        <span
-          aria-hidden
-          className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
-            detectContent ? "bg-primary" : "bg-border"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
-              detectContent ? "translate-x-3.5" : "translate-x-0.5"
-            }`}
-          />
-        </span>
-        <span className="whitespace-nowrap">Detectar conteúdo</span>
-      </button>
-    </div>
-  );
-
-  const renderAnnotationToolOptions = () => {
     if (
-      interactionMode !== "pen" &&
-      interactionMode !== "highlight" &&
-      interactionMode !== "cover"
+      allowDownload &&
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === "p"
     ) {
-      return null;
+      handlePrint();
+      return true;
     }
+    const hasModifier =
+      event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
+    if (!hasModifier && /^[1-9]$/.test(event.key)) {
+      const shortcut = sortedNavigationShortcuts[Number(event.key) - 1];
+      if (shortcut) {
+        goToShortcut(shortcut);
+        return true;
+      }
+    }
+    if (playlist && event.shiftKey) {
+      if (isNextPageKey(event.key)) {
+        goToNextItem();
+        return true;
+      }
+      if (isPrevPageKey(event.key)) {
+        goToPreviousItem();
+        return true;
+      }
+    }
+    return false;
+  }
 
-    return (
-      <AnnotationToolOptions
-        tool={interactionMode}
-        inverted={inverted}
-        selectedPresetId={
-          interactionMode === "pen"
-            ? annotationToolPrefs.penPresetId
-            : interactionMode === "highlight"
-              ? annotationToolPrefs.highlightPresetId
-              : annotationToolPrefs.penPresetId
-        }
-        strokeWidth={
-          interactionMode === "pen"
-            ? annotationToolPrefs.penStrokeWidth
-            : interactionMode === "highlight"
-              ? annotationToolPrefs.highlightStrokeWidth
-              : annotationToolPrefs.coverStrokeWidth
-        }
-        pageRenderWidth={pageRenderWidth}
-        onPresetChange={
-          interactionMode === "pen"
-            ? handlePenPresetChange
-            : handleHighlightPresetChange
-        }
-        onStrokeWidthChange={
-          interactionMode === "pen"
-            ? handlePenStrokeWidthChange
-            : interactionMode === "highlight"
-              ? handleHighlightStrokeWidthChange
-              : handleCoverStrokeWidthChange
-        }
-        highlightStrokeMode={annotationToolPrefs.highlightStrokeMode}
-        onHighlightStrokeModeChange={handleHighlightStrokeModeChange}
-        coverDrawMode={annotationToolPrefs.coverDrawMode}
-        onCoverDrawModeChange={handleCoverDrawModeChange}
-      />
-    );
-  };
-
-  const annotationToolOptionsPanel = renderAnnotationToolOptions();
-
-  const playlistBar =
+  const header =
     playlist && isFullscreen ? (
       <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
         {readerCloseTo ? (
@@ -3306,477 +756,220 @@ export function PdfViewer({
       </div>
     ) : null;
 
-  const renderAnnotationSaveStatus = () => {
-    const statusIconClass = "flex h-8 w-8 shrink-0 items-center justify-center";
-
-    if (saveStatus === "error") {
-      return (
-        <span
-          className={`${statusIconClass} text-red-600`}
-          aria-live="polite"
-          aria-label="Erro ao salvar"
-        >
-          <IconAlertTriangle className="h-4 w-4" aria-hidden />
-        </span>
-      );
-    }
-
-    if (saveStatus === "saving" || saveStatus === "pending") {
-      const isSaving = saveStatus === "saving";
-      return (
-        <span
-          className={`${statusIconClass} text-muted`}
-          aria-live="polite"
-          aria-label={isSaving ? "Salvando" : "Aguardando para salvar"}
-        >
-          <IconLoader
-            className="h-4 w-4 animate-spin"
-            style={{ animationDuration: isSaving ? "0.45s" : "2.4s" }}
-            aria-hidden
-          />
-        </span>
-      );
-    }
-
-    return (
-      <span
-        className={`${statusIconClass} text-muted`}
-        aria-live="polite"
-        aria-label="Salvo"
-      >
-        <IconCheck className="h-4 w-4" aria-hidden />
-      </span>
-    );
-  };
-
-  const chromeValue = { controlsVisible: showFullscreenControls };
-  const hasToolBars = metronomeOpen || tunerOpen || Boolean(inlineAudioBar);
-
-  const moreOptionButtonClass =
-    "inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-text";
-  /** Opções que no celular saem da barra principal (ajustadas raramente). */
-  const renderMoreOptions = () => (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+  const studyTools = (
+    <>
       <button
         type="button"
-        onClick={() => {
-          setMobileToolbarPanel(null);
-          toggleFullscreen();
-        }}
-        className={moreOptionButtonClass}
+        onClick={toggleMetronome}
+        aria-label={
+          metronomeOpen ? "Fechar metrônomo" : "Abrir metrônomo"
+        }
+        aria-pressed={metronomeOpen}
+        title={metronomeOpen ? "Fechar metrônomo" : "Metrônomo"}
+        className={readerIconButtonClass(metronomeOpen)}
       >
-        {isFullscreen ? (
-          <IconMinimize className="h-4 w-4" />
-        ) : (
-          <IconMaximize className="h-4 w-4" />
-        )}
-        {isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+        <IconMetronome className="h-4 w-4" />
       </button>
       <button
         type="button"
-        onClick={() => setMobileToolbarPanel("zoom")}
-        className={moreOptionButtonClass}
+        onClick={toggleTuner}
+        aria-label={tunerOpen ? "Fechar afinador" : "Abrir afinador"}
+        aria-pressed={tunerOpen}
+        title={tunerOpen ? "Fechar afinador" : "Afinador"}
+        className={readerIconButtonClass(tunerOpen)}
       >
-        <IconZoomIn className="h-4 w-4" />
-        Zoom
+        <IconGauge className="h-4 w-4" />
       </button>
-      <PdfColorModeDropdown
-        value={colorMode}
-        onChange={changeColorMode}
-        buttonClassName={moreOptionButtonClass}
-        showLabel
-      />
-      <button
-        type="button"
-        onClick={toggleNavigation}
-        className={moreOptionButtonClass}
-      >
-        <IconArrowUpDown
-          className={`h-4 w-4 ${navigation === "horizontal" ? "rotate-90" : ""}`}
-        />
-        {navigation === "horizontal"
-          ? "Navegação vertical"
-          : "Navegação lateral"}
-      </button>
-      {audioPicker?.visible ? (
+      {canRecord ? (
         <button
           type="button"
-          onClick={() => {
-            setMobileToolbarPanel(null);
-            audioPicker.onOpenPicker();
-          }}
-          className={moreOptionButtonClass}
+          onClick={toggleRecorder}
+          aria-label={
+            recorderOpen ? "Fechar gravador" : "Abrir gravador"
+          }
+          aria-pressed={recorderBarVisible}
+          title={recorderOpen ? "Fechar gravador" : "Gravador"}
+          className={`${readerIconButtonClass(recorderBarVisible)} relative`}
         >
-          <IconMusic className="h-4 w-4" />
-          Áudios da obra
+          <IconMic className="h-4 w-4" />
+          {recordingSession.isSessionActive ? (
+            <span
+              aria-hidden
+              className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-600"
+            />
+          ) : null}
         </button>
       ) : null}
-    </div>
+      {toolbarExtraActions}
+    </>
   );
 
-  const controlsBar = (
-    <div
-      ref={controlsBarRef}
-      className={controlsBarClass}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {playlistBar}
-      {isAnnotating ? (
-        <>
-          <div className={`${controlsRowClass} justify-between`}>
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void exitAnnotationMode()}
-                className="flex shrink-0 items-center justify-center rounded-lg border border-border p-1 text-muted transition-colors hover:bg-surface hover:text-text"
-                aria-label="Voltar"
-              >
-                <IconChevronLeft className="h-6 w-6" />
-              </button>
-              {renderAnnotationLayerMenu()}
-            </div>
-            <div className="flex flex-1 flex-wrap items-center justify-center gap-x-3 gap-y-2">
-              <AnnotationToolPicker
-                interactionMode={interactionMode}
-                onSelect={setInteractionMode}
-                buttonClassName={toolbarIconButtonClass}
-              />
-              <span
-                className="h-6 w-px shrink-0 bg-border"
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                onClick={handleUndoLast}
-                disabled={!annotationSession.canUndo}
-                className={`${toolbarIconButtonClass()} disabled:opacity-50`}
-                aria-label="Desfazer"
-                title="Desfazer"
-              >
-                <IconUndo className="h-4 w-4" />
-              </button>
-            </div>
-            {renderAnnotationSaveStatus()}
-          </div>
-          {annotationToolOptionsPanel && (
-            <div className={annotationPanelRowClass}>
-              {annotationToolOptionsPanel}
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <div className={controlsRowClass}>
-            <div className="flex shrink-0 items-center justify-center gap-1.5 lg:gap-2">
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                aria-pressed={isFullscreen}
-                aria-label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
-                title={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
-                className={`${toolbarIconButtonClass(isFullscreen)} max-sm:hidden`}
-              >
-                {isFullscreen ? (
-                  <IconMinimize className="h-4 w-4" />
-                ) : (
-                  <IconMaximize className="h-4 w-4" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setMobileToolbarPanel((current) =>
-                    current === "zoom" ? null : "zoom",
-                  )
-                }
-                aria-label="Opções de zoom"
-                aria-expanded={mobileToolbarPanel === "zoom"}
-                aria-pressed={mobileToolbarPanel === "zoom"}
-                title="Zoom"
-                className={`${toolbarIconButtonClass(mobileToolbarPanel === "zoom")} max-sm:hidden`}
-              >
-                <IconZoomIn className="h-4 w-4" />
-              </button>
+  const layerMenu = (
+    <AnnotationLayerVisibilityDropdown
+      options={layers.layerMenuOptions}
+      preserveOptionOrder={directedSetOptionsPreserveOrder}
+      onToggle={layers.toggleLayerVisibility}
+      showHideAllLayers={directedSetOptions.length > 3}
+      onHideAllLayers={layers.hideAllLayers}
+      onEditLayer={
+        layers.layerMenuOptions.some((option) => option.canEdit)
+          ? handleLayerEdit
+          : undefined
+      }
+      onCreateLayer={
+        canEditDirectedLayer && onManageDirectedSet
+          ? handleCreateLayer
+          : undefined
+      }
+      onShowThirdPartyLayers={onIncludeThirdPartyDirectedLayers}
+      showThirdPartyLayersButton={
+        canLoadThirdPartyDirectedLayers &&
+        !includeThirdPartyDirectedLayers &&
+        Boolean(onIncludeThirdPartyDirectedLayers)
+      }
+      isLoadingThirdPartyLayers={isLoadingThirdPartyDirectedLayers}
+      activeEditValue={isAnnotating ? activeEditLayerValue : null}
+      isAnnotating={isAnnotating}
+      pointerActive={reader.pointerActive}
+      onTogglePointer={userId ? () => void reader.togglePointer() : undefined}
+      buttonClassName={readerIconButtonClass(false)}
+    />
+  );
 
-              <div className="max-sm:hidden">
-                <PdfColorModeDropdown
-                  value={colorMode}
-                  onChange={changeColorMode}
-                  buttonClassName={toolbarIconButtonClass(
-                    colorMode !== "light",
-                  )}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={toggleNavigation}
-                aria-label={
-                  navigation === "horizontal"
-                    ? "Usar navegação vertical"
-                    : "Usar navegação lateral"
-                }
-                title={
-                  navigation === "horizontal"
-                    ? "Navegação vertical"
-                    : "Navegação lateral"
-                }
-                className={`${toolbarIconButtonClass()} max-sm:hidden lg:h-auto lg:w-auto lg:gap-1 lg:px-2 lg:py-2`}
-              >
-                <IconArrowUpDown
-                  className={`h-4 w-4 ${navigation === "horizontal" ? "rotate-90" : ""}`}
-                />
-                <span className="hidden lg:inline">
-                  {navigation === "horizontal" ? "Lateral" : "Vertical"}
-                </span>
-              </button>
-              {audioPicker?.visible && (
-                <button
-                  type="button"
-                  onClick={audioPicker.onOpenPicker}
-                  aria-label="Áudios da obra"
-                  title="Áudios da obra"
-                  className={`${toolbarIconButtonClass()} max-sm:hidden`}
-                >
-                  <IconMusic className="h-4 w-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  setMobileToolbarPanel((current) =>
-                    current === "more" || current === "zoom" ? null : "more",
-                  )
-                }
-                aria-label="Mais opções do leitor"
-                aria-expanded={
-                  mobileToolbarPanel === "more" || mobileToolbarPanel === "zoom"
-                }
-                title="Mais opções"
-                className={`${toolbarIconButtonClass(
-                  mobileToolbarPanel === "more" ||
-                    mobileToolbarPanel === "zoom",
-                )} sm:hidden`}
-              >
-                <IconMoreVertical className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex shrink-0 items-center justify-center gap-1.5 lg:gap-2">
-              <button
-                type="button"
-                onClick={toggleMetronome}
-                aria-label={
-                  metronomeOpen ? "Fechar metrônomo" : "Abrir metrônomo"
-                }
-                aria-pressed={metronomeOpen}
-                title={metronomeOpen ? "Fechar metrônomo" : "Metrônomo"}
-                className={toolbarIconButtonClass(metronomeOpen)}
-              >
-                <IconMetronome className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={toggleTuner}
-                aria-label={tunerOpen ? "Fechar afinador" : "Abrir afinador"}
-                aria-pressed={tunerOpen}
-                title={tunerOpen ? "Fechar afinador" : "Afinador"}
-                className={toolbarIconButtonClass(tunerOpen)}
-              >
-                <IconGauge className="h-4 w-4" />
-              </button>
-              {canRecord ? (
-                <button
-                  type="button"
-                  onClick={toggleRecorder}
-                  aria-label={
-                    recorderOpen ? "Fechar gravador" : "Abrir gravador"
-                  }
-                  aria-pressed={recorderBarVisible}
-                  title={recorderOpen ? "Fechar gravador" : "Gravador"}
-                  className={`${toolbarIconButtonClass(recorderBarVisible)} relative`}
-                >
-                  <IconMic className="h-4 w-4" />
-                  {recordingSession.isSessionActive ? (
-                    <span
-                      aria-hidden
-                      className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-600"
-                    />
-                  ) : null}
-                </button>
-              ) : null}
-              {toolbarExtraActions}
-              {renderAnnotationLayerMenu()}
-              {canManageNavigationShortcuts && onNavigationShortcutCreate ? (
-                <button
-                  type="button"
-                  onClick={() => setShortcutEditorOpen(true)}
-                  aria-label="Atalhos de navegação"
-                  title="Atalhos"
-                  className={toolbarIconButtonClass(shortcutEditorOpen)}
-                >
-                  <IconReturn className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-          {mobileToolbarPanel === "more" && (
-            <div className={`${annotationPanelRowClass} sm:hidden`}>
-              {renderMoreOptions()}
-            </div>
-          )}
-          {mobileToolbarPanel === "zoom" && (
-            <div className={annotationPanelRowClass}>
-              {renderZoomControls()}
-            </div>
-          )}
-        </>
-      )}
-      {recorderBarVisible && recordingContext && userId ? (
-        <PdfViewerRecorderBar
-          context={recordingContext}
-          userId={userId}
-          getCurrentPage={getCurrentRecordingPage}
+  const renderPageOverlay = (pageNumber: number) => (
+    <>
+      <NavigationShortcutOverlay
+        shortcuts={sortedNavigationShortcuts}
+        pageNumber={pageNumber}
+        onShortcutPress={goToShortcut}
+        inverted={inverted}
+        disabled={isPicking}
+        visible={navigationShortcutsVisible}
+        pulsingShortcutId={pulsingShortcutId}
+        pulseToken={shortcutPulseToken}
+      />
+      {tocEditorOpen || tocPanelOpen ? (
+        <TocEntryOverlay
+          entries={sortedTocEntries}
+          pageNumber={pageNumber}
+          onEntryPress={goToTocEntry}
+          inverted={inverted}
+          disabled={reader.viewport.isGesturing || isPicking}
         />
       ) : null}
-      {controlsBarExtra}
-    </div>
+      {isPicking ? (
+        <button
+          type="button"
+          className="absolute inset-0 z-30 cursor-crosshair bg-primary/5"
+          aria-label="Selecionar posição na partitura"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            handleShortcutPageTap(
+              pageNumber,
+              toNormalizedCoords(event.clientX, event.clientY, rect),
+            );
+          }}
+        />
+      ) : null}
+    </>
   );
 
   return (
-    <div
-      className={rootClass}
-      style={
-        isFullscreen
-          ? { top: "var(--vv-offset-top)", height: "var(--app-vh)" }
-          : undefined
-      }
+    <PdfViewerChromeContext.Provider
+      value={{ controlsVisible: reader.controlsVisible }}
     >
-      <PdfViewerChromeContext.Provider value={chromeValue}>
-        {controlsBar}
-      </PdfViewerChromeContext.Provider>
-      {/* Na tela cheia a barra flutua por cima: as ferramentas descem junto e ficam visíveis quando ela some. */}
-      <div
-        className={
-          isFullscreen && hasToolBars
-            ? "shrink-0 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none"
-            : "contents"
-        }
-        style={
-          isFullscreen && hasToolBars
-            ? {
-                paddingTop: showFullscreenControls
-                  ? `${controlsBarHeight}px`
-                  : "var(--safe-area-top)",
-              }
+      <ScoreReader
+        reader={reader}
+        lockedPages={lockedPages}
+        onOpenToc={
+          sortedTocEntries.length > 0 || canManageToc
+            ? () => setTocPanelOpen(true)
             : undefined
         }
-      >
-        {metronomeOpen ? (
-          <PdfViewerMetronomeBar userId={userId} onClose={closeMetronome} />
-        ) : null}
-        {tunerOpen ? (
-          <PdfViewerTunerBar
-            transposeSemitones={tunerTransposeSemitones}
-            referenceA4Hz={tunerReferenceA4Hz}
-            onReferenceA4Change={handleTunerReferenceA4Change}
-            transposeButtonLabel={transposeButtonLabel}
-            transposeCompactLabel={transposeCompactLabel}
-            transposeButtonHint={transposeButtonHint}
-            isTransposeActive={isTransposeActive}
-            onOpenTranspose={() => setTransposeModalOpen(true)}
-            microphoneBlocked={recordingSession.isMicrophoneClaimed}
-          />
-        ) : null}
-        {inlineAudioBar}
-      </div>
-
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <PdfColorModeFilters />
-        {navigation === "horizontal" ? (
-          <div
-            ref={viewportRef}
-            className={`relative flex min-h-0 flex-1 touch-none items-start justify-center overflow-hidden ${viewportPadding} ${viewerSurfaceClass}`}
-            style={viewerSurfaceStyle}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            {...viewportInteractionProps}
-          >
-            {detectContent ? (
-              <span
-                className={`pointer-events-none absolute right-3 top-2 z-10 text-[11px] tabular-nums ${
-                  inverted ? "text-neutral-500" : "text-neutral-400"
-                }`}
-                aria-hidden
-              >
-                {currentPage}
-              </span>
-            ) : null}
-            <div
-              key={horizontalSlideKey}
-              className={`flex w-full items-start justify-center ${slideClass}`}
+        renderNoteBody={renderNoteBody}
+        onLoadCancel={onLoadCancel}
+        loadErrorMessage="Não foi possível carregar a partitura. Verifique a conexão ou baixe o arquivo para uso offline."
+        slots={{
+          header,
+          viewTools: audioPicker?.visible ? (
+            <button
+              type="button"
+              onClick={audioPicker.onOpenPicker}
+              aria-label="Áudios da obra"
+              title="Áudios da obra"
+              className={readerIconButtonClass()}
             >
-              <div
-                ref={contentRef}
-                className="shrink-0"
-                style={contentTransformStyle}
+              <IconMusic className="h-4 w-4" />
+            </button>
+          ) : null,
+          moreOptions: audioPicker?.visible ? (
+            <button
+              type="button"
+              onClick={() => {
+                setToolbarPanel(null);
+                audioPicker.onOpenPicker();
+              }}
+              className={readerMoreOptionClass}
+            >
+              <IconMusic className="h-4 w-4" />
+              Áudios da obra
+            </button>
+          ) : null,
+          tools: studyTools,
+          layerMenu,
+          toolbarEnd:
+            canManageNavigationShortcuts && onNavigationShortcutCreate ? (
+              <button
+                type="button"
+                onClick={() => setShortcutEditorOpen(true)}
+                aria-label="Atalhos de navegação"
+                title="Atalhos"
+                className={readerIconButtonClass(shortcutEditorOpen)}
               >
-                <PdfPageSlot
-                  pageNumber={currentPage}
-                  contentCrop={contentCropForPage(
-                    currentPage,
-                    visibleCoversByPage.get(currentPage),
-                  )}
-                  shouldRender
-                  locked={lockedPages.has(currentPage)}
-                  annotations={
-                    annotationsByPage.get(currentPage) ?? EMPTY_PAGE_ANNOTATIONS
-                  }
-                  {...pageFrameProps}
+                <IconReturn className="h-4 w-4" />
+              </button>
+            ) : null,
+          controlsFooter: (
+            <>
+              {recorderBarVisible && recordingContext && userId ? (
+                <PdfViewerRecorderBar
+                  context={recordingContext}
+                  userId={userId}
+                  getCurrentPage={getCurrentRecordingPage}
                 />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            ref={scrollRef}
-            className={`flex min-h-0 flex-1 flex-col items-center overflow-auto overscroll-contain ${
-              isZoomed ? "touch-pan-x touch-pan-y" : "touch-pan-y"
-            } ${viewportPadding} ${viewerSurfaceClass}`}
-            style={viewerSurfaceStyle}
-            {...viewportInteractionProps}
-          >
-            <div
-              ref={contentRef}
-              className="mx-auto w-max max-w-none space-y-2"
-              style={contentTransformStyle}
-            >
-              {pageNumbers.map((pageNumber) => (
-                <Fragment key={pageNumber}>
-                  {detectContent && pageNumber > 1 ? (
-                    <ContinuousPageDivider
-                      pageNumber={pageNumber}
-                      inverted={inverted}
-                    />
-                  ) : null}
-                  <PdfPageSlot
-                    pageNumber={pageNumber}
-                    contentCrop={contentCropForPage(
-                      pageNumber,
-                      visibleCoversByPage.get(pageNumber),
-                    )}
-                    shouldRender={visiblePages.has(pageNumber)}
-                    locked={lockedPages.has(pageNumber)}
-                    annotations={
-                      annotationsByPage.get(pageNumber) ??
-                      EMPTY_PAGE_ANNOTATIONS
-                    }
-                    {...pageFrameProps}
+              ) : null}
+              {controlsBarExtra}
+            </>
+          ),
+          belowControls:
+            metronomeOpen || tunerOpen || inlineAudioBar ? (
+              <>
+                {metronomeOpen ? (
+                  <PdfViewerMetronomeBar
+                    userId={userId}
+                    onClose={() => setMetronomeOpen(false)}
                   />
-                </Fragment>
-              ))}
-            </div>
-            {playlist?.canGoNext && !isAnnotating && numPages > 0 ? (
+                ) : null}
+                {tunerOpen ? (
+                  <PdfViewerTunerBar
+                    transposeSemitones={transposition.semitones}
+                    referenceA4Hz={transposition.referenceA4Hz}
+                    onReferenceA4Change={transposition.changeReferenceA4}
+                    transposeButtonLabel={transposition.buttonLabel}
+                    transposeCompactLabel={transposition.compactLabel}
+                    transposeButtonHint={transposition.buttonHint}
+                    isTransposeActive={transposition.isActive}
+                    onOpenTranspose={() => setTransposeModalOpen(true)}
+                    microphoneBlocked={recordingSession.isMicrophoneClaimed}
+                  />
+                ) : null}
+                {inlineAudioBar}
+              </>
+            ) : null,
+          pageOverlay: renderPageOverlay,
+          lockedPage: <LockedPagePlaceholder inverted={inverted} />,
+          afterPages:
+            playlist?.canGoNext && !isAnnotating ? (
               <div className="flex w-full shrink-0 justify-center px-4 pb-24 pt-6">
                 <button
                   type="button"
@@ -3788,255 +981,182 @@ export function PdfViewer({
                   <IconChevronRight className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-            ) : null}
+            ) : null,
+        }}
+      >
+        {isPicking ? (
+          <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-4">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary bg-primary/90 px-4 py-2 text-sm font-medium text-white shadow-md">
+              {navigation === "horizontal" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => reader.turnPage("prev")}
+                    disabled={currentPage <= 1}
+                    aria-label="Página anterior"
+                    className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <IconChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="tabular-nums">
+                    {currentPage}/{numPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => reader.turnPage("next")}
+                    disabled={currentPage >= numPages}
+                    aria-label="Próxima página"
+                    className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <IconChevronRight className="h-4 w-4" />
+                  </button>
+                </>
+              )}
+              <p>
+                {shortcutPickRequest?.kind === "anchor"
+                  ? "Toque na partitura para posicionar o botão"
+                  : shortcutPickRequest?.kind === "target"
+                    ? "Toque na partitura para definir a posição de destino"
+                    : "Toque na partitura para marcar a posição da lição"}
+              </p>
+              <button
+                type="button"
+                onClick={cancelPick}
+                className="rounded border border-white/40 px-2 py-0.5 text-xs hover:bg-white/10"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
-        )}
-
-        <PdfViewerPageNavBar
-          pdf={pdf}
-          inverted={inverted}
-          currentPage={currentPage}
-          numPages={numPages}
-          visible={
-            (isAnnotating || pageNavBarVisible) &&
-            !shortcutPickRequest &&
-            !tocPickActive
-          }
-          persistent={isAnnotating}
-          showTocButton={showTocButton}
-          lockedPages={lockedPages}
-          onGoHome={goToFirstPage}
-          onOpenToc={openTocPanel}
-          onPageChange={goToPage}
-          onRequestClose={closePageNavBar}
-        />
-      </div>
-      {(shortcutPickRequest != null || tocPickActive) && (
-        <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-4">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary bg-primary/90 px-4 py-2 text-sm font-medium text-white shadow-md">
-            {navigation === "horizontal" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigateHorizontal("prev")}
-                  disabled={currentPage <= 1}
-                  aria-label="Página anterior"
-                  className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
-                >
-                  <IconChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="tabular-nums">
-                  {currentPage}/{numPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigateHorizontal("next")}
-                  disabled={currentPage >= numPages}
-                  aria-label="Próxima página"
-                  className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
-                >
-                  <IconChevronRight className="h-4 w-4" />
-                </button>
-              </>
-            )}
-            <p>
-              {shortcutPickRequest?.kind === "anchor"
-                ? "Toque na partitura para posicionar o botão"
-                : shortcutPickRequest?.kind === "target"
-                  ? "Toque na partitura para definir a posição de destino"
-                  : "Toque na partitura para marcar a posição da lição"}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setShortcutPickRequest(null);
-                setTocPickActive(false);
-              }}
-              className="rounded border border-white/40 px-2 py-0.5 text-xs hover:bg-white/10"
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
-      <PieceFileTocPanel
-        open={tocPanelOpen}
-        entries={sortedTocEntries}
-        lockedEntryIds={lockedTocIds}
-        canManage={canManageToc && Boolean(onTocEntryCreate)}
-        onClose={() => setTocPanelOpen(false)}
-        onEntryPress={goToTocEntry}
-        onEdit={() => setTocEditorOpen(true)}
-      />
-      {canManageToc && onTocEntryCreate && (
-        <PieceFileTocEditor
-          open={tocEditorOpen}
+        ) : null}
+        <PieceFileTocPanel
+          open={tocPanelOpen}
           entries={sortedTocEntries}
-          numPages={numPages}
-          currentPage={currentPage}
-          pickActive={tocPickActive}
-          lastPick={tocPickResult}
-          onPickConsumed={() => setTocPickResult(null)}
-          onClose={() => {
-            setTocEditorOpen(false);
-            setTocPickActive(false);
-            setTocPickResult(null);
-          }}
-          onRequestPick={setTocPickActive}
-          onCreate={async (input) => {
-            await onTocEntryCreate(input);
-          }}
-          onUpdate={async (id, input) => {
-            if (onTocEntryUpdate) {
-              await onTocEntryUpdate(id, input);
-            }
-          }}
-          onDelete={async (id) => {
-            if (onTocEntryDelete) {
-              await onTocEntryDelete(id);
-            }
-          }}
-          onReorder={async (orderedIds) => {
-            if (onTocEntryReorder) {
-              await onTocEntryReorder(orderedIds);
-            }
-          }}
-          onSuggest={onTocSuggest}
-          onCreateMany={async (inputs) => {
-            const created: PieceFileTocEntry[] = [];
-            for (const input of inputs) {
-              const entry = await onTocEntryCreate(input);
-              if (entry) {
-                created.push(entry);
+          lockedEntryIds={lockedTocIds}
+          canManage={canManageToc && Boolean(onTocEntryCreate)}
+          onClose={() => setTocPanelOpen(false)}
+          onEntryPress={goToTocEntry}
+          onEdit={() => setTocEditorOpen(true)}
+        />
+        {canManageToc && onTocEntryCreate && (
+          <PieceFileTocEditor
+            open={tocEditorOpen}
+            entries={sortedTocEntries}
+            numPages={numPages}
+            currentPage={currentPage}
+            pickActive={tocPickActive}
+            lastPick={tocPickResult}
+            onPickConsumed={() => setTocPickResult(null)}
+            onClose={() => {
+              setTocEditorOpen(false);
+              setTocPickActive(false);
+              setTocPickResult(null);
+            }}
+            onRequestPick={setTocPickActive}
+            onCreate={async (input) => {
+              await onTocEntryCreate(input);
+            }}
+            onUpdate={async (id, input) => {
+              if (onTocEntryUpdate) {
+                await onTocEntryUpdate(id, input);
               }
-            }
-            // Com entradas já existentes, mantém o sumário na ordem das páginas.
-            if (
-              created.length > 0 &&
-              sortedTocEntries.length > 0 &&
-              onTocEntryReorder
-            ) {
-              const ordered = [...sortedTocEntries, ...created].sort(
-                (left, right) =>
-                  left.targetPageNumber - right.targetPageNumber ||
-                  (left.targetY ?? 0) - (right.targetY ?? 0),
-              );
-              await onTocEntryReorder(ordered.map((entry) => entry.id));
-            }
-            return created.length;
-          }}
+            }}
+            onDelete={async (id) => {
+              if (onTocEntryDelete) {
+                await onTocEntryDelete(id);
+              }
+            }}
+            onReorder={async (orderedIds) => {
+              if (onTocEntryReorder) {
+                await onTocEntryReorder(orderedIds);
+              }
+            }}
+            onSuggest={onTocSuggest}
+            onCreateMany={async (inputs) => {
+              const created: PieceFileTocEntry[] = [];
+              for (const input of inputs) {
+                const entry = await onTocEntryCreate(input);
+                if (entry) {
+                  created.push(entry);
+                }
+              }
+              // Com entradas já existentes, mantém o sumário na ordem das páginas.
+              if (
+                created.length > 0 &&
+                sortedTocEntries.length > 0 &&
+                onTocEntryReorder
+              ) {
+                const ordered = [...sortedTocEntries, ...created].sort(
+                  (left, right) =>
+                    left.targetPageNumber - right.targetPageNumber ||
+                    (left.targetY ?? 0) - (right.targetY ?? 0),
+                );
+                await onTocEntryReorder(ordered.map((entry) => entry.id));
+              }
+              return created.length;
+            }}
+          />
+        )}
+        {canManageNavigationShortcuts && onNavigationShortcutCreate && (
+          <PdfNavigationShortcutEditor
+            open={shortcutEditorOpen}
+            shortcuts={sortedNavigationShortcuts}
+            numPages={numPages}
+            buttonsVisible={navigationShortcutsVisible}
+            onButtonsVisibleChange={changeNavigationShortcutsVisible}
+            pickRequest={shortcutPickRequest}
+            lastPick={shortcutPickResult}
+            onPickConsumed={() => setShortcutPickResult(null)}
+            onClose={() => {
+              setShortcutEditorOpen(false);
+              setShortcutPickRequest(null);
+              setShortcutPickResult(null);
+            }}
+            onRequestPick={setShortcutPickRequest}
+            onCreate={async (input) => {
+              await onNavigationShortcutCreate(input);
+            }}
+            onUpdate={async (id, input) => {
+              if (onNavigationShortcutUpdate) {
+                await onNavigationShortcutUpdate(id, input);
+              }
+            }}
+            onDelete={async (id) => {
+              if (onNavigationShortcutDelete) {
+                await onNavigationShortcutDelete(id);
+              }
+            }}
+            onReorder={async (orderedIds) => {
+              if (onNavigationShortcutReorder) {
+                await onNavigationShortcutReorder(orderedIds);
+              }
+            }}
+          />
+        )}
+        <PdfViewerTranspositionModal
+          open={transposeModalOpen}
+          onClose={() => setTransposeModalOpen(false)}
+          partOptions={transposePartOptions}
+          semitones={transposition.semitones}
+          selectedPartId={transposition.partId}
+          onSemitonesChange={transposition.changeSemitones}
+          onPartPresetChange={transposition.changePart}
         />
-      )}
-      {canManageNavigationShortcuts && onNavigationShortcutCreate && (
-        <PdfNavigationShortcutEditor
-          open={shortcutEditorOpen}
-          shortcuts={sortedNavigationShortcuts}
-          numPages={numPages}
-          buttonsVisible={navigationShortcutsVisible}
-          onButtonsVisibleChange={setNavigationShortcutsVisiblePreference}
-          pickRequest={shortcutPickRequest}
-          lastPick={shortcutPickResult}
-          onPickConsumed={() => setShortcutPickResult(null)}
-          onClose={() => {
-            setShortcutEditorOpen(false);
-            setShortcutPickRequest(null);
-            setShortcutPickResult(null);
-          }}
-          onRequestPick={setShortcutPickRequest}
-          onCreate={async (input) => {
-            await onNavigationShortcutCreate(input);
-          }}
-          onUpdate={async (id, input) => {
-            if (onNavigationShortcutUpdate) {
-              await onNavigationShortcutUpdate(id, input);
-            }
-          }}
-          onDelete={async (id) => {
-            if (onNavigationShortcutDelete) {
-              await onNavigationShortcutDelete(id);
-            }
-          }}
-          onReorder={async (orderedIds) => {
-            if (onNavigationShortcutReorder) {
-              await onNavigationShortcutReorder(orderedIds);
-            }
-          }}
-        />
-      )}
-      <PdfViewerTranspositionModal
-        open={transposeModalOpen}
-        onClose={() => setTransposeModalOpen(false)}
-        partOptions={transposePartOptions}
-        semitones={tunerTransposeSemitones}
-        selectedPartId={tunerTransposePartId}
-        onSemitonesChange={handleTransposeSemitonesChange}
-        onPartPresetChange={handleTransposePartPresetChange}
-      />
-      {readerInfo ? (
-        <PdfReaderInfoModal
-          open={readerInfo.open}
-          onClose={readerInfo.onClose}
-          piece={readerInfo.piece}
-          part={readerInfo.part}
-          allowDownload={allowDownload}
-          downloadUrl={readerInfo.downloadUrl}
-          downloadName={readerInfo.downloadName}
-          onDownload={pdf && allowDownload ? handleDownload : undefined}
-          onShare={pdf && allowDownload ? handleShare : undefined}
-          onPrint={pdf && allowDownload ? handlePrint : undefined}
-        />
-      ) : null}
-      {annotationExitProgress ? (
-        <Modal
-          open
-          closable={false}
-          onClose={() => {}}
-          title="Salvando anotações"
-        >
-          <p className="text-sm text-muted">
-            As alterações estão sendo gravadas. Aguarde um instante.
-          </p>
-          <div
-            className="relative mt-4 h-2 overflow-hidden rounded-full bg-primary/20"
-            role="progressbar"
-            aria-label="Progresso da gravação"
-            aria-valuemin={0}
-            aria-valuemax={
-              annotationExitProgress.total > 0
-                ? annotationExitProgress.total
-                : undefined
-            }
-            aria-valuenow={
-              annotationExitProgress.total > 0
-                ? annotationExitProgress.completed
-                : undefined
-            }
-          >
-            {annotationExitProgress.total > 0 ? (
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-200"
-                style={{
-                  width: `${
-                    annotationExitProgress.completed >=
-                    annotationExitProgress.total
-                      ? 100
-                      : Math.max(
-                          8,
-                          Math.round(
-                            (annotationExitProgress.completed /
-                              annotationExitProgress.total) *
-                              100,
-                          ),
-                        )
-                  }%`,
-                }}
-              />
-            ) : (
-              <div className="top-loading-bar-indicator absolute inset-y-0 w-1/3 bg-primary" />
-            )}
-          </div>
-        </Modal>
-      ) : null}
-    </div>
+        {readerInfo ? (
+          <PdfReaderInfoModal
+            open={readerInfo.open}
+            onClose={readerInfo.onClose}
+            piece={readerInfo.piece}
+            part={readerInfo.part}
+            allowDownload={allowDownload}
+            downloadUrl={readerInfo.downloadUrl}
+            downloadName={readerInfo.downloadName}
+            onDownload={pdf && allowDownload ? handleDownload : undefined}
+            onShare={pdf && allowDownload ? handleShare : undefined}
+            onPrint={pdf && allowDownload ? handlePrint : undefined}
+          />
+        ) : null}
+      </ScoreReader>
+    </PdfViewerChromeContext.Provider>
   );
 }

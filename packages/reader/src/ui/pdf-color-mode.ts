@@ -4,7 +4,7 @@ import {
   IconScroll,
   IconSun,
   IconSunDim,
-} from "@/ui/components/icons";
+} from './icons';
 
 export type PdfColorMode = "light" | "dim" | "sepia" | "dark";
 

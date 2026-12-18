@@ -87,86 +87,40 @@ export type LaserStroke = {
   fading?: boolean;
 };
 
-export type VisibleLayers = {
-  personal: boolean;
-  section: boolean;
-  directed: Record<string, boolean>;
-};
-
-export type AnnotationEditingFocus =
-  | { layer: 'personal' }
-  | { layer: 'section'; sectionId: string }
-  | { layer: 'directed'; annotationSetId: string };
+/** A anotação aparece na tela? O app decide (camadas, permissões…). */
+export type AnnotationPredicate<T extends ScoreAnnotation = ScoreAnnotation> = {
+  // Método (bivariante): o app testa os campos próprios da anotação dele.
+  bivarianceHack(annotation: T): boolean;
+}['bivarianceHack'];
 
 const INACTIVE_EDIT_LAYER_OPACITY = 0.5;
 /** Covers while a layer is being edited: opaque enough to hide, translucent enough to notice. */
 const EDITING_COVER_OPACITY = 0.8;
 
-export function annotationLayerOpacity(
+/** Durante a edição, o que está fora do foco (`isInEditFocus`) fica esmaecido. */
+export function annotationFocusOpacity(
   annotation: ScoreAnnotation,
-  editingFocus: AnnotationEditingFocus | null,
+  isInEditFocus: AnnotationPredicate | null,
 ): number {
-  if (editingFocus == null) {
-    return 1;
-  }
-
-  if (editingFocus.layer === 'personal') {
-    return annotation.layer === 'personal' ? 1 : INACTIVE_EDIT_LAYER_OPACITY;
-  }
-
-  if (editingFocus.layer === 'section') {
-    return annotation.layer === 'section' && annotation.sectionId === editingFocus.sectionId
-      ? 1
-      : INACTIVE_EDIT_LAYER_OPACITY;
-  }
-
-  return annotation.layer === 'directed' && annotation.annotationSetId === editingFocus.annotationSetId
-    ? 1
-    : INACTIVE_EDIT_LAYER_OPACITY;
-}
-
-function isDirectedLayerVisible(
-  annotation: ScoreAnnotation,
-  visibleLayers: VisibleLayers,
-): boolean {
-  if (!annotation.annotationSetId) {
-    return false;
-  }
-  return visibleLayers.directed[annotation.annotationSetId] ?? false;
-}
-
-export function isAnnotationLayerVisible(
-  annotation: ScoreAnnotation,
-  visibleLayers: VisibleLayers,
-): boolean {
-  if (annotation.layer === 'personal') {
-    return visibleLayers.personal;
-  }
-  if (annotation.layer === 'section') {
-    return visibleLayers.section;
-  }
-  if (annotation.layer === 'directed') {
-    return isDirectedLayerVisible(annotation, visibleLayers);
-  }
-  return false;
+  return isInEditFocus == null || isInEditFocus(annotation) ? 1 : INACTIVE_EDIT_LAYER_OPACITY;
 }
 
 export function filterPageAnnotations<T extends ScoreAnnotation>(
   annotations: T[],
   pageNumber: number,
-  visibleLayers: VisibleLayers,
+  isVisible: AnnotationPredicate,
 ): T[] {
   return annotations.filter(
     (annotation) =>
-      annotation.pageNumber === pageNumber && isAnnotationLayerVisible(annotation, visibleLayers),
+      annotation.pageNumber === pageNumber && isVisible(annotation),
   );
 }
 
 type SharedProps<T extends ScoreAnnotation = ScoreAnnotation> = {
   pageNumber: number;
   annotations: T[];
-  visibleLayers: VisibleLayers;
-  editingFocus: AnnotationEditingFocus | null;
+  isVisible: AnnotationPredicate;
+  isInEditFocus: AnnotationPredicate | null;
 };
 
 type PenLayerProps = SharedProps & {
@@ -256,7 +210,7 @@ const SVG_BASE = {
 
 /**
  * Page stacking. Cover stays above the PDF and beneath every other tool.
- * Ink (pen/text) and laser sit in their own CSS-invert groups in PdfViewer.
+ * Ink (pen/text) and laser sit in their own CSS-invert groups in ScorePage.
  */
 export const ANNOTATION_LAYER_Z_INDEX = {
   cover: 1,
@@ -268,15 +222,15 @@ export const ANNOTATION_LAYER_Z_INDEX = {
 export function AnnotationPenLayer({
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   inverted,
   penColor,
   penStrokeWidth,
   draftStroke,
   showDraft,
 }: PenLayerProps) {
-  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, visibleLayers).filter(
+  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, isVisible).filter(
     (annotation) => annotation.type === 'stroke' && isStrokeGeometry(annotation.geometry),
   );
 
@@ -298,7 +252,7 @@ export function AnnotationPenLayer({
             strokeWidth={geometry.strokeWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={annotationLayerOpacity(annotation, editingFocus)}
+            opacity={annotationFocusOpacity(annotation, isInEditFocus)}
           />
         );
       })}
@@ -392,7 +346,7 @@ function paintAnnotationBrushCanvas(
     width: number;
     height: number;
     pageAspectRatio: number;
-    editingFocus: AnnotationEditingFocus | null;
+    isInEditFocus: AnnotationPredicate | null;
     fillFor: (annotation: ScoreAnnotation) => string;
   },
 ) {
@@ -418,9 +372,9 @@ function paintAnnotationBrushCanvas(
   context.clearRect(0, 0, pixelWidth, pixelHeight);
 
   for (const annotation of annotations) {
-    let opacity = annotationLayerOpacity(annotation, options.editingFocus);
+    let opacity = annotationFocusOpacity(annotation, options.isInEditFocus);
     // While editing a layer, covers stay slightly see-through so the hidden ink is noticeable.
-    if (annotation.type === 'cover' && options.editingFocus) {
+    if (annotation.type === 'cover' && options.isInEditFocus) {
       opacity = Math.min(opacity, EDITING_COVER_OPACITY);
     }
     if (opacity <= 0) {
@@ -450,8 +404,8 @@ const AnnotationBrushCanvas = memo(function AnnotationBrushCanvas({
   kind,
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   inverted,
   pageAspectRatio,
 }: SharedProps & {
@@ -474,14 +428,14 @@ const AnnotationBrushCanvas = memo(function AnnotationBrushCanvas({
         return;
       }
 
-      const pageAnnotations = filterPageAnnotations(annotations, pageNumber, visibleLayers).filter(
+      const pageAnnotations = filterPageAnnotations(annotations, pageNumber, isVisible).filter(
         (annotation) => annotation.type === kind,
       );
       paintAnnotationBrushCanvas(canvas, pageAnnotations, {
         width,
         height,
         pageAspectRatio,
-        editingFocus,
+        isInEditFocus,
         fillFor: (annotation) =>
           kind === 'cover'
             ? resolveCoverColor(inverted)
@@ -493,7 +447,7 @@ const AnnotationBrushCanvas = memo(function AnnotationBrushCanvas({
     const observer = new ResizeObserver(paint);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [annotations, editingFocus, inverted, kind, pageAspectRatio, pageNumber, visibleLayers]);
+  }, [annotations, isInEditFocus, inverted, kind, pageAspectRatio, pageNumber, isVisible]);
 
   return (
     <canvas
@@ -515,8 +469,8 @@ const AnnotationBrushCanvas = memo(function AnnotationBrushCanvas({
 export function AnnotationHighlightLayer({
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   inverted,
   pageAspectRatio,
   highlightColor,
@@ -537,8 +491,8 @@ export function AnnotationHighlightLayer({
         kind="highlight"
         pageNumber={pageNumber}
         annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
+        isVisible={isVisible}
+        isInEditFocus={isInEditFocus}
         inverted={inverted}
         pageAspectRatio={pageAspectRatio}
       />
@@ -580,8 +534,8 @@ export function AnnotationHighlightLayer({
 export function AnnotationCoverLayer({
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   inverted,
   pageAspectRatio,
   coverStrokeWidth,
@@ -601,15 +555,15 @@ export function AnnotationCoverLayer({
         kind="cover"
         pageNumber={pageNumber}
         annotations={annotations}
-        visibleLayers={visibleLayers}
-        editingFocus={editingFocus}
+        isVisible={isVisible}
+        isInEditFocus={isInEditFocus}
         inverted={inverted}
         pageAspectRatio={pageAspectRatio}
       />
       <svg
         {...SVG_BASE}
         style={{ zIndex: ANNOTATION_LAYER_Z_INDEX.cover }}
-        opacity={editingFocus ? EDITING_COVER_OPACITY : undefined}
+        opacity={isInEditFocus ? EDITING_COVER_OPACITY : undefined}
       >
       {draftBrushRects.length > 0 && (
         <g>
@@ -644,12 +598,12 @@ export function AnnotationCoverLayer({
 export function AnnotationTextLayer({
   pageNumber,
   annotations,
-  visibleLayers,
-  editingFocus,
+  isVisible,
+  isInEditFocus,
   inverted,
   pageAspectRatio,
 }: TextLayerProps) {
-  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, visibleLayers).filter(
+  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, isVisible).filter(
     (annotation) => annotation.type === 'text' && isTextGeometry(annotation.geometry),
   );
   const horizontalScale = pageAspectRatio > 0 ? 1 / pageAspectRatio : 1;
@@ -663,7 +617,7 @@ export function AnnotationTextLayer({
           <g
             key={annotation.id}
             transform={`translate(${geometry.x} ${geometry.y}) scale(${horizontalScale} 1)`}
-            opacity={annotationLayerOpacity(annotation, editingFocus)}
+            opacity={annotationFocusOpacity(annotation, isInEditFocus)}
           >
             <text
               x={0}
@@ -730,7 +684,7 @@ export function AnnotationLaserLayer({
 export function AnnotationInteractionLayer<T extends ScoreAnnotation>({
   pageNumber,
   annotations,
-  visibleLayers,
+  isVisible,
   mode,
   readOnly,
   gesturesActive = false,
@@ -767,7 +721,7 @@ export function AnnotationInteractionLayer<T extends ScoreAnnotation>({
     origin: NormalizedPoint;
   } | null>(null);
 
-  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, visibleLayers);
+  const pageAnnotations = filterPageAnnotations(annotations, pageNumber, isVisible);
   const interactive = !readOnly && mode !== 'read' && !gesturesActive && !textEditing;
 
   const getPoint = useCallback((event: React.PointerEvent<SVGSVGElement>) => {

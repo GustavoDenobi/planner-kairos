@@ -64,10 +64,6 @@ export type ScoreAnnotation = {
   type: AnnotationType;
   geometry: AnnotationGeometry;
   color: string;
-  /** Naipe da camada "section" (quando o app tem naipes). */
-  sectionId?: string | null;
-  /** Conjunto da camada "directed" (quando o app tem conjuntos dirigidos). */
-  annotationSetId?: string | null;
   /** ISO 8601; usado como data de modificação na exportação. */
   updatedAt?: string;
 };

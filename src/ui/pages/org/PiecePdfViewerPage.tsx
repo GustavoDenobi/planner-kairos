@@ -21,8 +21,8 @@ import {
   pieceDetailPath,
 } from '@/ui/features/repertoire/piece-file-routes';
 import { resolvePdfDocument, revokePdfObjectUrl } from '@/ui/features/repertoire/pdf-load';
-import { ReaderLoadProgress } from '@/ui/features/repertoire/ReaderLoadProgress';
-import { useHybridLoadProgress } from '@/ui/features/repertoire/useHybridLoadProgress';
+import { ReaderLoadProgress } from '@kairos/reader/ui/load-progress';
+import { useHybridLoadProgress } from '@kairos/reader/ui/load-progress';
 import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
 import {
   OfflineDownloadButton,

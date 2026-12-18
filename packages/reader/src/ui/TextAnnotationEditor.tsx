@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { TextFontFamily, TextGeometry } from '@/domain/repertoire';
+import type { TextFontFamily, TextGeometry } from '../format';
 import {
   DEFAULT_TEXT_FONT_FAMILY,
   TEXT_ANNOTATION_MAX_LENGTH,
@@ -9,24 +9,23 @@ import {
   nextTextFontFamily,
   normalizeTextFontFamily,
   resolvePresetVisualStroke,
-} from '@/domain/repertoire';
-import { IconCopy, IconItalic, IconTrash } from '@/ui/components/icons';
+} from '../format';
+import { IconCopy, IconItalic, IconTrash } from './icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,
-} from '@/ui/features/repertoire/floating-panel-position';
-import { MusicalSymbolPanel } from '@/ui/features/repertoire/MusicalSymbolPalette';
-import { TextAnnotationColorPicker } from '@/ui/features/repertoire/TextAnnotationColorPicker';
+} from './floating-panel-position';
+import { MusicalSymbolPanel } from './MusicalSymbolPalette';
+import { TextAnnotationColorPicker } from './TextAnnotationColorPicker';
 import {
   resolveAnnotationTextFontFamily,
   measureTextInkCenter,
   resolveTextFontStack,
   textFontSizePixels,
-} from '@kairos/reader/geometry';
-import { ensureSmuflFontLoaded } from '@kairos/reader/fonts';
+} from '../geometry';
+import { ensureSmuflFontLoaded } from '../fonts';
 
-import type { TextAnnotationEditSession } from '@kairos/reader/annotations';
-export type { TextAnnotationEditSession };
+import type { TextAnnotationEditSession } from '../annotations';
 
 type TextAnnotationEditorProps = {
   session: TextAnnotationEditSession;

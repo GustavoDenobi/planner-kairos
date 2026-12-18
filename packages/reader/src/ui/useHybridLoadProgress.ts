@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   combineHybridLoadBarFraction,
   type PdfDownloadProgressHandler,
-} from '@kairos/reader/render';
+} from '../render';
 
 export function useHybridLoadProgress(active: boolean) {
   const [progress, setProgress] = useState(0);

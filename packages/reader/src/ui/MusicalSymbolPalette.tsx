@@ -1,17 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { MusicalSymbol } from '@/domain/repertoire';
+import type { MusicalSymbol } from '../format';
 import {
   MUSICAL_SYMBOLS,
   MUSICAL_SYMBOL_CATEGORIES,
   MUSICAL_SYMBOL_CATEGORY_LABELS,
   isSmuflPrivateUseCharacter,
   musicalSymbolRowsForCategory,
-} from '@/domain/repertoire';
+} from '../format';
 import {
   ANNOTATION_SMUFL_FONT_FAMILY,
   SMUFL_GLYPH_FONT_FAMILY,
-} from '@kairos/reader/geometry';
-import { useEnsureSmuflFont } from '@/ui/features/repertoire/useEnsureSmuflFont';
+} from '../geometry';
+import { useEnsureSmuflFont } from './useEnsureSmuflFont';
 
 const GLYPH_MEASURE_PX = 64;
 const GLYPH_BUTTON_PX = 36;

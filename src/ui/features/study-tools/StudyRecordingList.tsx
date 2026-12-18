@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom';
 import type { StudyRecordingRecord } from '@/infrastructure/pwa/db';
 import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { computeFloatingPanelPosition } from '@/ui/features/repertoire/floating-panel-position';
+import { computeFloatingPanelPosition } from '@kairos/reader/ui/floating-panel-position';
 import {
   IconDownload,
   IconMoreVertical,

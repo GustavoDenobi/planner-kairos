@@ -1,4 +1,5 @@
 import type { AnnotationSet } from './annotation-set';
+import type { PdfAnnotation } from './piece-file-annotation';
 import type { ReadingPlaylistSourceEventAudience } from './reading-playlist';
 
 export type DefaultVisibleLayers = {
@@ -46,4 +47,24 @@ export function buildDefaultVisibleLayers(
     section: true,
     directed: Object.fromEntries(directedSetIds.map((id) => [id, autoVisible.has(id)])),
   };
+}
+
+type LayeredAnnotation = Pick<PdfAnnotation, 'layer' | 'sectionId' | 'annotationSetId'>;
+
+export function isAnnotationLayerVisible(
+  annotation: LayeredAnnotation,
+  visibleLayers: DefaultVisibleLayers,
+): boolean {
+  switch (annotation.layer) {
+    case 'personal':
+      return visibleLayers.personal;
+    case 'section':
+      return visibleLayers.section;
+    case 'directed':
+      return annotation.annotationSetId
+        ? (visibleLayers.directed[annotation.annotationSetId] ?? false)
+        : false;
+    default:
+      return false;
+  }
 }

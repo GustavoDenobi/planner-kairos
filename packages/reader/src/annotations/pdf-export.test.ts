@@ -6,7 +6,6 @@ import {
   buildAnnotatedPdf,
   pageDisplayFrame,
   parseRgbColor,
-  selectVisibleAnnotations,
 } from './pdf-export';
 
 function annotation(overrides: Partial<ScoreAnnotation>): ScoreAnnotation {
@@ -17,8 +16,6 @@ function annotation(overrides: Partial<ScoreAnnotation>): ScoreAnnotation {
     type: 'stroke',
     geometry: { points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }], strokeWidth: 0.004 },
     color: '#2563eb',
-    sectionId: null,
-    annotationSetId: null,
     updatedAt: '2026-11-01T00:00:00Z',
     ...overrides,
   };
@@ -66,23 +63,6 @@ describe('parseRgbColor', () => {
   it('reads hex colors', () => {
     expect(parseRgbColor('#ffffff')).toEqual([1, 1, 1]);
     expect(parseRgbColor('#f00')).toEqual([1, 0, 0]);
-  });
-});
-
-describe('selectVisibleAnnotations', () => {
-  it('keeps only annotations from visible layers', () => {
-    const annotations = [
-      annotation({ id: 'p', layer: 'personal' }),
-      annotation({ id: 's', layer: 'section' }),
-      annotation({ id: 'd1', layer: 'directed', annotationSetId: 'set-1' }),
-      annotation({ id: 'd2', layer: 'directed', annotationSetId: 'set-2' }),
-    ];
-    const visible = selectVisibleAnnotations(annotations, {
-      personal: true,
-      section: false,
-      directed: { 'set-1': true },
-    });
-    expect(visible.map((item) => item.id)).toEqual(['p', 'd1']);
   });
 });
 

@@ -1,0 +1,378 @@
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import type { ScoreAnnotation } from "../format";
+import { AnnotationSavingDialog } from "./AnnotationSavingDialog";
+import { PDF_COLOR_MODE_META } from "./pdf-color-mode";
+import { PdfColorModeFilters } from "./PdfColorModeDropdown";
+import { PdfViewerPageNavBar } from "./PdfViewerPageNavBar";
+import { ReaderLoadProgress } from "./ReaderLoadProgress";
+import { ContinuousPageDivider, ScorePage } from "./ScorePage";
+import {
+  ScoreReaderToolbar,
+  type ScoreReaderToolbarSlots,
+} from "./ScoreReaderToolbar";
+import type { ScoreReaderController } from "./useScoreReader";
+
+const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
+const EMPTY_ANNOTATIONS: never[] = [];
+
+/** Lugares onde o app encaixa o que é dele. */
+export type ScoreReaderSlots = ScoreReaderToolbarSlots & {
+  /** Primeira linha da barra de controles. */
+  header?: ReactNode;
+  /** Faixas no fim da barra de controles (somem com ela em tela cheia). */
+  controlsFooter?: ReactNode;
+  /** Faixas entre a barra e a partitura; continuam à vista em tela cheia. */
+  belowControls?: ReactNode;
+  /** Por cima de cada página desenhada. */
+  pageOverlay?: (pageNumber: number) => ReactNode;
+  /** No lugar das páginas bloqueadas. */
+  lockedPage?: ReactNode;
+  /** Depois da última página, na rolagem vertical. */
+  afterPages?: ReactNode;
+};
+
+export type ScoreReaderProps<T extends ScoreAnnotation> = {
+  reader: ScoreReaderController<T>;
+  slots?: ScoreReaderSlots;
+  /** Páginas que o usuário ainda não pode ver. */
+  lockedPages?: ReadonlySet<number>;
+  /** Mostra o botão do sumário na barra de páginas. */
+  onOpenToc?: () => void;
+  /** Como mostrar o texto das notas (ex.: markdown); precisa ser estável. */
+  renderNoteBody?: (body: string) => ReactNode;
+  /** Botão de cancelar enquanto o PDF carrega. */
+  onLoadCancel?: () => void;
+  loadErrorMessage?: string;
+  /** Painéis e janelas do app, dentro do leitor. */
+  children?: ReactNode;
+};
+
+/** Leitor de partituras. O estado vem de `useScoreReader`. */
+export function ScoreReader<T extends ScoreAnnotation>(
+  props: ScoreReaderProps<T>,
+) {
+  const {
+    reader,
+    onLoadCancel,
+    loadErrorMessage = "Não foi possível carregar a partitura.",
+  } = props;
+  if (reader.loading) {
+    return (
+      <ReaderLoadProgress
+        progress={reader.loadProgress}
+        onCancel={onLoadCancel}
+      />
+    );
+  }
+  if (reader.loadFailed) {
+    return <p className="p-4 text-sm text-red-600">{loadErrorMessage}</p>;
+  }
+  if (!reader.pdf || reader.numPages === 0) {
+    return <p className="p-4 text-sm text-muted">PDF vazio.</p>;
+  }
+  return <LoadedScoreReader {...props} />;
+}
+
+function LoadedScoreReader<T extends ScoreAnnotation>({
+  reader,
+  slots = {},
+  lockedPages = EMPTY_LOCKED_PAGES,
+  onOpenToc,
+  renderNoteBody,
+  children,
+}: ScoreReaderProps<T>) {
+  const { isFullscreen, controlsVisible, inverted, isAnnotating } = reader;
+
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  useEffect(() => {
+    const element = controlsRef.current;
+    if (!isFullscreen || !element) {
+      return;
+    }
+    const update = () => setControlsHeight(element.offsetHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isFullscreen]);
+
+  const floatingTools = isFullscreen && Boolean(slots.belowControls);
+
+  return (
+    <div
+      className={
+        isFullscreen
+          ? `fixed inset-x-0 z-50 flex flex-col ${inverted ? "bg-black" : "bg-bg"}`
+          : "relative flex min-h-0 flex-1 flex-col"
+      }
+      style={
+        isFullscreen
+          ? {
+              top: "var(--vv-offset-top, 0px)",
+              height: "var(--app-vh, 100dvh)",
+            }
+          : undefined
+      }
+    >
+      <div
+        ref={controlsRef}
+        className={
+          isFullscreen
+            ? `pdf-fullscreen-controls absolute inset-x-0 top-0 z-20 flex flex-col border-b border-border bg-surface/95 pt-[var(--safe-area-top)] shadow-md backdrop-blur-sm ${
+                controlsVisible ? "" : "pdf-fullscreen-controls-hidden"
+              }`
+            : "flex shrink-0 flex-col border-b border-border"
+        }
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {slots.header}
+        <ScoreReaderToolbar reader={reader} slots={slots} />
+        {slots.controlsFooter}
+      </div>
+      {/* Na tela cheia a barra flutua por cima: as ferramentas descem junto e ficam visíveis quando ela some. */}
+      <div
+        className={
+          floatingTools
+            ? "shrink-0 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none"
+            : "contents"
+        }
+        style={
+          floatingTools
+            ? {
+                paddingTop: controlsVisible
+                  ? `${controlsHeight}px`
+                  : "var(--safe-area-top)",
+              }
+            : undefined
+        }
+      >
+        {slots.belowControls}
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <PdfColorModeFilters />
+        <ScorePages
+          reader={reader}
+          slots={slots}
+          lockedPages={lockedPages}
+          renderNoteBody={renderNoteBody}
+        />
+        {reader.pdf ? (
+          <PdfViewerPageNavBar
+            pdf={reader.pdf}
+            inverted={inverted}
+            currentPage={reader.currentPage}
+            numPages={reader.numPages}
+            visible={
+              (isAnnotating || reader.pageNavBarVisible) &&
+              !reader.interactionLocked
+            }
+            persistent={isAnnotating}
+            showTocButton={Boolean(onOpenToc)}
+            lockedPages={lockedPages}
+            onGoHome={() => reader.viewport.goToPage(1)}
+            onOpenToc={() => {
+              onOpenToc?.();
+              reader.setPageNavBarVisible(false);
+            }}
+            onPageChange={reader.viewport.goToPage}
+            onRequestClose={() => reader.setPageNavBarVisible(false)}
+          />
+        ) : null}
+      </div>
+      {children}
+      {reader.annotationExitProgress ? (
+        <AnnotationSavingDialog progress={reader.annotationExitProgress} />
+      ) : null}
+    </div>
+  );
+}
+
+function ScorePages<T extends ScoreAnnotation>({
+  reader,
+  slots,
+  lockedPages,
+  renderNoteBody,
+}: {
+  reader: ScoreReaderController<T>;
+  slots: ScoreReaderSlots;
+  lockedPages: ReadonlySet<number>;
+  renderNoteBody?: (body: string) => ReactNode;
+}) {
+  const {
+    pdf,
+    viewport,
+    tools,
+    colorMode,
+    inverted,
+    detectContent,
+    currentPage,
+    isFullscreen,
+  } = reader;
+  if (!pdf) {
+    return null;
+  }
+
+  const prefs = tools.preferences;
+  const frameProps = {
+    pdf,
+    scale: viewport.scale,
+    inverted,
+    colorMode,
+    continuous: detectContent,
+    interactionMode: reader.interactionMode,
+    isVisible: reader.isVisible,
+    isInEditFocus: reader.isInEditFocus,
+    penColor: tools.penColor,
+    highlightColor: tools.highlightColor,
+    penStrokeWidth: prefs.penStrokeWidth,
+    highlightStrokeWidth: prefs.highlightStrokeWidth,
+    highlightStrokeMode: prefs.highlightStrokeMode,
+    coverStrokeWidth: prefs.coverStrokeWidth,
+    coverDrawMode: prefs.coverDrawMode,
+    laserStrokes: tools.laserStrokes,
+    laserColor: tools.laserColor,
+    laserStrokeWidth: tools.laserStrokeWidth,
+    readOnly: reader.pageReadOnly,
+    canEraseAnnotation: reader.canErase,
+    onStrokeComplete: tools.completeStroke,
+    onHighlightComplete: tools.completeHighlight,
+    onHighlightRectComplete: tools.completeHighlight,
+    onCoverComplete: tools.completeCover,
+    onCoverRectComplete: tools.completeCover,
+    onLaserStrokeComplete: tools.completeLaserStroke,
+    onEraseAnnotation: tools.eraseAnnotation,
+    onTextPlace: tools.placeText,
+    onTextSelect: tools.selectText,
+    onTextMove: tools.moveText,
+    onTextDragComplete: tools.finishTextDrag,
+    textEditSession: tools.textEditSession,
+    onTextEditCommit: tools.commitText,
+    onTextEditCancel: tools.cancelText,
+    onTextEditDelete: tools.deleteEditingText,
+    onTextEditClone: tools.cloneText,
+    onTextEditorStylePreferenceChange: tools.setTextStyle,
+    isAnnotating: reader.isAnnotating,
+    expandedNoteIds: tools.expandedNoteIds,
+    focusedNoteId: tools.focusedNoteId,
+    noteDisplayOffsets: tools.noteDisplayOffsets,
+    noteEditSession: tools.noteEditSession,
+    onToggleNoteExpanded: tools.toggleNoteExpanded,
+    onFocusNote: tools.focusNote,
+    onEditNote: tools.editNote,
+    onNoteMove: tools.moveNote,
+    onNoteDragEnd: tools.finishNoteDrag,
+    onNotePlace: tools.placeNote,
+    onNoteEditCommit: tools.commitNote,
+    onNoteEditCancel: tools.cancelNote,
+    onNoteEditDelete: tools.deleteEditingNote,
+    gesturesActive: viewport.isGesturing || reader.interactionLocked,
+    registerEditorFlush: reader.registerEditorFlush,
+    renderNoteBody,
+    lockedPage: slots.lockedPage,
+  };
+  const renderPage = (pageNumber: number, shouldRender: boolean) => (
+    <ScorePage<T>
+      pageNumber={pageNumber}
+      contentCrop={viewport.contentCropForPage(
+        pageNumber,
+        reader.visibleCoversByPage.get(pageNumber),
+      )}
+      shouldRender={shouldRender}
+      locked={lockedPages.has(pageNumber)}
+      annotations={
+        reader.annotationsByPage.get(pageNumber) ?? EMPTY_ANNOTATIONS
+      }
+      overlay={shouldRender ? slots.pageOverlay?.(pageNumber) : undefined}
+      {...frameProps}
+    />
+  );
+
+  // Com detecção de conteúdo as páginas quase não têm margem: o fundo pega a
+  // cor do papel e elas viram uma folha contínua.
+  const surfaceClass = detectContent
+    ? inverted
+      ? "bg-black"
+      : "bg-white"
+    : inverted
+      ? "bg-black"
+      : "bg-bg";
+  const surfaceStyle =
+    detectContent && (colorMode === "dim" || colorMode === "sepia")
+      ? { backgroundColor: PDF_COLOR_MODE_META[colorMode].paper }
+      : undefined;
+  const paddingClass = isFullscreen ? "p-0" : "p-2";
+
+  if (reader.navigation === "horizontal") {
+    const { shouldAnimate, slideDirection, horizontalSlideKey } =
+      viewport.transition;
+    const slideClass = shouldAnimate
+      ? `reader-page-slide-in-${slideDirection}`
+      : "";
+    return (
+      <div
+        ref={viewport.viewportRef}
+        className={`relative flex min-h-0 flex-1 touch-none items-start justify-center overflow-hidden ${paddingClass} ${surfaceClass}`}
+        style={surfaceStyle}
+        {...reader.swipeHandlers}
+      >
+        {detectContent ? (
+          <span
+            className={`pointer-events-none absolute right-3 top-2 z-10 text-[11px] tabular-nums ${
+              inverted ? "text-neutral-500" : "text-neutral-400"
+            }`}
+            aria-hidden
+          >
+            {currentPage}
+          </span>
+        ) : null}
+        <div
+          key={horizontalSlideKey}
+          className={`flex w-full items-start justify-center ${slideClass}`}
+        >
+          <div
+            ref={viewport.contentRef}
+            className="shrink-0"
+            style={viewport.contentTransformStyle}
+          >
+            {renderPage(currentPage, true)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={viewport.scrollRef}
+      className={`flex min-h-0 flex-1 flex-col items-center overflow-auto overscroll-contain ${
+        viewport.isZoomed ? "touch-pan-x touch-pan-y" : "touch-pan-y"
+      } ${paddingClass} ${surfaceClass}`}
+      style={surfaceStyle}
+    >
+      <div
+        ref={viewport.contentRef}
+        className="mx-auto w-max max-w-none space-y-2"
+        style={viewport.contentTransformStyle}
+      >
+        {Array.from({ length: reader.numPages }, (_, index) => index + 1).map(
+          (pageNumber) => (
+            <Fragment key={pageNumber}>
+              {detectContent && pageNumber > 1 ? (
+                <ContinuousPageDivider
+                  pageNumber={pageNumber}
+                  inverted={inverted}
+                />
+              ) : null}
+              {renderPage(pageNumber, viewport.visiblePages.has(pageNumber))}
+            </Fragment>
+          ),
+        )}
+      </div>
+      {slots.afterPages}
+    </div>
+  );
+}

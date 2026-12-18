@@ -1,0 +1,89 @@
+/* Animações do leitor. O app importa este arquivo e define os tokens de cor do tema. */
+@keyframes annotation-laser-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.annotation-laser-fade-out {
+  animation-name: annotation-laser-fade-out;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+
+@keyframes reader-page-slide-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(50vw);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.reader-page-slide-in-next {
+  animation: reader-page-slide-in-next 0.15s ease-in-out;
+}
+
+@keyframes reader-page-slide-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-50vw);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.reader-page-slide-in-prev {
+  animation: reader-page-slide-in-prev 0.15s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-page-slide-in-next,
+  .reader-page-slide-in-prev {
+    animation: none;
+  }
+}
+
+.pdf-fullscreen-controls {
+  transition: transform 0.25s ease-in-out;
+}
+
+.pdf-fullscreen-controls-hidden {
+  transform: translateY(-100%);
+}
+
+.pdf-page-nav-bar {
+  animation: pdf-page-nav-bar-in 0.2s ease-out;
+}
+
+@keyframes pdf-page-nav-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-fullscreen-controls {
+    transition: none;
+  }
+
+  .pdf-page-nav-bar {
+    animation: none;
+  }
+}

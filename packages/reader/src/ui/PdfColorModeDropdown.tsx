@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconCheck } from "@/ui/components/icons";
+import { IconCheck } from './icons';
 import {
   PDF_COLOR_MODE_META,
   PDF_COLOR_MODES,

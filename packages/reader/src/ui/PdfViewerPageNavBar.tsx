@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
-import { IconChevronLeft, IconChevronRight, IconHome, IconList, IconLock } from '@/ui/components/icons';
-import { PdfPageThumbnail } from '@kairos/reader/render';
+import { IconChevronLeft, IconChevronRight, IconHome, IconList, IconLock } from './icons';
+import { PdfPageThumbnail } from '../render';
 
 const AUTO_HIDE_MS = 3000;
 const THUMBNAIL_MAX_WIDTH_PX = 160;
