@@ -14,7 +14,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 import * as pdfjs from "pdfjs-dist";
 import {
   downloadPdfBytes,
@@ -192,6 +191,10 @@ import {
   storeCachedPageRender,
 } from "@kairos/reader/render";
 import { useScoreViewport } from "@kairos/reader/viewport";
+import {
+  useAnnotationSession,
+  type AnnotationSaveProgress,
+} from "@kairos/reader/annotations";
 import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";
 import {
   PdfViewerTranspositionModal,
@@ -231,23 +234,6 @@ const SWIPE_THRESHOLD_PX = 48;
 const SHORTCUT_TARGET_TOP_OFFSET_PX = 50;
 const SHORTCUT_TARGET_PULSE_MS = 2100;
 const PAGE_NAV_BAR_BOTTOM_ZONE_RATIO = 0.5;
-
-type AnnotationSaveProgress = {
-  completed: number;
-  total: number;
-};
-
-function hasPendingAnnotationChanges(
-  drafts: readonly unknown[],
-  deletionIds: readonly unknown[],
-  updates: object,
-): boolean {
-  return (
-    drafts.length > 0 ||
-    deletionIds.length > 0 ||
-    Object.keys(updates).length > 0
-  );
-}
 
 function isInteractivePointerTarget(target: EventTarget | null): boolean {
   return (
@@ -1175,7 +1161,6 @@ function draftToCreateInput(
   };
 }
 
-const AUTO_SAVE_DEBOUNCE_MS = 5000;
 const EMPTY_PAGE_ANNOTATIONS: PdfAnnotation[] = [];
 
 function stabilizePageSlices(
@@ -1208,15 +1193,6 @@ function stabilizePageSlices(
 
   return stable;
 }
-const SAVED_INDICATOR_MS = 2000;
-
-type AnnotationSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
-
-type SessionUndoEntry =
-  | { kind: "create"; annotationId: string }
-  | { kind: "delete"; annotation: PdfAnnotation; wasDraft: boolean }
-  | { kind: "update"; before: PdfAnnotation; after: PdfAnnotation };
-
 export function PdfViewer({
   url,
   userId,
@@ -1313,12 +1289,6 @@ export function PdfViewer({
   );
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [pointerActive, setPointerActive] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<AnnotationSaveStatus>("idle");
-  const [draftAnnotations, setDraftAnnotations] = useState<PdfAnnotation[]>([]);
-  const [pendingDeletionIds, setPendingDeletionIds] = useState<string[]>([]);
-  const [pendingUpdates, setPendingUpdates] = useState<
-    Record<string, UpdatePdfAnnotationInput>
-  >({});
   const [textEditSession, setTextEditSession] =
     useState<TextAnnotationEditSession | null>(null);
   const [expandedNoteIds, setExpandedNoteIds] = useState<Set<string>>(
@@ -1331,16 +1301,6 @@ export function PdfViewer({
     Record<string, { dx: number; dy: number }>
   >({});
   const noteDragBeforeRef = useRef<PdfAnnotation | null>(null);
-  const [sessionUndoStack, setSessionUndoStack] = useState<SessionUndoEntry[]>(
-    [],
-  );
-  const autoSaveTimeoutRef = useRef<number | null>(null);
-  const savedIndicatorTimeoutRef = useRef<number | null>(null);
-  const isSavingRef = useRef(false);
-  const saveQueuedRef = useRef(false);
-  const inFlightSaveDraftIdsRef = useRef<Set<string>>(new Set());
-  const undoneDuringSaveDraftIdsRef = useRef<Set<string>>(new Set());
-  const hasAnnotatedRef = useRef(false);
   const isAnnotatingRef = useRef(isAnnotating);
   isAnnotatingRef.current = isAnnotating;
   const pointerActiveRef = useRef(pointerActive);
@@ -1385,29 +1345,32 @@ export function PdfViewer({
   } = viewport;
   const { shouldAnimate, slideDirection, horizontalSlideKey } =
     viewport.transition;
-  const draftAnnotationsRef = useRef(draftAnnotations);
-  draftAnnotationsRef.current = draftAnnotations;
-  const pendingDeletionIdsRef = useRef(pendingDeletionIds);
-  pendingDeletionIdsRef.current = pendingDeletionIds;
-  const pendingUpdatesRef = useRef(pendingUpdates);
-  pendingUpdatesRef.current = pendingUpdates;
-  const persistDraftChangesRef = useRef<
-    (
-      onProgress?: (progress: AnnotationSaveProgress) => void,
-    ) => Promise<boolean>
-  >(async () => true);
-  const saveDoneRef = useRef<Promise<boolean> | null>(null);
-  const exitingAnnotationRef = useRef(false);
   const [annotationExitProgress, setAnnotationExitProgress] =
     useState<AnnotationSaveProgress | null>(null);
-  const editorFlushersRef = useRef(new Set<() => void>());
-  const flushPendingAnnotationChangesRef = useRef<() => void>(() => {});
-  const registerEditorFlush = useCallback((flush: () => void) => {
-    editorFlushersRef.current.add(flush);
-    return () => {
-      editorFlushersRef.current.delete(flush);
-    };
-  }, []);
+  const annotationSession = useAnnotationSession<
+    PdfAnnotation,
+    Omit<CreatePdfAnnotationInput, "pieceFileId">
+  >({
+    annotations,
+    canPersist: Boolean(userId),
+    store: {
+      createMany: onAnnotationCreateMany,
+      update: onAnnotationUpdate,
+      delete: onAnnotationDelete,
+    },
+    createDraft: (input) => createDraftAnnotation(input, userId ?? ""),
+    toCreateInput: draftToCreateInput,
+  });
+  const {
+    saveStatus,
+    displayAnnotations,
+    registerEditorFlush,
+    flush: flushPendingAnnotationChanges,
+    applyUpdate: applyLocalAnnotationUpdate,
+    recordUpdate: recordAnnotationUpdate,
+  } = annotationSession;
+  const flushPendingAnnotationChangesRef = useRef(flushPendingAnnotationChanges);
+  flushPendingAnnotationChangesRef.current = flushPendingAnnotationChanges;
   const [laserStrokes, setLaserStrokes] = useState<LaserStroke[]>([]);
   const laserTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(
     new Set(),
@@ -2171,8 +2134,7 @@ export function PdfViewer({
   const enterAnnotationMode = useCallback(() => {
     setMetronomeOpen(false);
     setTunerOpen(false);
-    setDraftAnnotations([]);
-    setPendingDeletionIds([]);
+    annotationSession.start();
     pointerActiveRef.current = false;
     setPointerActive(false);
     clearLaserStrokes();
@@ -2180,13 +2142,10 @@ export function PdfViewer({
     if (userId) {
       setAnnotationToolPrefs(loadAnnotationToolPreferences(userId));
     }
-    hasAnnotatedRef.current = false;
-    setSaveStatus("idle");
-    setSessionUndoStack([]);
     setIsAnnotating(true);
     setMobileToolbarPanel(null);
     setPageNavBarVisible(false);
-  }, [clearLaserStrokes, userId]);
+  }, [annotationSession, clearLaserStrokes, userId]);
 
   const handleLayerEdit = useCallback(
     (editValue: string) => {
@@ -2210,99 +2169,16 @@ export function PdfViewer({
   }, [onManageDirectedSet, activeEditLayerValue]);
 
   const exitAnnotationMode = useCallback(async (): Promise<boolean> => {
-    if (exitingAnnotationRef.current) {
+    const finished = await annotationSession.finish(setAnnotationExitProgress);
+    if (!finished) {
       return false;
     }
-    exitingAnnotationRef.current = true;
-
-    try {
-      const flushers = [...editorFlushersRef.current];
-      if (flushers.length > 0) {
-        flushSync(() => {
-          for (const flush of flushers) {
-            flush();
-          }
-        });
-      }
-
-      if (autoSaveTimeoutRef.current !== null) {
-        window.clearTimeout(autoSaveTimeoutRef.current);
-        autoSaveTimeoutRef.current = null;
-      }
-
-      const needsSave =
-        hasPendingAnnotationChanges(
-          draftAnnotationsRef.current,
-          pendingDeletionIdsRef.current,
-          pendingUpdatesRef.current,
-        ) || isSavingRef.current;
-
-      if (needsSave) {
-        setAnnotationExitProgress({ completed: 0, total: 0 });
-        let saved = true;
-        while (
-          hasPendingAnnotationChanges(
-            draftAnnotationsRef.current,
-            pendingDeletionIdsRef.current,
-            pendingUpdatesRef.current,
-          ) ||
-          isSavingRef.current
-        ) {
-          if (isSavingRef.current && saveDoneRef.current) {
-            saved = await saveDoneRef.current;
-            if (!saved) {
-              break;
-            }
-            continue;
-          }
-
-          if (
-            !hasPendingAnnotationChanges(
-              draftAnnotationsRef.current,
-              pendingDeletionIdsRef.current,
-              pendingUpdatesRef.current,
-            )
-          ) {
-            saved = true;
-            break;
-          }
-
-          saved = await persistDraftChangesRef.current((progress) => {
-            setAnnotationExitProgress(progress);
-          });
-          if (!saved) {
-            break;
-          }
-        }
-
-        if (!saved) {
-          setAnnotationExitProgress(null);
-          return false;
-        }
-      }
-
-      if (savedIndicatorTimeoutRef.current !== null) {
-        window.clearTimeout(savedIndicatorTimeoutRef.current);
-        savedIndicatorTimeoutRef.current = null;
-      }
-      isSavingRef.current = false;
-      saveQueuedRef.current = false;
-      hasAnnotatedRef.current = false;
-      setSaveStatus("idle");
-      setSessionUndoStack([]);
-      isAnnotatingRef.current = false;
-      setIsAnnotating(false);
-      setDraftAnnotations([]);
-      setPendingDeletionIds([]);
-      setPendingUpdates({});
-      clearLaserStrokes();
-      setMobileToolbarPanel(null);
-      setAnnotationExitProgress(null);
-      return true;
-    } finally {
-      exitingAnnotationRef.current = false;
-    }
-  }, [clearLaserStrokes]);
+    isAnnotatingRef.current = false;
+    setIsAnnotating(false);
+    clearLaserStrokes();
+    setMobileToolbarPanel(null);
+    return true;
+  }, [annotationSession, clearLaserStrokes]);
 
   const handleTogglePointer = useCallback(async () => {
     if (pointerActiveRef.current) {
@@ -2487,31 +2363,6 @@ export function PdfViewer({
     navigation,
     playlist,
   ]);
-
-  const flushPendingAnnotationChanges = useCallback(() => {
-    const flushers = [...editorFlushersRef.current];
-    if (flushers.length > 0) {
-      flushSync(() => {
-        for (const flush of flushers) {
-          flush();
-        }
-      });
-    }
-
-    if (autoSaveTimeoutRef.current !== null) {
-      window.clearTimeout(autoSaveTimeoutRef.current);
-      autoSaveTimeoutRef.current = null;
-    }
-
-    if (
-      draftAnnotationsRef.current.length > 0 ||
-      pendingDeletionIdsRef.current.length > 0 ||
-      Object.keys(pendingUpdatesRef.current).length > 0
-    ) {
-      void persistDraftChangesRef.current();
-    }
-  }, []);
-  flushPendingAnnotationChangesRef.current = flushPendingAnnotationChanges;
 
   const goToFirstPage = useCallback(() => {
     goToPage(1);
@@ -3026,77 +2877,6 @@ export function PdfViewer({
     [persistAnnotationToolPrefs],
   );
 
-  const applyLocalAnnotationUpdate = useCallback(
-    (
-      annotationId: string,
-      input: UpdatePdfAnnotationInput,
-    ): PdfAnnotation | null => {
-      const draft = draftAnnotationsRef.current.find(
-        (item) => item.id === annotationId,
-      );
-      if (draft) {
-        const updated: PdfAnnotation = {
-          ...draft,
-          geometry: input.geometry ?? draft.geometry,
-          color: input.color ?? draft.color,
-          updatedAt: new Date().toISOString(),
-        };
-        setDraftAnnotations((current) =>
-          current.map((item) => (item.id === annotationId ? updated : item)),
-        );
-        return updated;
-      }
-
-      const saved = annotations.find((item) => item.id === annotationId);
-      if (!saved) {
-        return null;
-      }
-
-      const pending = pendingUpdatesRef.current[annotationId];
-      const mergedBase: PdfAnnotation = {
-        ...saved,
-        geometry: pending?.geometry ?? saved.geometry,
-        color: pending?.color ?? saved.color,
-      };
-      const updated: PdfAnnotation = {
-        ...mergedBase,
-        geometry: input.geometry ?? mergedBase.geometry,
-        color: input.color ?? mergedBase.color,
-        updatedAt: new Date().toISOString(),
-      };
-
-      setPendingUpdates((current) => ({
-        ...current,
-        [annotationId]: {
-          geometry: updated.geometry,
-          color: updated.color,
-        },
-      }));
-      return updated;
-    },
-    [annotations],
-  );
-
-  const displayAnnotations = useMemo(() => {
-    const deleted = new Set(pendingDeletionIds);
-    return [
-      ...annotations
-        .filter((annotation) => !deleted.has(annotation.id))
-        .map((annotation) => {
-          const update = pendingUpdates[annotation.id];
-          if (!update) {
-            return annotation;
-          }
-          return {
-            ...annotation,
-            geometry: update.geometry ?? annotation.geometry,
-            color: update.color ?? annotation.color,
-          };
-        }),
-      ...draftAnnotations,
-    ];
-  }, [annotations, draftAnnotations, pendingDeletionIds, pendingUpdates]);
-
   const deliveryAnnotations = useMemo(
     () => selectVisibleAnnotations(displayAnnotations, visibleLayers),
     [displayAnnotations, visibleLayers],
@@ -3188,11 +2968,6 @@ export function PdfViewer({
     (activeLayer === "directed" &&
       (!canEditActiveDirectedSet || !activeDirectedSetId));
 
-  const hasUnsavedChanges =
-    draftAnnotations.length > 0 ||
-    pendingDeletionIds.length > 0 ||
-    Object.keys(pendingUpdates).length > 0;
-
   const canEraseAnnotation = useCallback(
     (annotation: PdfAnnotation) => {
       if (!userId) {
@@ -3243,294 +3018,7 @@ export function PdfViewer({
     [userId, leadOptions, directedSetOptions],
   );
 
-  const persistDraftChanges = useCallback(
-    async (
-      onProgress?: (progress: AnnotationSaveProgress) => void,
-    ): Promise<boolean> => {
-      if (!userId) {
-        return false;
-      }
-
-      if (isSavingRef.current) {
-        saveQueuedRef.current = true;
-        return false;
-      }
-
-      const deletionsToProcess = [...pendingDeletionIdsRef.current];
-      const draftsToProcess = [...draftAnnotationsRef.current];
-      const updatesToProcess = { ...pendingUpdatesRef.current };
-
-      if (
-        deletionsToProcess.length === 0 &&
-        draftsToProcess.length === 0 &&
-        Object.keys(updatesToProcess).length === 0
-      ) {
-        return true;
-      }
-
-      let resolveSaveDone: (saved: boolean) => void = () => {};
-      const saveDone = new Promise<boolean>((resolve) => {
-        resolveSaveDone = resolve;
-      });
-      saveDoneRef.current = saveDone;
-      isSavingRef.current = true;
-      setSaveStatus("saving");
-
-      const updateIdsToProcess = Object.keys(updatesToProcess);
-      const progressTotal =
-        deletionsToProcess.length +
-        (draftsToProcess.length > 0 ? 1 : 0) +
-        updateIdsToProcess.length;
-      let progressCompleted = 0;
-      const reportProgress = () => {
-        onProgress?.({ completed: progressCompleted, total: progressTotal });
-      };
-      reportProgress();
-
-      const draftIdsToSave = new Set(draftsToProcess.map((draft) => draft.id));
-      inFlightSaveDraftIdsRef.current = draftIdsToSave;
-      const deletionIdsToSave = new Set(deletionsToProcess);
-      const idMapping = new Map<string, string>();
-      let allSucceeded = true;
-
-      try {
-        for (const annotationId of deletionsToProcess) {
-          await onAnnotationDelete(annotationId);
-          progressCompleted += 1;
-          reportProgress();
-        }
-
-        if (draftsToProcess.length > 0) {
-          const created = await onAnnotationCreateMany(
-            draftsToProcess.map(draftToCreateInput),
-          );
-          progressCompleted += 1;
-          reportProgress();
-          if (!created || created.length !== draftsToProcess.length) {
-            allSucceeded = false;
-          } else {
-            draftsToProcess.forEach((draft, index) => {
-              const saved = created[index];
-              if (saved) {
-                idMapping.set(draft.id, saved.id);
-              }
-            });
-          }
-        }
-
-        for (const annotationId of updateIdsToProcess) {
-          const updated = await onAnnotationUpdate(
-            annotationId,
-            updatesToProcess[annotationId]!,
-          );
-          if (!updated) {
-            allSucceeded = false;
-            break;
-          }
-          progressCompleted += 1;
-          reportProgress();
-        }
-
-        if (allSucceeded) {
-          const undoneDuringSave = undoneDuringSaveDraftIdsRef.current;
-          const deletionIdsFromUndoneSave = new Set<string>();
-          for (const draftId of undoneDuringSave) {
-            const savedId = idMapping.get(draftId);
-            if (savedId) {
-              deletionIdsFromUndoneSave.add(savedId);
-            }
-          }
-          undoneDuringSaveDraftIdsRef.current = new Set();
-
-          draftAnnotationsRef.current = draftAnnotationsRef.current.filter(
-            (draft) => !draftIdsToSave.has(draft.id),
-          );
-          pendingDeletionIdsRef.current = pendingDeletionIdsRef.current.filter(
-            (annotationId) => !deletionIdsToSave.has(annotationId),
-          );
-          for (const annotationId of deletionIdsFromUndoneSave) {
-            if (!pendingDeletionIdsRef.current.includes(annotationId)) {
-              pendingDeletionIdsRef.current = [
-                ...pendingDeletionIdsRef.current,
-                annotationId,
-              ];
-            }
-          }
-          const nextPendingUpdates = { ...pendingUpdatesRef.current };
-          for (const annotationId of updateIdsToProcess) {
-            delete nextPendingUpdates[annotationId];
-          }
-          pendingUpdatesRef.current = nextPendingUpdates;
-
-          setPendingDeletionIds((current) => {
-            const next = current.filter(
-              (annotationId) => !deletionIdsToSave.has(annotationId),
-            );
-            for (const annotationId of deletionIdsFromUndoneSave) {
-              if (!next.includes(annotationId)) {
-                next.push(annotationId);
-              }
-            }
-            return next;
-          });
-          setDraftAnnotations((current) =>
-            current.filter((draft) => !draftIdsToSave.has(draft.id)),
-          );
-          setPendingUpdates((current) => {
-            const next = { ...current };
-            for (const annotationId of updateIdsToProcess) {
-              delete next[annotationId];
-            }
-            return next;
-          });
-
-          if (idMapping.size > 0) {
-            setSessionUndoStack((stack) =>
-              stack.map((entry) => {
-                if (entry.kind === "create") {
-                  const mappedId = idMapping.get(entry.annotationId);
-                  return mappedId
-                    ? { kind: "create", annotationId: mappedId }
-                    : entry;
-                }
-
-                if (entry.kind === "delete" && entry.wasDraft) {
-                  const mappedId = idMapping.get(entry.annotation.id);
-                  if (mappedId) {
-                    return {
-                      kind: "delete",
-                      wasDraft: false,
-                      annotation: { ...entry.annotation, id: mappedId },
-                    };
-                  }
-                }
-
-                return entry;
-              }),
-            );
-          }
-
-          if (savedIndicatorTimeoutRef.current !== null) {
-            window.clearTimeout(savedIndicatorTimeoutRef.current);
-          }
-          setSaveStatus("saved");
-          savedIndicatorTimeoutRef.current = window.setTimeout(() => {
-            savedIndicatorTimeoutRef.current = null;
-            setSaveStatus("idle");
-          }, SAVED_INDICATOR_MS);
-        } else {
-          undoneDuringSaveDraftIdsRef.current = new Set();
-          setSaveStatus("error");
-        }
-      } catch {
-        allSucceeded = false;
-        undoneDuringSaveDraftIdsRef.current = new Set();
-        setSaveStatus("error");
-      }
-
-      inFlightSaveDraftIdsRef.current = new Set();
-      isSavingRef.current = false;
-
-      const shouldRetry =
-        saveQueuedRef.current ||
-        pendingDeletionIdsRef.current.some(
-          (id) => !deletionIdsToSave.has(id),
-        ) ||
-        draftAnnotationsRef.current.some(
-          (draft) => !draftIdsToSave.has(draft.id),
-        ) ||
-        Object.keys(pendingUpdatesRef.current).some(
-          (annotationId) => !(annotationId in updatesToProcess),
-        );
-      saveQueuedRef.current = false;
-
-      resolveSaveDone(allSucceeded);
-
-      if (shouldRetry) {
-        void persistDraftChangesRef.current();
-      }
-
-      if (saveDoneRef.current === saveDone) {
-        saveDoneRef.current = null;
-      }
-
-      return allSucceeded;
-    },
-    [userId, onAnnotationDelete, onAnnotationCreateMany, onAnnotationUpdate],
-  );
-  persistDraftChangesRef.current = persistDraftChanges;
-
-  useEffect(() => {
-    if (!userId) {
-      return;
-    }
-
-    if (!hasUnsavedChanges) {
-      setSaveStatus((current) => (current === "pending" ? "idle" : current));
-      return;
-    }
-
-    setSaveStatus((current) => (current === "saving" ? current : "pending"));
-
-    autoSaveTimeoutRef.current = window.setTimeout(() => {
-      autoSaveTimeoutRef.current = null;
-      void persistDraftChangesRef.current();
-    }, AUTO_SAVE_DEBOUNCE_MS);
-
-    return () => {
-      if (autoSaveTimeoutRef.current !== null) {
-        window.clearTimeout(autoSaveTimeoutRef.current);
-        autoSaveTimeoutRef.current = null;
-      }
-    };
-  }, [
-    draftAnnotations,
-    pendingDeletionIds,
-    pendingUpdates,
-    hasUnsavedChanges,
-    userId,
-    persistDraftChanges,
-  ]);
-
-  useEffect(() => {
-    const flushPendingAnnotations = () => {
-      flushPendingAnnotationChangesRef.current();
-    };
-
-    window.addEventListener("pagehide", flushPendingAnnotations);
-    return () => {
-      window.removeEventListener("pagehide", flushPendingAnnotations);
-      if (autoSaveTimeoutRef.current !== null) {
-        window.clearTimeout(autoSaveTimeoutRef.current);
-        autoSaveTimeoutRef.current = null;
-      }
-      if (savedIndicatorTimeoutRef.current !== null) {
-        window.clearTimeout(savedIndicatorTimeoutRef.current);
-      }
-      flushPendingAnnotations();
-    };
-  }, []);
-
-  const addDraftAnnotation = useCallback(
-    (input: Omit<CreatePdfAnnotationInput, "pieceFileId">) => {
-      if (!userId) {
-        return;
-      }
-      const draft = createDraftAnnotation(input, userId);
-      hasAnnotatedRef.current = true;
-      setDraftAnnotations((current) => {
-        const next = [...current, draft];
-        draftAnnotationsRef.current = next;
-        return next;
-      });
-      setSessionUndoStack((current) => [
-        ...current,
-        { kind: "create", annotationId: draft.id },
-      ]);
-      return draft.id;
-    },
-    [userId],
-  );
+  const addDraftAnnotation = annotationSession.addDraft;
 
   const handleStrokeComplete = useCallback(
     (pageNumber: number, geometry: StrokeGeometry) => {
@@ -3763,14 +3251,11 @@ export function PdfViewer({
       });
 
       if (before && after) {
-        hasAnnotatedRef.current = true;
-        setSessionUndoStack((current) => [
-          ...current,
-          { kind: "update", before, after },
-        ]);
+        recordAnnotationUpdate(before, after);
       }
     },
     [
+      recordAnnotationUpdate,
       activeDirectedSetId,
       activeLayer,
       activeSectionId,
@@ -3878,13 +3363,9 @@ export function PdfViewer({
         return;
       }
 
-      hasAnnotatedRef.current = true;
-      setSessionUndoStack((current) => [
-        ...current,
-        { kind: "update", before, after },
-      ]);
+      recordAnnotationUpdate(before, after);
     },
-    [displayAnnotations],
+    [displayAnnotations, recordAnnotationUpdate],
   );
 
   const clearNoteUi = useCallback((annotationId: string) => {
@@ -4019,13 +3500,9 @@ export function PdfViewer({
         return;
       }
 
-      hasAnnotatedRef.current = true;
-      setSessionUndoStack((current) => [
-        ...current,
-        { kind: "update", before, after },
-      ]);
+      recordAnnotationUpdate(before, after);
     },
-    [displayAnnotations],
+    [displayAnnotations, recordAnnotationUpdate],
   );
 
   const handleNotePlace = useCallback(
@@ -4073,14 +3550,11 @@ export function PdfViewer({
       });
 
       if (before && after) {
-        hasAnnotatedRef.current = true;
-        setSessionUndoStack((current) => [
-          ...current,
-          { kind: "update", before, after },
-        ]);
+        recordAnnotationUpdate(before, after);
       }
     },
     [
+      recordAnnotationUpdate,
       activeDirectedSetId,
       activeLayer,
       activeSectionId,
@@ -4127,47 +3601,9 @@ export function PdfViewer({
   const handleEraseAnnotation = useCallback(
     (annotationId: string) => {
       clearNoteUi(annotationId);
-      setPendingUpdates((current) => {
-        if (!(annotationId in current)) {
-          return current;
-        }
-        const next = { ...current };
-        delete next[annotationId];
-        return next;
-      });
-
-      const draft = draftAnnotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (draft) {
-        hasAnnotatedRef.current = true;
-        setDraftAnnotations((current) =>
-          current.filter((annotation) => annotation.id !== annotationId),
-        );
-        setSessionUndoStack((current) => [
-          ...current,
-          { kind: "delete", annotation: draft, wasDraft: true },
-        ]);
-        return;
-      }
-
-      const saved = annotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (!saved) {
-        return;
-      }
-
-      hasAnnotatedRef.current = true;
-      setPendingDeletionIds((current) =>
-        current.includes(annotationId) ? current : [...current, annotationId],
-      );
-      setSessionUndoStack((current) => [
-        ...current,
-        { kind: "delete", annotation: saved, wasDraft: false },
-      ]);
+      annotationSession.erase(annotationId);
     },
-    [draftAnnotations, annotations, clearNoteUi],
+    [annotationSession, clearNoteUi],
   );
 
   const handleNoteEditDelete = useCallback(() => {
@@ -4190,82 +3626,7 @@ export function PdfViewer({
     setTextEditSession(null);
   }, [handleEraseAnnotation, textEditSession?.editingId]);
 
-  const handleUndoLast = useCallback(() => {
-    setSessionUndoStack((current) => {
-      if (current.length === 0) {
-        return current;
-      }
-
-      const entry = current[current.length - 1];
-      hasAnnotatedRef.current = true;
-
-      if (entry.kind === "create") {
-        const { annotationId } = entry;
-
-        if (inFlightSaveDraftIdsRef.current.has(annotationId)) {
-          undoneDuringSaveDraftIdsRef.current.add(annotationId);
-        }
-
-        const isDraft = draftAnnotationsRef.current.some(
-          (draft) => draft.id === annotationId,
-        );
-        if (isDraft) {
-          setDraftAnnotations((drafts) =>
-            drafts.filter((draft) => draft.id !== annotationId),
-          );
-        } else {
-          setPendingDeletionIds((pending) =>
-            pending.includes(annotationId)
-              ? pending
-              : [...pending, annotationId],
-          );
-        }
-      } else if (entry.kind === "delete") {
-        const { annotation, wasDraft } = entry;
-        if (wasDraft) {
-          setDraftAnnotations((drafts) =>
-            drafts.some((draft) => draft.id === annotation.id)
-              ? drafts
-              : [...drafts, annotation],
-          );
-        } else {
-          setPendingDeletionIds((pending) =>
-            pending.filter((id) => id !== annotation.id),
-          );
-        }
-      } else {
-        const { before } = entry;
-        if (isDraftAnnotationId(before.id)) {
-          setDraftAnnotations((drafts) =>
-            drafts.map((draft) => (draft.id === before.id ? before : draft)),
-          );
-        } else {
-          const server = annotations.find(
-            (annotation) => annotation.id === before.id,
-          );
-          const matchesServer =
-            server &&
-            JSON.stringify(server.geometry) ===
-              JSON.stringify(before.geometry) &&
-            server.color === before.color;
-          setPendingUpdates((current) => {
-            const next = { ...current };
-            if (matchesServer) {
-              delete next[before.id];
-            } else {
-              next[before.id] = {
-                geometry: before.geometry,
-                color: before.color,
-              };
-            }
-            return next;
-          });
-        }
-      }
-
-      return current.slice(0, -1);
-    });
-  }, [annotations]);
+  const handleUndoLast = annotationSession.undo;
 
   useEffect(() => {
     if (!isAnnotating) {
@@ -4780,7 +4141,7 @@ export function PdfViewer({
               <button
                 type="button"
                 onClick={handleUndoLast}
-                disabled={sessionUndoStack.length === 0}
+                disabled={!annotationSession.canUndo}
                 className={`${toolbarIconButtonClass()} disabled:opacity-50`}
                 aria-label="Desfazer"
                 title="Desfazer"
