@@ -215,17 +215,38 @@ export function useReaderAnnotationLayers({
     });
   }, [directedSetOptions, editableDirectedSets]);
 
+  /** Quem vai editar uma camada precisa ver o que desenha nela. */
+  const showEditedLayer = useCallback((editValue: string) => {
+    if (editValue.startsWith("directed:")) {
+      const id = editValue.slice("directed:".length);
+      manualDirectedVisibilityRef.current.add(id);
+      setVisibleLayers((current) => ({
+        ...current,
+        directed: { ...current.directed, [id]: true },
+      }));
+      return;
+    }
+    const layer = editValue.startsWith("section:") ? "section" : "personal";
+    setVisibleLayers((current) => ({ ...current, [layer]: true }));
+  }, []);
+
+  const shownSelectRequestRef = useRef<number | null>(null);
   useEffect(() => {
     if (!directedSetSelectRequest) {
       return;
     }
-    const { id } = directedSetSelectRequest;
+    const { id, nonce } = directedSetSelectRequest;
     if (!directedSetOptions.some((option) => option.id === id)) {
       return;
     }
     setActiveDirectedSetId(id);
     setActiveLayer("directed");
-  }, [directedSetSelectRequest, directedSetOptions]);
+    // Só uma vez por pedido: depois disso a pessoa pode ocultar a camada.
+    if (shownSelectRequestRef.current !== nonce) {
+      shownSelectRequestRef.current = nonce;
+      showEditedLayer(`directed:${id}`);
+    }
+  }, [directedSetSelectRequest, directedSetOptions, showEditedLayer]);
 
   useEffect(() => {
     onActiveDirectedSetChange?.(
@@ -372,6 +393,7 @@ export function useReaderAnnotationLayers({
   }, [activeLayer, activeSectionId, activeDirectedSetId, editLayerOptions]);
 
   const handleEditLayerChange = useCallback((value: string) => {
+    showEditedLayer(value);
     if (value === "personal") {
       setActiveLayer("personal");
       return;
@@ -387,7 +409,7 @@ export function useReaderAnnotationLayers({
       setActiveLayer("directed");
       setActiveDirectedSetId(value.slice("directed:".length));
     }
-  }, []);
+  }, [showEditedLayer]);
 
   /** Se a camada em edição deixou de ser editável, volta para a primeira que é. */
   const ensureEditableLayer = useCallback(() => {
