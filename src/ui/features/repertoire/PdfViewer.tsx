@@ -38,7 +38,6 @@ import type {
   CreatePdfNavigationShortcutInput,
   HighlightGeometry,
   NormalizedPoint,
-  NoteGeometry,
   PdfAnnotation,
   PdfNavigationShortcut,
   PieceFilePartLink,
@@ -47,28 +46,10 @@ import type {
   UpdatePieceFileTocEntryInput,
   StrokeGeometry,
   TextFontFamily,
-  TextGeometry,
   UpdatePdfAnnotationInput,
   UpdatePdfNavigationShortcutInput,
 } from "@/domain/repertoire";
-import {
-  clampStrokeWidth,
-  COVER_ANNOTATION_COLOR,
-  COVER_STROKE_WIDTH,
-  NOTE_ANNOTATION_COLOR,
-  formatPresetColor,
-  HIGHLIGHT_STROKE_WIDTH,
-  LASER_DEFAULT_PRESET_ID,
-  LASER_FADE_MS,
-  LASER_FADE_OUT_MS,
-  LASER_STROKE_WIDTH,
-  PEN_STROKE_WIDTH,
-  normalizeTextFontFamily,
-  parsePresetColor,
-  buildDefaultVisibleLayers,
-  resolvePresetAppearance,
-  resolvePresetStroke,
-} from "@/domain/repertoire";
+import { buildDefaultVisibleLayers } from "@/domain/repertoire";
 import {
   lockedPagesForFile,
   lockedTocEntryIds,
@@ -120,6 +101,8 @@ import {
   type AnnotationInteractionMode,
   type LaserStroke,
   type VisibleLayers,
+  useAnnotationTools,
+  type ScoreDraftBase,
 } from "@kairos/reader/annotations";
 import { AnnotationToolOptions } from "@/ui/features/repertoire/AnnotationToolOptions";
 import { CollapsibleNoteLayer } from "@/ui/features/repertoire/CollapsibleNoteLayer";
@@ -132,10 +115,6 @@ import {
   AnnotationLayerVisibilityDropdown,
   type LayerVisibilityOption,
 } from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
-import {
-  simplifyPenStrokeGeometry,
-  simplifyStrokeGeometry,
-} from "@kairos/reader/geometry";
 import {
   isDraftAnnotationId,
   toNormalizedCoords,
@@ -157,7 +136,6 @@ import {
   type TocPickResult,
 } from "@/ui/features/repertoire/PieceFileTocEditor";
 import {
-  DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   loadAnnotationToolPreferences,
   loadNavigationShortcutsVisible,
   loadPdfReaderPreferences,
@@ -1289,18 +1267,6 @@ export function PdfViewer({
   );
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [pointerActive, setPointerActive] = useState(false);
-  const [textEditSession, setTextEditSession] =
-    useState<TextAnnotationEditSession | null>(null);
-  const [expandedNoteIds, setExpandedNoteIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const [focusedNoteId, setFocusedNoteId] = useState<string | null>(null);
-  const [noteEditSession, setNoteEditSession] =
-    useState<NoteAnnotationEditSession | null>(null);
-  const [noteDisplayOffsets, setNoteDisplayOffsets] = useState<
-    Record<string, { dx: number; dy: number }>
-  >({});
-  const noteDragBeforeRef = useRef<PdfAnnotation | null>(null);
   const isAnnotatingRef = useRef(isAnnotating);
   isAnnotatingRef.current = isAnnotating;
   const pointerActiveRef = useRef(pointerActive);
@@ -1371,18 +1337,8 @@ export function PdfViewer({
   } = annotationSession;
   const flushPendingAnnotationChangesRef = useRef(flushPendingAnnotationChanges);
   flushPendingAnnotationChangesRef.current = flushPendingAnnotationChanges;
-  const [laserStrokes, setLaserStrokes] = useState<LaserStroke[]>([]);
-  const laserTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(
-    new Set(),
-  );
   const [interactionMode, setInteractionMode] =
     useState<AnnotationEditTool>("pen");
-  const [annotationToolPrefs, setAnnotationToolPrefs] =
-    useState<AnnotationToolPreferences>(() =>
-      userId
-        ? loadAnnotationToolPreferences(userId)
-        : DEFAULT_ANNOTATION_TOOL_PREFERENCES,
-    );
   const [activeLayer, setActiveLayer] = useState<AnnotationLayer>("personal");
   const [activeSectionId, setActiveSectionId] = useState<string | null>(
     leadOptions[0]?.id ?? null,
@@ -1397,6 +1353,69 @@ export function PdfViewer({
   const [activeDirectedSetId, setActiveDirectedSetId] = useState<string | null>(
     editableDirectedSets[0]?.id ?? directedSetOptions[0]?.id ?? null,
   );
+
+  const activeDirectedSet = directedSetOptions.find(
+    (option) => option.id === activeDirectedSetId,
+  );
+  const canEditActiveDirectedSet = Boolean(activeDirectedSet?.canEdit);
+  const annotationReadOnly =
+    !userId ||
+    (activeLayer === "section" && (!canEditSectionLayer || !activeSectionId)) ||
+    (activeLayer === "directed" &&
+      (!canEditActiveDirectedSet || !activeDirectedSetId));
+  const annotationToolPreferencesAdapter = useMemo(
+    () =>
+      userId
+        ? {
+            load: () => loadAnnotationToolPreferences(userId),
+            save: (patch: Partial<AnnotationToolPreferences>) => {
+              saveAnnotationToolPreferences(userId, patch);
+              return loadAnnotationToolPreferences(userId);
+            },
+          }
+        : null,
+    [userId],
+  );
+  const addLayeredDraft = useCallback(
+    (base: ScoreDraftBase) =>
+      annotationSession.addDraft({
+        ...base,
+        layer: activeLayer,
+        sectionId: activeLayer === "section" ? activeSectionId : null,
+        annotationSetId: activeLayer === "directed" ? activeDirectedSetId : null,
+      }),
+    [activeDirectedSetId, activeLayer, activeSectionId, annotationSession],
+  );
+  const annotationTools = useAnnotationTools<PdfAnnotation>({
+    annotations: displayAnnotations,
+    readOnly: annotationReadOnly,
+    inverted,
+    isGesturing,
+    preferences: annotationToolPreferencesAdapter,
+    addDraft: addLayeredDraft,
+    applyUpdate: applyLocalAnnotationUpdate,
+    recordUpdate: recordAnnotationUpdate,
+    erase: annotationSession.erase,
+  });
+  const {
+    preferences: annotationToolPrefs,
+    textEditSession,
+    noteEditSession,
+    expandedNoteIds,
+    focusedNoteId,
+    noteDisplayOffsets,
+    laserStrokes,
+    clearLaserStrokes,
+    penColor,
+    highlightColor,
+    laserColor,
+    laserStrokeWidth,
+  } = annotationTools;
+  const penStrokeWidth = annotationToolPrefs.penStrokeWidth;
+  const highlightStrokeWidth = annotationToolPrefs.highlightStrokeWidth;
+  const highlightStrokeMode = annotationToolPrefs.highlightStrokeMode;
+  const coverStrokeWidth = annotationToolPrefs.coverStrokeWidth;
+  const coverDrawMode = annotationToolPrefs.coverDrawMode;
   const directedSetOptionsRef = useRef(directedSetOptions);
   directedSetOptionsRef.current = directedSetOptions;
   const autoVisibleSetIdsRef = useRef(directedLayerAutoVisibleSetIds);
@@ -1486,11 +1505,8 @@ export function PdfViewer({
   );
 
   useEffect(() => {
-    if (!userId) {
-      setAnnotationToolPrefs(DEFAULT_ANNOTATION_TOOL_PREFERENCES);
-      return;
-    }
-    setAnnotationToolPrefs(loadAnnotationToolPreferences(userId));
+    annotationTools.reloadPreferences();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   useEffect(() => {
@@ -2107,30 +2123,6 @@ export function PdfViewer({
     void bytes.then(printPdfBytes).catch(() => {});
   }, [allowDownload, resolveDeliveryBytes]);
 
-  const clearLaserStrokes = useCallback(() => {
-    laserTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
-    laserTimeoutsRef.current.clear();
-    setLaserStrokes([]);
-  }, []);
-
-  const scheduleLaserTimeout = useCallback(
-    (callback: () => void, delayMs: number) => {
-      const timeoutId = setTimeout(() => {
-        laserTimeoutsRef.current.delete(timeoutId);
-        callback();
-      }, delayMs);
-      laserTimeoutsRef.current.add(timeoutId);
-    },
-    [],
-  );
-
-  useEffect(
-    () => () => {
-      laserTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
-    },
-    [],
-  );
-
   const enterAnnotationMode = useCallback(() => {
     setMetronomeOpen(false);
     setTunerOpen(false);
@@ -2139,13 +2131,11 @@ export function PdfViewer({
     setPointerActive(false);
     clearLaserStrokes();
     setInteractionMode("pen");
-    if (userId) {
-      setAnnotationToolPrefs(loadAnnotationToolPreferences(userId));
-    }
+    annotationTools.reloadPreferences();
     setIsAnnotating(true);
     setMobileToolbarPanel(null);
     setPageNavBarVisible(false);
-  }, [annotationSession, clearLaserStrokes, userId]);
+  }, [annotationSession, annotationTools, clearLaserStrokes]);
 
   const handleLayerEdit = useCallback(
     (editValue: string) => {
@@ -2804,78 +2794,14 @@ export function PdfViewer({
     ],
   );
 
-  const persistAnnotationToolPrefs = useCallback(
-    (patch: Partial<AnnotationToolPreferences>) => {
-      if (userId) {
-        saveAnnotationToolPreferences(userId, patch);
-        setAnnotationToolPrefs(loadAnnotationToolPreferences(userId));
-        return;
-      }
-      setAnnotationToolPrefs((current) => ({ ...current, ...patch }));
-    },
-    [userId],
-  );
+  const handlePenPresetChange = annotationTools.setPenPreset;
+  const handlePenStrokeWidthChange = annotationTools.setPenStrokeWidth;
+  const handleHighlightPresetChange = annotationTools.setHighlightPreset;
+  const handleHighlightStrokeWidthChange = annotationTools.setHighlightStrokeWidth;
+  const handleHighlightStrokeModeChange = annotationTools.setHighlightStrokeMode;
+  const handleCoverStrokeWidthChange = annotationTools.setCoverStrokeWidth;
+  const handleCoverDrawModeChange = annotationTools.setCoverDrawMode;
 
-  const handlePenPresetChange = useCallback(
-    (penPresetId: string) => {
-      persistAnnotationToolPrefs({ penPresetId });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handlePenStrokeWidthChange = useCallback(
-    (penStrokeWidth: number) => {
-      persistAnnotationToolPrefs({
-        penStrokeWidth: clampStrokeWidth(penStrokeWidth, PEN_STROKE_WIDTH),
-      });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleHighlightPresetChange = useCallback(
-    (highlightPresetId: string) => {
-      persistAnnotationToolPrefs({ highlightPresetId });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleHighlightStrokeWidthChange = useCallback(
-    (highlightStrokeWidth: number) => {
-      persistAnnotationToolPrefs({
-        highlightStrokeWidth: clampStrokeWidth(
-          highlightStrokeWidth,
-          HIGHLIGHT_STROKE_WIDTH,
-        ),
-      });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleHighlightStrokeModeChange = useCallback(
-    (highlightStrokeMode: HighlightStrokeMode) => {
-      persistAnnotationToolPrefs({ highlightStrokeMode });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleCoverStrokeWidthChange = useCallback(
-    (coverStrokeWidth: number) => {
-      persistAnnotationToolPrefs({
-        coverStrokeWidth: clampStrokeWidth(
-          coverStrokeWidth,
-          COVER_STROKE_WIDTH,
-        ),
-      });
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleCoverDrawModeChange = useCallback(
-    (coverDrawMode: CoverDrawMode) => {
-      persistAnnotationToolPrefs({ coverDrawMode });
-    },
-    [persistAnnotationToolPrefs],
-  );
 
   const deliveryAnnotations = useMemo(
     () => selectVisibleAnnotations(displayAnnotations, visibleLayers),
@@ -2933,41 +2859,6 @@ export function PdfViewer({
     return { layer: "personal" };
   }, [activeDirectedSetId, activeLayer, activeSectionId, isAnnotating]);
 
-  const penAppearance = resolvePresetAppearance(
-    "stroke",
-    annotationToolPrefs.penPresetId,
-    inverted,
-  );
-  const highlightAppearance = resolvePresetAppearance(
-    "highlight",
-    annotationToolPrefs.highlightPresetId,
-    inverted,
-  );
-  const penColor = penAppearance.stroke;
-  const highlightColor = highlightAppearance.stroke;
-  const laserColor = resolvePresetStroke(
-    "stroke",
-    LASER_DEFAULT_PRESET_ID,
-    inverted,
-  );
-  const penStrokeWidth = annotationToolPrefs.penStrokeWidth;
-  const highlightStrokeWidth = annotationToolPrefs.highlightStrokeWidth;
-  const highlightStrokeMode = annotationToolPrefs.highlightStrokeMode;
-  const coverStrokeWidth = annotationToolPrefs.coverStrokeWidth;
-  const coverDrawMode = annotationToolPrefs.coverDrawMode;
-  const laserStrokeWidth = LASER_STROKE_WIDTH;
-
-  const activeDirectedSet = directedSetOptions.find(
-    (option) => option.id === activeDirectedSetId,
-  );
-  const canEditActiveDirectedSet = Boolean(activeDirectedSet?.canEdit);
-
-  const annotationReadOnly =
-    !userId ||
-    (activeLayer === "section" && (!canEditSectionLayer || !activeSectionId)) ||
-    (activeLayer === "directed" &&
-      (!canEditActiveDirectedSet || !activeDirectedSetId));
-
   const canEraseAnnotation = useCallback(
     (annotation: PdfAnnotation) => {
       if (!userId) {
@@ -3018,613 +2909,31 @@ export function PdfViewer({
     [userId, leadOptions, directedSetOptions],
   );
 
-  const addDraftAnnotation = annotationSession.addDraft;
-
-  const handleStrokeComplete = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry) => {
-      if (annotationReadOnly) {
-        return;
-      }
-
-      addDraftAnnotation({
-        pageNumber,
-        layer: activeLayer,
-        type: "stroke",
-        geometry: simplifyPenStrokeGeometry(geometry),
-        color: formatPresetColor(annotationToolPrefs.penPresetId),
-        sectionId: activeLayer === "section" ? activeSectionId : null,
-        annotationSetId:
-          activeLayer === "directed" ? activeDirectedSetId : null,
-      });
-    },
-    [
-      annotationToolPrefs.penPresetId,
-      activeLayer,
-      activeSectionId,
-      activeDirectedSetId,
-      annotationReadOnly,
-      addDraftAnnotation,
-    ],
-  );
-
-  const addHighlightDraftAnnotation = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry | HighlightGeometry) => {
-      if (annotationReadOnly) {
-        return;
-      }
-
-      addDraftAnnotation({
-        pageNumber,
-        layer: activeLayer,
-        type: "highlight",
-        geometry:
-          "points" in geometry ? simplifyStrokeGeometry(geometry) : geometry,
-        color: formatPresetColor(annotationToolPrefs.highlightPresetId),
-        sectionId: activeLayer === "section" ? activeSectionId : null,
-        annotationSetId:
-          activeLayer === "directed" ? activeDirectedSetId : null,
-      });
-    },
-    [
-      annotationToolPrefs.highlightPresetId,
-      activeLayer,
-      activeSectionId,
-      activeDirectedSetId,
-      annotationReadOnly,
-      addDraftAnnotation,
-    ],
-  );
-
-  const handleHighlightComplete = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry) => {
-      addHighlightDraftAnnotation(pageNumber, geometry);
-    },
-    [addHighlightDraftAnnotation],
-  );
-
-  const handleHighlightRectComplete = useCallback(
-    (pageNumber: number, geometry: HighlightGeometry) => {
-      addHighlightDraftAnnotation(pageNumber, geometry);
-    },
-    [addHighlightDraftAnnotation],
-  );
-
-  const addCoverDraftAnnotation = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry | HighlightGeometry) => {
-      if (annotationReadOnly) {
-        return;
-      }
-
-      addDraftAnnotation({
-        pageNumber,
-        layer: activeLayer,
-        type: "cover",
-        geometry:
-          "points" in geometry ? simplifyStrokeGeometry(geometry) : geometry,
-        color: COVER_ANNOTATION_COLOR,
-        sectionId: activeLayer === "section" ? activeSectionId : null,
-        annotationSetId:
-          activeLayer === "directed" ? activeDirectedSetId : null,
-      });
-    },
-    [
-      activeLayer,
-      activeSectionId,
-      activeDirectedSetId,
-      annotationReadOnly,
-      addDraftAnnotation,
-    ],
-  );
-
-  const handleCoverComplete = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry) => {
-      addCoverDraftAnnotation(pageNumber, geometry);
-    },
-    [addCoverDraftAnnotation],
-  );
-
-  const handleCoverRectComplete = useCallback(
-    (pageNumber: number, geometry: HighlightGeometry) => {
-      addCoverDraftAnnotation(pageNumber, geometry);
-    },
-    [addCoverDraftAnnotation],
-  );
-
-  const textDragBeforeRef = useRef<PdfAnnotation | null>(null);
-
-  const openTextEditor = useCallback((session: TextAnnotationEditSession) => {
-    setTextEditSession(session);
-  }, []);
-
-  const handleTextPlace = useCallback(
-    (pageNumber: number, point: NormalizedPoint) => {
-      if (annotationReadOnly) {
-        return;
-      }
-
-      openTextEditor({
-        pageNumber,
-        colorPresetId: annotationToolPrefs.textPresetId,
-        geometry: {
-          x: point.x,
-          y: point.y,
-          content: "",
-          fontSize: annotationToolPrefs.textFontSize,
-          fontFamily: annotationToolPrefs.textFontFamily,
-        },
-      });
-    },
-    [
-      annotationReadOnly,
-      annotationToolPrefs.textFontFamily,
-      annotationToolPrefs.textFontSize,
-      annotationToolPrefs.textPresetId,
-      openTextEditor,
-    ],
-  );
-
-  const handleTextSelect = useCallback(
-    (annotation: PdfAnnotation) => {
-      if (annotation.type !== "text" || !("content" in annotation.geometry)) {
-        return;
-      }
-
-      openTextEditor({
-        pageNumber: annotation.pageNumber,
-        geometry: annotation.geometry as TextGeometry,
-        editingId: annotation.id,
-        colorPresetId:
-          parsePresetColor(annotation.color) ??
-          annotationToolPrefs.textPresetId,
-      });
-    },
-    [annotationToolPrefs.textPresetId, openTextEditor],
-  );
-
-  const handleTextMove = useCallback(
-    (annotationId: string, point: NormalizedPoint) => {
-      const current = displayAnnotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (
-        !current ||
-        current.type !== "text" ||
-        !("content" in current.geometry)
-      ) {
-        return;
-      }
-
-      if (
-        !textDragBeforeRef.current ||
-        textDragBeforeRef.current.id !== annotationId
-      ) {
-        textDragBeforeRef.current = current;
-      }
-
-      const geometry: TextGeometry = {
-        ...(current.geometry as TextGeometry),
-        x: Math.min(1, Math.max(0, point.x)),
-        y: Math.min(1, Math.max(0, point.y)),
-      };
-      applyLocalAnnotationUpdate(annotationId, { geometry });
-    },
-    [applyLocalAnnotationUpdate, displayAnnotations],
-  );
-
-  const handleTextEditCommit = useCallback(
-    (session: TextAnnotationEditSession) => {
-      const color = formatPresetColor(session.colorPresetId);
-      setTextEditSession(null);
-      persistAnnotationToolPrefs({
-        textPresetId: session.colorPresetId,
-        textFontSize: session.geometry.fontSize,
-        textFontFamily: normalizeTextFontFamily(
-          session.geometry.fontFamily ?? annotationToolPrefs.textFontFamily,
-        ),
-      });
-
-      if (!session.editingId) {
-        if (annotationReadOnly) {
-          return;
-        }
-
-        addDraftAnnotation({
-          pageNumber: session.pageNumber,
-          layer: activeLayer,
-          type: "text",
-          geometry: session.geometry,
-          color,
-          sectionId: activeLayer === "section" ? activeSectionId : null,
-          annotationSetId:
-            activeLayer === "directed" ? activeDirectedSetId : null,
-        });
-        return;
-      }
-
-      const before =
-        displayAnnotations.find(
-          (annotation) => annotation.id === session.editingId,
-        ) ?? null;
-      const after = applyLocalAnnotationUpdate(session.editingId, {
-        geometry: session.geometry,
-        color,
-      });
-
-      if (before && after) {
-        recordAnnotationUpdate(before, after);
-      }
-    },
-    [
-      recordAnnotationUpdate,
-      activeDirectedSetId,
-      activeLayer,
-      activeSectionId,
-      addDraftAnnotation,
-      annotationReadOnly,
-      applyLocalAnnotationUpdate,
-      displayAnnotations,
-      annotationToolPrefs.textFontFamily,
-      persistAnnotationToolPrefs,
-    ],
-  );
-
-  const handleTextEditClone = useCallback(
-    (session: TextAnnotationEditSession) => {
-      if (annotationReadOnly) {
-        return;
-      }
-      // Grava a original (com as mudanças em andamento) antes de copiar.
-      handleTextEditCommit(session);
-
-      // Um pouco para o lado; perto da margem direita, vai para a esquerda.
-      const offset = 0.04;
-      const x =
-        session.geometry.x + offset <= 0.9
-          ? session.geometry.x + offset
-          : Math.max(0, session.geometry.x - offset);
-      const geometry: TextGeometry = { ...session.geometry, x };
-      const id = addDraftAnnotation({
-        pageNumber: session.pageNumber,
-        layer: activeLayer,
-        type: "text",
-        geometry,
-        color: formatPresetColor(session.colorPresetId),
-        sectionId: activeLayer === "section" ? activeSectionId : null,
-        annotationSetId:
-          activeLayer === "directed" ? activeDirectedSetId : null,
-      });
-      if (id) {
-        openTextEditor({
-          pageNumber: session.pageNumber,
-          colorPresetId: session.colorPresetId,
-          geometry,
-          editingId: id,
-        });
-      }
-    },
-    [
-      activeDirectedSetId,
-      activeLayer,
-      activeSectionId,
-      addDraftAnnotation,
-      annotationReadOnly,
-      handleTextEditCommit,
-      openTextEditor,
-    ],
-  );
-
-  const handleTextEditorStylePreferenceChange = useCallback(
-    (prefs: {
-      textPresetId: string;
-      textFontSize: number;
-      textFontFamily: TextFontFamily;
-    }) => {
-      persistAnnotationToolPrefs(prefs);
-    },
-    [persistAnnotationToolPrefs],
-  );
-
-  const handleTextEditCancel = useCallback(() => {
-    setTextEditSession(null);
-  }, []);
-
-  useEffect(() => {
-    if (!textEditSession || !isGesturing) {
-      return;
-    }
-
-    if (textEditSession.geometry.content.trim()) {
-      handleTextEditCommit(textEditSession);
-    } else {
-      handleTextEditCancel();
-    }
-  }, [
-    handleTextEditCancel,
-    handleTextEditCommit,
-    isGesturing,
-    textEditSession,
-  ]);
-
-  const handleTextDragComplete = useCallback(
-    (annotationId: string) => {
-      const before = textDragBeforeRef.current;
-      textDragBeforeRef.current = null;
-      if (!before || before.id !== annotationId) {
-        return;
-      }
-
-      const after = displayAnnotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (
-        !after ||
-        JSON.stringify(after.geometry) === JSON.stringify(before.geometry)
-      ) {
-        return;
-      }
-
-      recordAnnotationUpdate(before, after);
-    },
-    [displayAnnotations, recordAnnotationUpdate],
-  );
-
-  const clearNoteUi = useCallback((annotationId: string) => {
-    setExpandedNoteIds((current) => {
-      if (!current.has(annotationId)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.delete(annotationId);
-      return next;
-    });
-    setNoteDisplayOffsets((current) => {
-      if (!(annotationId in current)) {
-        return current;
-      }
-      const next = { ...current };
-      delete next[annotationId];
-      return next;
-    });
-    setFocusedNoteId((current) => (current === annotationId ? null : current));
-  }, []);
-
-  const handleToggleNoteExpanded = useCallback((annotationId: string) => {
-    setExpandedNoteIds((current) => {
-      const next = new Set(current);
-      if (next.has(annotationId)) {
-        next.delete(annotationId);
-      } else {
-        next.add(annotationId);
-      }
-      return next;
-    });
-    setFocusedNoteId(annotationId);
-  }, []);
-
-  const handleFocusNote = useCallback((annotationId: string) => {
-    setFocusedNoteId(annotationId);
-  }, []);
-
-  const handleEditNote = useCallback((annotation: PdfAnnotation) => {
-    if (
-      annotation.type !== "note" ||
-      !("body" in annotation.geometry) ||
-      "content" in annotation.geometry
-    ) {
-      return;
-    }
-
-    setNoteEditSession({
-      pageNumber: annotation.pageNumber,
-      geometry: annotation.geometry,
-      editingId: annotation.id,
-    });
-    setFocusedNoteId(annotation.id);
-  }, []);
-
-  const handleNoteMove = useCallback(
-    (
-      annotationId: string,
-      point: NormalizedPoint,
-      options: { persist: boolean },
-    ) => {
-      const current = displayAnnotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (
-        !current ||
-        current.type !== "note" ||
-        !("body" in current.geometry) ||
-        "content" in current.geometry
-      ) {
-        return;
-      }
-
-      const geometry = current.geometry as NoteGeometry;
-      if (options.persist) {
-        if (
-          !noteDragBeforeRef.current ||
-          noteDragBeforeRef.current.id !== annotationId
-        ) {
-          noteDragBeforeRef.current = current;
-        }
-        setNoteDisplayOffsets((offsets) => {
-          if (!(annotationId in offsets)) {
-            return offsets;
-          }
-          const next = { ...offsets };
-          delete next[annotationId];
-          return next;
-        });
-        applyLocalAnnotationUpdate(annotationId, {
-          geometry: {
-            ...geometry,
-            x: point.x,
-            y: point.y,
-          },
-        });
-        return;
-      }
-
-      setNoteDisplayOffsets((offsets) => ({
-        ...offsets,
-        [annotationId]: {
-          dx: point.x - geometry.x,
-          dy: point.y - geometry.y,
-        },
-      }));
-    },
-    [applyLocalAnnotationUpdate, displayAnnotations],
-  );
-
-  const handleNoteDragEnd = useCallback(
-    (annotationId: string, persist: boolean) => {
-      if (!persist) {
-        noteDragBeforeRef.current = null;
-        return;
-      }
-
-      const before = noteDragBeforeRef.current;
-      noteDragBeforeRef.current = null;
-      if (!before || before.id !== annotationId) {
-        return;
-      }
-
-      const after = displayAnnotations.find(
-        (annotation) => annotation.id === annotationId,
-      );
-      if (
-        !after ||
-        JSON.stringify(after.geometry) === JSON.stringify(before.geometry)
-      ) {
-        return;
-      }
-
-      recordAnnotationUpdate(before, after);
-    },
-    [displayAnnotations, recordAnnotationUpdate],
-  );
-
-  const handleNotePlace = useCallback(
-    (pageNumber: number, point: NormalizedPoint) => {
-      if (annotationReadOnly) {
-        return;
-      }
-
-      setNoteEditSession({
-        pageNumber,
-        geometry: { x: point.x, y: point.y, body: "" },
-      });
-    },
-    [annotationReadOnly],
-  );
-
-  const handleNoteEditCommit = useCallback(
-    (session: NoteAnnotationEditSession) => {
-      setNoteEditSession(null);
-
-      if (!session.editingId) {
-        if (annotationReadOnly) {
-          return;
-        }
-
-        addDraftAnnotation({
-          pageNumber: session.pageNumber,
-          layer: activeLayer,
-          type: "note",
-          geometry: session.geometry,
-          color: NOTE_ANNOTATION_COLOR,
-          sectionId: activeLayer === "section" ? activeSectionId : null,
-          annotationSetId:
-            activeLayer === "directed" ? activeDirectedSetId : null,
-        });
-        return;
-      }
-
-      const before =
-        displayAnnotations.find(
-          (annotation) => annotation.id === session.editingId,
-        ) ?? null;
-      const after = applyLocalAnnotationUpdate(session.editingId, {
-        geometry: session.geometry,
-      });
-
-      if (before && after) {
-        recordAnnotationUpdate(before, after);
-      }
-    },
-    [
-      recordAnnotationUpdate,
-      activeDirectedSetId,
-      activeLayer,
-      activeSectionId,
-      addDraftAnnotation,
-      annotationReadOnly,
-      applyLocalAnnotationUpdate,
-      displayAnnotations,
-    ],
-  );
-
-  const handleNoteEditCancel = useCallback(() => {
-    setNoteEditSession(null);
-  }, []);
-
-  const handleLaserStrokeComplete = useCallback(
-    (pageNumber: number, geometry: StrokeGeometry) => {
-      const id = crypto.randomUUID();
-      const stroke: LaserStroke = {
-        id,
-        pageNumber,
-        geometry,
-        color: resolvePresetStroke("stroke", LASER_DEFAULT_PRESET_ID, inverted),
-      };
-
-      setLaserStrokes((current) => [...current, stroke]);
-
-      scheduleLaserTimeout(() => {
-        setLaserStrokes((current) =>
-          current.map((item) =>
-            item.id === id ? { ...item, fading: true } : item,
-          ),
-        );
-
-        scheduleLaserTimeout(() => {
-          setLaserStrokes((current) =>
-            current.filter((item) => item.id !== id),
-          );
-        }, LASER_FADE_OUT_MS);
-      }, LASER_FADE_MS);
-    },
-    [inverted, scheduleLaserTimeout],
-  );
-
-  const handleEraseAnnotation = useCallback(
-    (annotationId: string) => {
-      clearNoteUi(annotationId);
-      annotationSession.erase(annotationId);
-    },
-    [annotationSession, clearNoteUi],
-  );
-
-  const handleNoteEditDelete = useCallback(() => {
-    const editingId = noteEditSession?.editingId;
-    if (!editingId) {
-      return;
-    }
-
-    handleEraseAnnotation(editingId);
-    setNoteEditSession(null);
-  }, [handleEraseAnnotation, noteEditSession?.editingId]);
-
-  const handleTextEditDelete = useCallback(() => {
-    const editingId = textEditSession?.editingId;
-    if (!editingId) {
-      return;
-    }
-
-    handleEraseAnnotation(editingId);
-    setTextEditSession(null);
-  }, [handleEraseAnnotation, textEditSession?.editingId]);
+  const handleStrokeComplete = annotationTools.completeStroke;
+  const handleHighlightComplete = annotationTools.completeHighlight;
+  const handleHighlightRectComplete = annotationTools.completeHighlight;
+  const handleCoverComplete = annotationTools.completeCover;
+  const handleCoverRectComplete = annotationTools.completeCover;
+  const handleTextPlace = annotationTools.placeText;
+  const handleTextSelect = annotationTools.selectText;
+  const handleTextMove = annotationTools.moveText;
+  const handleTextDragComplete = annotationTools.finishTextDrag;
+  const handleTextEditCommit = annotationTools.commitText;
+  const handleTextEditClone = annotationTools.cloneText;
+  const handleTextEditCancel = annotationTools.cancelText;
+  const handleTextEditDelete = annotationTools.deleteEditingText;
+  const handleTextEditorStylePreferenceChange = annotationTools.setTextStyle;
+  const handleToggleNoteExpanded = annotationTools.toggleNoteExpanded;
+  const handleFocusNote = annotationTools.focusNote;
+  const handleEditNote = annotationTools.editNote;
+  const handleNoteMove = annotationTools.moveNote;
+  const handleNoteDragEnd = annotationTools.finishNoteDrag;
+  const handleNotePlace = annotationTools.placeNote;
+  const handleNoteEditCommit = annotationTools.commitNote;
+  const handleNoteEditCancel = annotationTools.cancelNote;
+  const handleNoteEditDelete = annotationTools.deleteEditingNote;
+  const handleLaserStrokeComplete = annotationTools.completeLaserStroke;
+  const handleEraseAnnotation = annotationTools.eraseAnnotation;
 
   const handleUndoLast = annotationSession.undo;
 

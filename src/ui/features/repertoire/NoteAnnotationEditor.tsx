@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH,
-  type NoteGeometry,
 } from '@/domain/repertoire';
 import { IconTrash } from '@/ui/components/icons';
 import {
@@ -10,11 +9,8 @@ import {
   getContainingClipRect,
 } from '@/ui/features/repertoire/floating-panel-position';
 
-export type NoteAnnotationEditSession = {
-  pageNumber: number;
-  geometry: NoteGeometry;
-  editingId?: string;
-};
+import type { NoteAnnotationEditSession } from '@kairos/reader/annotations';
+export type { NoteAnnotationEditSession };
 
 type NoteAnnotationEditorProps = {
   session: NoteAnnotationEditSession;

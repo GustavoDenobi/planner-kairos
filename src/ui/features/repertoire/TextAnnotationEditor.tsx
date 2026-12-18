@@ -25,12 +25,8 @@ import {
 } from '@kairos/reader/geometry';
 import { ensureSmuflFontLoaded } from '@kairos/reader/fonts';
 
-export type TextAnnotationEditSession = {
-  pageNumber: number;
-  geometry: TextGeometry;
-  colorPresetId: string;
-  editingId?: string;
-};
+import type { TextAnnotationEditSession } from '@kairos/reader/annotations';
+export type { TextAnnotationEditSession };
 
 type TextAnnotationEditorProps = {
   session: TextAnnotationEditSession;

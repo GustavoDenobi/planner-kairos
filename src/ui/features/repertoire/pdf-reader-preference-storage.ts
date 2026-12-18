@@ -14,13 +14,14 @@ import {
   COVER_STROKE_WIDTH,
   findPreset,
   HIGHLIGHT_STROKE_WIDTH,
-  PEN_COLOR_PRESETS,
   PEN_STROKE_WIDTH,
-  DEFAULT_TEXT_FONT_FAMILY,
   TEXT_FONT_SIZE,
   normalizeTextFontFamily,
-  type TextFontFamily,
 } from "@/domain/repertoire";
+import {
+  DEFAULT_ANNOTATION_TOOL_PREFERENCES,
+  type AnnotationToolPreferences,
+} from "@kairos/reader/annotations";
 import type {
   CoverDrawMode,
   HighlightStrokeMode,
@@ -29,18 +30,7 @@ import type {
 import type { PdfNavigationMode } from "@kairos/reader/viewport";
 export type { PdfNavigationMode };
 
-export type AnnotationToolPreferences = {
-  penPresetId: string;
-  penStrokeWidth: number;
-  highlightPresetId: string;
-  highlightStrokeWidth: number;
-  highlightStrokeMode: HighlightStrokeMode;
-  coverStrokeWidth: number;
-  coverDrawMode: CoverDrawMode;
-  textPresetId: string;
-  textFontSize: number;
-  textFontFamily: TextFontFamily;
-};
+export type { AnnotationToolPreferences };
 
 export type PdfReaderPreferences = {
   inverted: boolean;
@@ -65,18 +55,7 @@ export const DEFAULT_METRONOME_BPM = 120;
 export const DEFAULT_METRONOME_BEATS = 1;
 export const DEFAULT_METRONOME_VOLUME = 0.8;
 
-export const DEFAULT_ANNOTATION_TOOL_PREFERENCES: AnnotationToolPreferences = {
-  penPresetId: PEN_COLOR_PRESETS[0]!.id,
-  penStrokeWidth: PEN_STROKE_WIDTH.default,
-  highlightPresetId: "yellow",
-  highlightStrokeWidth: HIGHLIGHT_STROKE_WIDTH.default,
-  highlightStrokeMode: "free",
-  coverStrokeWidth: COVER_STROKE_WIDTH.default,
-  coverDrawMode: "free",
-  textPresetId: PEN_COLOR_PRESETS[0]!.id,
-  textFontSize: TEXT_FONT_SIZE.default,
-  textFontFamily: DEFAULT_TEXT_FONT_FAMILY,
-};
+export { DEFAULT_ANNOTATION_TOOL_PREFERENCES };
 
 const DEFAULT_PREFERENCES: PdfReaderPreferences = {
   inverted: false,
