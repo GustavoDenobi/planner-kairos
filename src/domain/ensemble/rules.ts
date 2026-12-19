@@ -4,7 +4,7 @@ import type { PartDivisionInput } from './part-division';
 import type { PartInput } from './part';
 import type { Section } from './section';
 import type { SectionInput } from './section';
-import { isValidPartTransposeSemitones } from './transpose-semitones';
+import { isValidPartTransposeSemitones } from '@kairos/tools/transpose-semitones';
 
 export function isValidMusicianName(fullName: string): boolean {
   return fullName.trim().length > 0;

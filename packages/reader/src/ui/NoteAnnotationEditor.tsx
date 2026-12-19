@@ -7,7 +7,7 @@ import { IconTrash } from '@kairos/ui/icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,
-} from './floating-panel-position';
+} from '@kairos/ui/floating-panel-position';
 
 import type { NoteAnnotationEditSession } from '../annotations';
 

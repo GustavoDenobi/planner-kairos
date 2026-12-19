@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PEN_COLOR_PRESETS, resolvePresetVisualStroke } from '../format';
-import { computeFloatingPanelPosition } from './floating-panel-position';
+import { computeFloatingPanelPosition } from '@kairos/ui/floating-panel-position';
 
 type TextAnnotationColorPickerProps = {
   selectedPresetId: string;

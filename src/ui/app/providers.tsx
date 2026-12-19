@@ -10,7 +10,7 @@ import { UiScaleProvider } from '@kairos/ui/UiScaleProvider';
 import { VisualViewportSync } from '@kairos/ui/VisualViewportSync';
 import { PwaInstallProvider } from '@/ui/features/pwa/PwaInstallProvider';
 import { PwaUpdateProvider } from '@/ui/features/pwa/PwaUpdateProvider';
-import { StudyRecordingSessionProvider } from '@/ui/features/study-tools/recording-session/StudyRecordingSessionProvider';
+import { StudyToolsProvider } from '@/ui/app/StudyToolsProvider';
 
 type ProvidersProps = {
   children: ReactNode;
@@ -30,7 +30,7 @@ export function Providers({ children, services }: ProvidersProps) {
                 <VisualViewportSync />
                 <PwaUpdateProvider>
                   <PwaInstallProvider>
-                    <StudyRecordingSessionProvider>{children}</StudyRecordingSessionProvider>
+                    <StudyToolsProvider>{children}</StudyToolsProvider>
                   </PwaInstallProvider>
                 </PwaUpdateProvider>
               </UiScaleProvider>

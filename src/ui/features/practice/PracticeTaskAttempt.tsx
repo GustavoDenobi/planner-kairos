@@ -2,19 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PracticeSubmission, PracticeTask } from '@/domain/practice';
 import { isDailyPracticeTask, practiceDailyPeriodFor } from '@/domain/practice';
-import type { StudyRecordingRecord } from '@/infrastructure/pwa/db';
-import { markStudyRecordingSubmitted } from '@/infrastructure/pwa/study-recording-store';
-import { usePractice } from '@/ui/app/AppServicesContext';
+import type { StudyRecordingRecord } from '@kairos/tools/recording-types';
+import { usePractice, useStudyRecordingsStore } from '@/ui/app/AppServicesContext';
 import { IconLoader, IconPause, IconPlay, IconRecord, IconTrash } from '@kairos/ui/icons';
 import { formatPracticeDateTime, practiceErrorMessage } from '@/ui/features/practice/practice-labels';
 import { practiceReaderPath } from '@/ui/features/practice/practice-routes';
-import { PdfViewerRecorderActiveControls } from '@/ui/features/repertoire/PdfViewerRecorderBar';
+import { RecorderActiveControls } from '@kairos/tools/RecorderBar';
 import {
   useStudyRecordingControlsSurface,
   useStudyRecordingSession,
-} from '@/ui/features/study-tools/recording-session/recording-session-context';
-import { formatTimerMs } from '@/ui/features/study-tools/study-timer-format';
-import { useStudyRecordings } from '@/ui/features/study-tools/useStudyRecordings';
+} from '@kairos/tools/recording-session-context';
+import { formatTimerMs } from '@kairos/tools/study-timer-format';
+import { useStudyRecordings } from '@kairos/tools/useStudyRecordings';
 
 const primaryButtonClass =
   'inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50';
@@ -74,6 +73,7 @@ export function PracticeTakeSender({
   onSubmitted,
 }: PracticeTakeSenderProps) {
   const practice = usePractice();
+  const recordingStore = useStudyRecordingsStore();
   const { notifyRecordingsChanged } = useStudyRecordingSession();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -133,7 +133,7 @@ export function PracticeTakeSender({
       setError(practiceErrorMessage(result.error));
       return;
     }
-    await markStudyRecordingSubmitted(selected.id, result.value.id).catch(() => undefined);
+    await recordingStore.markSubmitted(selected.id, result.value.id).catch(() => undefined);
     setIsSending(false);
     setNote('');
     notifyRecordingsChanged();
@@ -238,7 +238,7 @@ function AttemptActiveRecording() {
   useStudyRecordingControlsSurface();
   return (
     <div className="flex justify-center rounded-lg border border-border bg-bg px-3 py-2">
-      <PdfViewerRecorderActiveControls />
+      <RecorderActiveControls />
     </div>
   );
 }

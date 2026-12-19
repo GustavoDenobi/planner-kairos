@@ -9,9 +9,7 @@ export function pdfShareFilename(name?: string | null): string {
   return trimmed.toLowerCase().endsWith('.pdf') ? trimmed : `${trimmed}.pdf`;
 }
 
-export function isShareCancellation(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}
+export { isShareCancellation } from '@kairos/ui/share-cancellation';
 
 export async function sharePdfDocument(
   pdf: pdfjs.PDFDocumentProxy,

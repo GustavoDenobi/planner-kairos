@@ -10,6 +10,7 @@ import type { NotificationUseCases } from '@/application/notifications';
 import type { McpConnectorUseCases } from '@/application/mcp';
 import type { PracticeUseCases } from '@/application/practice';
 import type { RepertoireUseCases } from '@/application/repertoire';
+import type { PlannerStudyRecordingStore } from '@/application/ports/study-recording-store';
 
 export type AppServices = {
   identity: IdentityUseCases;
@@ -23,6 +24,7 @@ export type AppServices = {
   notifications: NotificationUseCases;
   mcpConnector: McpConnectorUseCases;
   device: DevicePlatform;
+  studyRecordings: PlannerStudyRecordingStore;
 };
 
 const AppServicesContext = createContext<AppServices | null>(null);
@@ -85,6 +87,11 @@ export function useNotifications() {
 
 export function useMcpConnector() {
   return useAppServices().mcpConnector;
+}
+
+/** Gravações de estudo guardadas neste aparelho. */
+export function useStudyRecordingsStore() {
+  return useAppServices().studyRecordings;
 }
 
 /** Navegador/PWA ou app nativo. */

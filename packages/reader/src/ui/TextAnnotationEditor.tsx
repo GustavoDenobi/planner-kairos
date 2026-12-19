@@ -14,7 +14,7 @@ import { IconCopy, IconItalic, IconTrash } from '@kairos/ui/icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,
-} from './floating-panel-position';
+} from '@kairos/ui/floating-panel-position';
 import { MusicalSymbolPanel } from './MusicalSymbolPalette';
 import { TextAnnotationColorPicker } from './TextAnnotationColorPicker';
 import {

@@ -4,11 +4,11 @@ import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { StudyMetronomeCard } from '@/ui/features/study-tools/StudyMetronomeCard';
-import { useStudyRecordingSession } from '@/ui/features/study-tools/recording-session/recording-session-context';
-import { StudyRecorderCard } from '@/ui/features/study-tools/StudyRecorderCard';
-import { StudyTimerCard } from '@/ui/features/study-tools/StudyTimerCard';
-import { StudyTunerCard } from '@/ui/features/study-tools/StudyTunerCard';
+import { StudyMetronomeCard } from '@kairos/tools/StudyMetronomeCard';
+import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
+import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';
+import { StudyTimerCard } from '@kairos/tools/StudyTimerCard';
+import { StudyTunerCard } from '@kairos/tools/StudyTunerCard';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
 import { pageContentClass } from '@kairos/ui/ListPageLayout';
 

@@ -10,7 +10,7 @@ export {
   MAX_PART_TRANSPOSE_SEMITONES,
   MIN_PART_TRANSPOSE_SEMITONES,
   transposeKeyPitchClass,
-} from './transpose-semitones';
+} from '@kairos/tools/transpose-semitones';
 export type { PartDivision, PartDivisionInput } from './part-division';
 export type { Section, SectionInput, SectionListItem } from './section';
 export type {

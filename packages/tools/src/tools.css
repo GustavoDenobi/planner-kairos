@@ -1,0 +1,56 @@
+/* Animações das ferramentas de estudo. O app importa este arquivo depois do tema. */
+@keyframes metronome-bpm-pulse {
+  0%,
+  35% {
+    background-color: var(--metronome-pulse-color, var(--color-primary));
+    color: #fff;
+    transform: scale(1.08);
+  }
+
+  100% {
+    background-color: transparent;
+    color: var(--color-text);
+    transform: scale(1);
+  }
+}
+
+.metronome-bpm-pulse {
+  animation-name: metronome-bpm-pulse;
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+  transform-origin: center;
+}
+
+.metronome-bpm-pulse-downbeat {
+  --metronome-pulse-color: var(--color-metronome-downbeat);
+}
+
+@keyframes study-timer-finished-blink {
+  0%,
+  100% {
+    background-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-bg));
+    border-color: var(--color-primary);
+  }
+
+  50% {
+    background-color: var(--color-bg);
+    border-color: var(--color-border);
+  }
+}
+
+.study-timer-finished-blink {
+  animation: study-timer-finished-blink 0.55s ease-in-out 10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metronome-bpm-pulse {
+    animation: none;
+  }
+
+  .study-timer-finished-blink {
+    animation: none;
+    background-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-bg));
+    border-color: var(--color-primary);
+  }
+}

@@ -16,6 +16,13 @@ module.exports = {
       to: { path: '^packages/(?!ui/)' },
     },
     {
+      name: 'reader-and-tools-are-independent',
+      comment: 'Leitor e ferramentas se encontram no app, não um dentro do outro.',
+      severity: 'error',
+      from: { path: '^packages/(reader|tools)/' },
+      to: { path: '^packages/(?!$1/|ui/)' },
+    },
+    {
       name: 'reader-format-is-pure',
       comment: 'O formato de anotação é usado pelo domínio: sem geometria, DOM ou React.',
       severity: 'error',

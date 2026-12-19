@@ -4,11 +4,13 @@ import {
   DEFAULT_TUNER_REFERENCE_A4_HZ,
   normalizeTunerReferenceA4Hz,
   type TunerReferenceA4Hz,
-} from "@/ui/features/repertoire/tuner-reference-a4";
+} from "@kairos/tools/tuner-reference-a4";
 import {
   clampMetronomeBpm,
+  DEFAULT_METRONOME_BEATS,
+  DEFAULT_METRONOME_BPM,
   normalizeBeatsPerMeasure,
-} from "@/ui/features/repertoire/metronome-engine";
+} from "@kairos/tools/metronome-engine";
 import {
   clampStrokeWidth,
   COVER_STROKE_WIDTH,
@@ -51,8 +53,6 @@ export type PdfReaderPreferences = {
 const STORAGE_KEY = "planner-kairos:pdf-reader";
 const LEGACY_INVERT_KEY = "planner-kairos:pdf-invert";
 
-export const DEFAULT_METRONOME_BPM = 120;
-export const DEFAULT_METRONOME_BEATS = 1;
 export const DEFAULT_METRONOME_VOLUME = 0.8;
 
 export { DEFAULT_ANNOTATION_TOOL_PREFERENCES };

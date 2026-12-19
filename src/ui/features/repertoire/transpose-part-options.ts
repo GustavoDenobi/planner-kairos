@@ -1,10 +1,10 @@
 import type { PieceFilePartLink } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import type { PdfViewerTransposePartOption } from '@/ui/features/repertoire/PdfViewerTranspositionModal';
+import type { TransposePartOption } from '@kairos/tools/TranspositionModal';
 
 export function mapTransposePartOptions(
   parts: PartWithDivisions[],
-): PdfViewerTransposePartOption[] {
+): TransposePartOption[] {
   return parts.map((part) => ({
     id: part.id,
     name: part.name,
@@ -20,7 +20,7 @@ export type FileDefaultTunerTranspose = {
 /** Transposição padrão quando o arquivo está ligado a uma única parte com tom configurado. */
 export function inferDefaultTunerTransposeFromFilePartLinks(
   links: readonly PieceFilePartLink[],
-  partOptions: readonly PdfViewerTransposePartOption[],
+  partOptions: readonly TransposePartOption[],
 ): FileDefaultTunerTranspose | null {
   if (links.length === 0 || partOptions.length === 0) {
     return null;

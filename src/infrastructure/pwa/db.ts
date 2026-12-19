@@ -1,5 +1,10 @@
 import Dexie, { type Table } from 'dexie';
 import type { AnnotationSyncStatus } from '@/application/ports/offline-annotation-store';
+import type {
+  StudyRecordingDraftChunkRecord,
+  StudyRecordingDraftRecord,
+  StudyRecordingRecord,
+} from '@kairos/tools/recording-types';
 
 export type CachedFileRecord = {
   pieceFileId: string;
@@ -165,66 +170,6 @@ export type CachedTocEntryRecord = {
   createdAt: string;
   updatedAt: string;
   syncStatus: import('@/application/ports/offline-toc-entry-store').TocEntrySyncStatus;
-};
-
-export type StudyRecordingRecord = {
-  id: string;
-  organizationId: string;
-  userId: string;
-  title: string;
-  createdAt: string;
-  durationMs: number;
-  mimeType: string;
-  byteSize: number;
-  blob: Blob;
-  /** Obra em que a gravação começou (gravações do leitor de partituras). */
-  pieceId?: string | null;
-  /** Arquivo em que a gravação começou. */
-  pieceFileId?: string | null;
-  /** Página em que a gravação começou. */
-  startPage?: number | null;
-  /** Páginas exibidas durante a gravação, com o instante (em segundos de áudio). */
-  pageMarks?: StudyRecordingPageMark[];
-  /** Recuperada de uma sessão interrompida (aba fechada, travamento). */
-  recovered?: boolean;
-  /** Tarefa em que a gravação foi feita: só essas podem ser enviadas a ela. */
-  practiceTaskId?: string | null;
-  /** Título da tarefa no momento da gravação (exibido em Ferramentas). */
-  practiceTaskTitle?: string | null;
-  /** Envio criado com esta gravação (some da lista de "para enviar"). */
-  practiceSubmissionId?: string | null;
-};
-
-export type StudyRecordingPageMark = {
-  atSec: number;
-  pieceFileId: string;
-  page: number;
-};
-
-/** Sessão de gravação em andamento, persistida para recuperação após interrupção. */
-export type StudyRecordingDraftRecord = {
-  id: string;
-  organizationId: string;
-  userId: string;
-  title: string;
-  mimeType: string;
-  startedAt: string;
-  updatedAt: string;
-  durationMs: number;
-  pieceId: string | null;
-  pieceFileId: string | null;
-  startPage: number | null;
-  pageMarks: StudyRecordingPageMark[];
-  /** Tarefa em que a gravação foi feita: só essas podem ser enviadas a ela. */
-  practiceTaskId?: string | null;
-  /** Título da tarefa no momento da gravação (exibido em Ferramentas). */
-  practiceTaskTitle?: string | null;
-};
-
-export type StudyRecordingDraftChunkRecord = {
-  draftId: string;
-  seq: number;
-  blob: Blob;
 };
 
 export class PlannerKairosOfflineDb extends Dexie {

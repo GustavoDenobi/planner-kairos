@@ -13,17 +13,17 @@ import {
   IconX,
 } from '@kairos/ui/icons';
 import {
-  PdfViewerRecordButton,
-  PdfViewerRecorderActiveControls,
-  PdfViewerRecordingsModal,
-} from '@/ui/features/repertoire/PdfViewerRecorderBar';
+  RecordButton,
+  RecorderActiveControls,
+  RecordingsModal,
+} from '@kairos/tools/RecorderBar';
 import {
-  usePdfViewerRecorderStart,
-  usePdfViewerRecorderSurface,
-  type PdfViewerRecordingContext,
-} from '@/ui/features/repertoire/pdf-viewer-recorder-hooks';
-import { useStudyRecordingSession } from '@/ui/features/study-tools/recording-session/recording-session-context';
-import { useStudyRecordings } from '@/ui/features/study-tools/useStudyRecordings';
+  useRecorderBarStart,
+  useRecorderBarSurface,
+  type ScoreRecordingContext,
+} from '@kairos/tools/recorder-bar-hooks';
+import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
+import { useStudyRecordings } from '@kairos/tools/useStudyRecordings';
 import { PracticeStatusBadge } from '@/ui/features/practice/PracticeStatusBadge';
 import { SubmitPracticeRecordingModal } from '@/ui/features/practice/SubmitPracticeRecordingModal';
 import { usePracticeTaskTakes } from '@/ui/features/practice/PracticeTaskAttempt';
@@ -354,7 +354,7 @@ type ReaderPracticeTaskBarProps = {
   pieceFileId: string;
   detail: PracticeTaskDetail;
   /** Gravação nesta faixa (no lugar da barra do gravador do leitor). */
-  recordingContext: PdfViewerRecordingContext | null;
+  recordingContext: ScoreRecordingContext | null;
   getCurrentPage: () => number;
   onGoToPage: (page: number) => void;
   onClose: () => void;
@@ -363,7 +363,7 @@ type ReaderPracticeTaskBarProps = {
 
 /** Gravador embutido na faixa: some a barra própria do leitor (economiza uma linha). */
 function TaskBarRecorderSurface() {
-  usePdfViewerRecorderSurface();
+  useRecorderBarSurface();
   return null;
 }
 
@@ -386,7 +386,7 @@ export function ReaderPracticeTaskBar({
   const recording = useStudyRecordingSession();
   const { task, mine, canManage, students } = detail;
 
-  const fallbackContext: PdfViewerRecordingContext = {
+  const fallbackContext: ScoreRecordingContext = {
     organizationId,
     pieceId: '',
     pieceFileId,
@@ -399,7 +399,7 @@ export function ReaderPracticeTaskBar({
     () => (canSubmit ? { id: task.id, title: task.title } : null),
     [canSubmit, task.id, task.title],
   );
-  const startRecording = usePdfViewerRecorderStart(
+  const startRecording = useRecorderBarStart(
     recordingContext ?? fallbackContext,
     userId,
     getCurrentPage,
@@ -458,7 +458,7 @@ export function ReaderPracticeTaskBar({
       <div className="flex items-center gap-2">
         {isRecording && canRecordHere ? (
           <div className="flex min-w-0 flex-1 items-center">
-            <PdfViewerRecorderActiveControls />
+            <RecorderActiveControls />
           </div>
         ) : (
           <>
@@ -484,7 +484,7 @@ export function ReaderPracticeTaskBar({
                   </span>
                 ) : null}
                 {canRecordHere ? (
-                  <PdfViewerRecordButton onStart={startRecording} compactLabel />
+                  <RecordButton onStart={startRecording} compactLabel />
                 ) : null}
               </>
             )}
@@ -587,7 +587,7 @@ export function ReaderPracticeTaskBar({
         />
       ) : null}
       {recordingContext ? (
-        <PdfViewerRecordingsModal
+        <RecordingsModal
           open={recordingsOpen}
           onClose={() => setRecordingsOpen(false)}
           context={recordingContext}

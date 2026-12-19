@@ -60,7 +60,7 @@ import {
   loadNavigationShortcutsVisible,
   saveNavigationShortcutsVisible,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
-import { PdfViewerChromeContext } from "@/ui/features/repertoire/pdf-viewer-chrome-context";
+import { ReaderChromeContext } from "@kairos/tools/reader-chrome-context";
 import {
   PdfNavigationShortcutEditor,
   type ShortcutPickRequest,
@@ -71,16 +71,16 @@ import {
   type PdfReaderPartInfo,
   type PdfReaderPieceInfo,
 } from "@/ui/features/repertoire/PdfReaderInfoModal";
-import { PdfViewerMetronomeBar } from "@/ui/features/repertoire/PdfViewerMetronomeBar";
+import { MetronomeBar } from "@kairos/tools/MetronomeBar";
 import {
-  PdfViewerRecorderBar,
-  type PdfViewerRecordingContext,
-} from "@/ui/features/repertoire/PdfViewerRecorderBar";
+  RecorderBar,
+  type ScoreRecordingContext,
+} from "@kairos/tools/RecorderBar";
 import {
-  PdfViewerTranspositionModal,
-  type PdfViewerTransposePartOption,
-} from "@/ui/features/repertoire/PdfViewerTranspositionModal";
-import { PdfViewerTunerBar } from "@/ui/features/repertoire/PdfViewerTunerBar";
+  TranspositionModal,
+  type TransposePartOption,
+} from "@kairos/tools/TranspositionModal";
+import { TunerBar } from "@kairos/tools/TunerBar";
 import {
   PieceFileTocEditor,
   PieceFileTocPanel,
@@ -95,7 +95,7 @@ import {
 } from "@/ui/features/repertoire/useReaderAnnotationLayers";
 import { useReaderPreferenceAdapters } from "@/ui/features/repertoire/useReaderPreferenceAdapters";
 import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransposition";
-import { useStudyRecordingSession } from "@/ui/features/study-tools/recording-session/recording-session-context";
+import { useStudyRecordingSession } from "@kairos/tools/recording-session-context";
 import { ReaderCloseContext } from "@/ui/layouts/reader-close-context";
 
 const SHORTCUT_TARGET_PULSE_MS = 2100;
@@ -236,10 +236,10 @@ type PdfViewerProps = {
     downloadUrl?: string | null;
     downloadName?: string;
   };
-  transposePartOptions?: PdfViewerTransposePartOption[];
+  transposePartOptions?: TransposePartOption[];
   filePartLinks?: PieceFilePartLink[];
   /** Habilita o gravador no leitor (gravações locais ligadas a este arquivo). */
-  recordingContext?: PdfViewerRecordingContext | null;
+  recordingContext?: ScoreRecordingContext | null;
   /** Faixa extra dentro da barra de controles (some junto com ela em tela cheia). */
   controlsBarExtra?: ReactNode;
   /** Botões extras na barra de ferramentas, junto de metrônomo/afinador/gravador. */
@@ -260,7 +260,7 @@ type PdfViewerProps = {
   fullscreenHeading?: ReactNode;
 };
 
-export type { PdfViewerTransposePartOption };
+export type { TransposePartOption };
 
 function LockedPagePlaceholder({ inverted }: { inverted: boolean }) {
   return (
@@ -875,7 +875,7 @@ export function PdfViewer({
   );
 
   return (
-    <PdfViewerChromeContext.Provider
+    <ReaderChromeContext.Provider
       value={{ controlsVisible: reader.controlsVisible }}
     >
       <ScoreReader
@@ -932,7 +932,7 @@ export function PdfViewer({
           controlsFooter: (
             <>
               {recorderBarVisible && recordingContext && userId ? (
-                <PdfViewerRecorderBar
+                <RecorderBar
                   context={recordingContext}
                   userId={userId}
                   getCurrentPage={getCurrentRecordingPage}
@@ -945,13 +945,13 @@ export function PdfViewer({
             metronomeOpen || tunerOpen || inlineAudioBar ? (
               <>
                 {metronomeOpen ? (
-                  <PdfViewerMetronomeBar
+                  <MetronomeBar
                     userId={userId}
                     onClose={() => setMetronomeOpen(false)}
                   />
                 ) : null}
                 {tunerOpen ? (
-                  <PdfViewerTunerBar
+                  <TunerBar
                     transposeSemitones={transposition.semitones}
                     referenceA4Hz={transposition.referenceA4Hz}
                     onReferenceA4Change={transposition.changeReferenceA4}
@@ -1133,7 +1133,7 @@ export function PdfViewer({
             }}
           />
         )}
-        <PdfViewerTranspositionModal
+        <TranspositionModal
           open={transposeModalOpen}
           onClose={() => setTransposeModalOpen(false)}
           partOptions={transposePartOptions}
@@ -1157,6 +1157,6 @@ export function PdfViewer({
           />
         ) : null}
       </ScoreReader>
-    </PdfViewerChromeContext.Provider>
+    </ReaderChromeContext.Provider>
   );
 }

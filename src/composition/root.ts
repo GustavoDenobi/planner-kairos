@@ -1,3 +1,4 @@
+import { createStudyRecordingStore } from '@/infrastructure/pwa/study-recording-store';
 import { createAgendaUseCases, invalidateWriterContextCache } from '@/application/agenda';
 import { createOfflineUseCases } from '@/application/offline';
 import { createRepertoireUseCases } from '@/application/repertoire';
@@ -248,5 +249,6 @@ export function createAppServices() {
     notifications,
     mcpConnector,
     device,
+    studyRecordings: createStudyRecordingStore(),
   };
 }

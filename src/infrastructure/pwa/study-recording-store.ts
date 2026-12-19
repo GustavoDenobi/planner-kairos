@@ -1,32 +1,12 @@
-import type {
-  StudyRecordingDraftRecord,
-  StudyRecordingPageMark,
-  StudyRecordingRecord,
-} from '@/infrastructure/pwa/db';
+import {
+  STUDY_RECORDING_TITLE_MAX_LENGTH,
+  type StudyRecordingDraftRecord,
+  type StudyRecordingInput,
+  type StudyRecordingPageMark,
+  type StudyRecordingRecord,
+} from '@kairos/tools/recording-types';
+import type { PlannerStudyRecordingStore } from '@/application/ports/study-recording-store';
 import { getOfflineDb } from '@/infrastructure/pwa/db';
-
-export type StudyRecordingContext = {
-  pieceId: string | null;
-  pieceFileId: string | null;
-  startPage: number | null;
-};
-
-export type StudyRecordingInput = {
-  organizationId: string;
-  userId: string;
-  title: string;
-  durationMs: number;
-  mimeType: string;
-  blob: Blob;
-  pieceId?: string | null;
-  pieceFileId?: string | null;
-  startPage?: number | null;
-  pageMarks?: StudyRecordingPageMark[];
-  recovered?: boolean;
-  createdAt?: string;
-  practiceTaskId?: string | null;
-  practiceTaskTitle?: string | null;
-};
 
 /**
  * Rascunhos sem atualização há mais tempo que isto são considerados abandonados
@@ -80,8 +60,6 @@ export async function markStudyRecordingSubmitted(id: string, submissionId: stri
 export async function deleteStudyRecording(id: string): Promise<void> {
   await getOfflineDb().studyRecordings.delete(id);
 }
-
-export const STUDY_RECORDING_TITLE_MAX_LENGTH = 120;
 
 /** Renomeia uma gravação local. Retorna o título salvo (aparado), ou null se vazio. */
 export async function renameStudyRecording(id: string, title: string): Promise<string | null> {
@@ -221,4 +199,19 @@ export async function requestPersistentStorage(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function createStudyRecordingStore(): PlannerStudyRecordingStore {
+  return {
+    list: listStudyRecordings,
+    add: addStudyRecording,
+    rename: renameStudyRecording,
+    remove: deleteStudyRecording,
+    markSubmitted: markStudyRecordingSubmitted,
+    createDraft: createStudyRecordingDraft,
+    appendDraftChunk: appendStudyRecordingDraftChunk,
+    removeDraft: deleteStudyRecordingDraft,
+    recoverStaleDrafts: (userId) => recoverStaleStudyRecordingDrafts(userId),
+    requestPersistence: requestPersistentStorage,
+  };
 }

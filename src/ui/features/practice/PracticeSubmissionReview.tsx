@@ -7,7 +7,7 @@ import {
   formatPracticeDateTime,
   practiceErrorMessage,
 } from '@/ui/features/practice/practice-labels';
-import { formatTimerMs } from '@/ui/features/study-tools/study-timer-format';
+import { formatTimerMs } from '@kairos/tools/study-timer-format';
 
 /** Botão secundário dentro de um card branco. */
 const inCardButtonClass =

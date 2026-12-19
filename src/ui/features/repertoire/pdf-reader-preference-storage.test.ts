@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   DEFAULT_METRONOME_BEATS,
   DEFAULT_METRONOME_BPM,
+} from "@kairos/tools/metronome-engine";
+import {
+  DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   DEFAULT_METRONOME_VOLUME,
   loadAnnotationToolPreferences,
   loadMetronomePreferences,

@@ -9,12 +9,12 @@ import {
   loadTunerTransposePreferences,
   saveTunerTransposePreferences,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
-import type { PdfViewerTransposePartOption } from "@/ui/features/repertoire/PdfViewerTranspositionModal";
+import type { TransposePartOption } from "@kairos/tools/TranspositionModal";
 import { inferDefaultTunerTransposeFromFilePartLinks } from "@/ui/features/repertoire/transpose-part-options";
 import {
   DEFAULT_TUNER_REFERENCE_A4_HZ,
   type TunerReferenceA4Hz,
-} from "@/ui/features/repertoire/tuner-reference-a4";
+} from "@kairos/tools/tuner-reference-a4";
 
 /** Transposição e afinação de referência do afinador do leitor. */
 export function useReaderTransposition({
@@ -26,7 +26,7 @@ export function useReaderTransposition({
   /** Muda quando o arquivo muda: deduz de novo a transposição pela parte. */
   fileKey: string;
   userId: string | null;
-  transposePartOptions: PdfViewerTransposePartOption[];
+  transposePartOptions: TransposePartOption[];
   filePartLinks: PieceFilePartLink[];
 }) {
   const [tunerTransposeSemitones, setTunerTransposeSemitones] = useState(0);

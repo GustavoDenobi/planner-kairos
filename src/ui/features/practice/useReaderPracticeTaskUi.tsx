@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { PdfViewerRecordingContext } from '@/ui/features/repertoire/PdfViewerRecorderBar';
+import type { ScoreRecordingContext } from '@kairos/tools/RecorderBar';
 import {
   ReaderPracticeTaskBar,
   ReaderPracticeTasksButton,
@@ -17,7 +17,7 @@ type UseReaderPracticeTaskUiOptions = {
   initialTaskId: string | null;
   online: boolean;
   /** Mesmo contexto do gravador do leitor: com tarefa em foco, ele vai para a faixa. */
-  recordingContext: PdfViewerRecordingContext | null;
+  recordingContext: ScoreRecordingContext | null;
 };
 
 /**
