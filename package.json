@@ -2,7 +2,8 @@
   "name": "planner-kairos",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "version": "0.0.0",
   "type": "module",
@@ -14,10 +15,12 @@
     "build:mcp": "vite build --config vite.mcp.ts",
     "build:native": "tsc -b && vite build --mode native && cap sync",
     "cap:android": "cap open android",
+    "leitor:dev": "npm run dev -w @kairos/leitor",
+    "leitor:sync": "npm run sync -w @kairos/leitor",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src packages",
+    "lint": "eslint src packages apps",
     "test": "vitest run",
-    "deps:check": "depcruise src packages --config .dependency-cruiser.cjs",
+    "deps:check": "depcruise src packages apps --config .dependency-cruiser.cjs",
     "supabase:types": "npx supabase gen types typescript --local > src/infrastructure/supabase/database.types.ts",
     "preview": "vite preview"
   },

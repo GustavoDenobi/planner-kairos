@@ -1,0 +1,238 @@
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ScoreDraftBase } from '@kairos/reader/annotations';
+import type { ScoreAnnotation } from '@kairos/reader/format';
+import {
+  AnnotationLayerVisibilityDropdown,
+  readerIconButtonClass,
+  ScoreReader,
+  useScoreReader,
+} from '@kairos/reader/ui';
+import { MetronomeBar } from '@kairos/tools/MetronomeBar';
+import { ReaderChromeContext } from '@kairos/tools/reader-chrome-context';
+import { ReaderToolButtons, useReaderToolPanels } from '@kairos/tools/ReaderToolButtons';
+import { RecorderBar } from '@kairos/tools/RecorderBar';
+import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
+import { TranspositionModal, type TransposePartOption } from '@kairos/tools/TranspositionModal';
+import { TunerBar } from '@kairos/tools/TunerBar';
+import { useTunerTransposeControls } from '@kairos/tools/useTunerTransposeControls';
+import { BackButton } from '@kairos/ui/BackButton';
+import { IconShare } from '@kairos/ui/icons';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
+import { ReaderCloseContext } from '@kairos/ui/reader-close-context';
+import { Toast } from '@kairos/ui/Toast';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { useLibrary } from '../app/library-context';
+import { annotationToolPreferences, readerPreferences } from '../app/preferences';
+import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
+import type { AnnotationInput, Score } from '../data/repertoire';
+import { deliverFile } from '../platform/file-delivery';
+import { useScoreAnnotations } from './useScoreAnnotations';
+
+const NO_PARTS: TransposePartOption[] = [];
+const PERSONAL_LAYER = 'personal';
+
+const renderNoteBody = (body: string) => <MarkdownContent markdown={body} compact />;
+const completeDraft = (base: ScoreDraftBase): AnnotationInput => base;
+const createDraft = (input: AnnotationInput): ScoreAnnotation => ({
+  ...input,
+  id: `draft-${crypto.randomUUID()}`,
+  layer: PERSONAL_LAYER,
+  updatedAt: new Date().toISOString(),
+});
+const toCreateInput = (draft: ScoreAnnotation): AnnotationInput => draft;
+const canErase = () => true;
+/** Gravar no aparelho é barato; assim quase nada se perde se o app for encerrado. */
+const AUTO_SAVE_DELAY_MS = 800;
+
+type ScoreViewProps = {
+  score: Score;
+  url: string;
+  initialAnnotations: ScoreAnnotation[];
+};
+
+/** Leitor do app: o `ScoreReader` compartilhado com as ferramentas de estudo em volta. */
+export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
+  const { repertoire } = useLibrary();
+  const closeTo = useContext(ReaderCloseContext);
+  const { annotations, store } = useScoreAnnotations(
+    repertoire,
+    score.fileId,
+    initialAnnotations,
+  );
+  const [annotationsVisible, setAnnotationsVisible] = useState(true);
+  const isVisible = useCallback(() => annotationsVisible, [annotationsVisible]);
+  const [sharing, setSharing] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const recording = useStudyRecordingSession();
+  const closeToolbarPanelRef = useRef<() => void>(() => {});
+  const toolPanels = useReaderToolPanels({
+    canRecord: true,
+    onOpen: () => closeToolbarPanelRef.current(),
+  });
+  const tuner = useTunerTransposeControls({ userId: LOCAL_USER_ID, partOptions: NO_PARTS });
+
+  const reader = useScoreReader<ScoreAnnotation, AnnotationInput>({
+    url,
+    annotations,
+    canAnnotate: true,
+    store,
+    completeDraft,
+    createDraft,
+    toCreateInput,
+    autoSaveDelayMs: AUTO_SAVE_DELAY_MS,
+    canErase,
+    isVisible,
+    preferences: readerPreferences,
+    toolPreferences: annotationToolPreferences,
+    onBeforeAnnotating: toolPanels.closePracticePanels,
+  });
+  const { currentPage, isAnnotating, pdf, flush, getAnnotatedPdf, enterAnnotationMode } = reader;
+  const { currentPageRef } = reader.viewport;
+  closeToolbarPanelRef.current = () => reader.setToolbarPanel(null);
+  useLoadingBar('pdf', reader.loading || sharing);
+
+  // O sistema pode encerrar o app a qualquer momento depois de ir para o segundo plano.
+  useEffect(() => {
+    const saveWhenHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        flush();
+      }
+    };
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    return () => document.removeEventListener('visibilitychange', saveWhenHidden);
+  }, [flush]);
+
+  const { isSessionActive, notePage } = recording;
+  useEffect(() => {
+    if (isSessionActive && pdf) {
+      notePage(score.fileId, currentPage);
+    }
+  }, [currentPage, isSessionActive, notePage, pdf, score.fileId]);
+
+  const recordingContext = useMemo(
+    () => ({
+      organizationId: LOCAL_LIBRARY_ID,
+      pieceId: score.pieceId,
+      pieceFileId: score.fileId,
+      titlePrefix: score.title,
+    }),
+    [score],
+  );
+  const getCurrentPage = useCallback(() => currentPageRef.current, [currentPageRef]);
+
+  async function share() {
+    const bytes = getAnnotatedPdf();
+    if (!bytes || sharing) {
+      return;
+    }
+    setSharing(true);
+    try {
+      await deliverFile(
+        new File([new Uint8Array(await bytes)], `${score.title}.pdf`, { type: 'application/pdf' }),
+      );
+    } catch (error) {
+      console.error('Falha ao compartilhar a partitura', error);
+      setMessage('Não foi possível compartilhar a partitura.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  const { metronomeOpen, tunerOpen, recorderBarVisible } = toolPanels;
+
+  return (
+    <ReaderChromeContext.Provider value={{ controlsVisible: reader.controlsVisible }}>
+      <ScoreReader
+        reader={reader}
+        renderNoteBody={renderNoteBody}
+        slots={{
+          header:
+            reader.isFullscreen && closeTo ? (
+              <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
+                <BackButton fallbackTo={closeTo} variant="close" />
+                <p className="min-w-0 flex-1 truncate text-center font-medium text-text">
+                  {score.title}
+                </p>
+              </div>
+            ) : null,
+          tools: <ReaderToolButtons panels={toolPanels} buttonClassName={readerIconButtonClass} />,
+          layerMenu: (
+            <AnnotationLayerVisibilityDropdown
+              options={[
+                {
+                  id: PERSONAL_LAYER,
+                  label: 'Minhas anotações',
+                  visible: annotationsVisible,
+                  canEdit: true,
+                  editValue: PERSONAL_LAYER,
+                },
+              ]}
+              onToggle={() => setAnnotationsVisible((visible) => !visible)}
+              onEditLayer={() => {
+                setAnnotationsVisible(true);
+                enterAnnotationMode();
+              }}
+              activeEditValue={isAnnotating ? PERSONAL_LAYER : null}
+              isAnnotating={isAnnotating}
+              pointerActive={reader.pointerActive}
+              onTogglePointer={() => void reader.togglePointer()}
+              buttonClassName={readerIconButtonClass(false)}
+            />
+          ),
+          toolbarEnd: (
+            <button
+              type="button"
+              onClick={() => void share()}
+              disabled={sharing}
+              aria-label="Compartilhar partitura"
+              title="Compartilhar"
+              className={readerIconButtonClass(sharing)}
+            >
+              <IconShare className="h-4 w-4" />
+            </button>
+          ),
+          controlsFooter: recorderBarVisible ? (
+            <RecorderBar
+              context={recordingContext}
+              userId={LOCAL_USER_ID}
+              getCurrentPage={getCurrentPage}
+            />
+          ) : null,
+          belowControls:
+            metronomeOpen || tunerOpen ? (
+              <>
+                {metronomeOpen ? (
+                  <MetronomeBar userId={LOCAL_USER_ID} onClose={toolPanels.closeMetronome} />
+                ) : null}
+                {tunerOpen ? (
+                  <TunerBar
+                    transposeSemitones={tuner.tunerTransposeSemitones}
+                    referenceA4Hz={tuner.tunerReferenceA4Hz}
+                    onReferenceA4Change={tuner.handleTunerReferenceA4Change}
+                    transposeButtonLabel={tuner.transposeButtonLabel}
+                    transposeCompactLabel={tuner.transposeCompactLabel}
+                    transposeButtonHint={tuner.transposeButtonHint}
+                    isTransposeActive={tuner.isTransposeActive}
+                    onOpenTranspose={() => tuner.setTransposeModalOpen(true)}
+                    microphoneBlocked={recording.isMicrophoneClaimed}
+                  />
+                ) : null}
+              </>
+            ) : null,
+        }}
+      >
+        <TranspositionModal
+          open={tuner.transposeModalOpen}
+          onClose={() => tuner.setTransposeModalOpen(false)}
+          partOptions={NO_PARTS}
+          semitones={tuner.tunerTransposeSemitones}
+          selectedPartId={tuner.tunerTransposePartId}
+          onSemitonesChange={tuner.handleTransposeSemitonesChange}
+          onPartPresetChange={tuner.handleTransposePartPresetChange}
+        />
+      </ScoreReader>
+      <Toast message={message} onDismiss={() => setMessage(null)} />
+    </ReaderChromeContext.Provider>
+  );
+}

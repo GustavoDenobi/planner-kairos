@@ -85,6 +85,8 @@ export type UseScoreReaderOptions<T extends ScoreAnnotation, C> = {
   completeDraft: (base: ScoreDraftBase) => C;
   createDraft: (input: C) => T;
   toCreateInput: (draft: T) => C;
+  /** Espera depois da última alteração antes de salvar; menor quando gravar é barato. */
+  autoSaveDelayMs?: number;
   /** Sem permissão de criar onde o usuário está editando agora. */
   readOnly?: boolean;
   /** Pode apagar e editar esta anotação? Memorize. */
@@ -129,6 +131,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   completeDraft,
   createDraft,
   toCreateInput,
+  autoSaveDelayMs,
   readOnly = false,
   canErase,
   isVisible,
@@ -240,6 +243,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     store,
     createDraft,
     toCreateInput,
+    autoSaveDelayMs,
   });
   const { displayAnnotations, flush, undo } = session;
   flushRef.current = flush;

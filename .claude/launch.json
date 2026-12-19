@@ -22,6 +22,15 @@
       ],
       "port": 5173,
       "url": "http://127.0.0.1:5173"
+    },
+    {
+      "name": "leitor",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "leitor:dev"
+      ],
+      "port": 5174
     }
   ]
 }

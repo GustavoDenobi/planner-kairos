@@ -14,7 +14,7 @@ const WASM_PUBLIC_PREFIX = `${PDFJS_PUBLIC_PREFIX}/wasm`;
 const WORKER_PUBLIC_PATH = `${PDFJS_PUBLIC_PREFIX}/pdf.worker.min.mjs`;
 
 function pdfjsPackageRoot(): string {
-  return path.resolve(process.cwd(), 'node_modules/pdfjs-dist');
+  return path.resolve(__dirname, 'node_modules/pdfjs-dist');
 }
 
 function wasmDir(): string {

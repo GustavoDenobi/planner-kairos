@@ -6,7 +6,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['**/dist', 'apps/*/android'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -31,6 +31,10 @@ export default tseslint.config(
           zones: [
             {
               target: './packages',
+              from: ['./src', './apps'],
+            },
+            {
+              target: './apps',
               from: ['./src'],
             },
             {

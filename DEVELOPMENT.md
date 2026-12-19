@@ -81,6 +81,25 @@ App disponível em `http://localhost:5173`.
 | `npm run deps:check` | Regras de dependência entre camadas |
 | `npm run supabase:types` | Regenera tipos TypeScript do schema local |
 
+## Leitor Musical (`apps/leitor`)
+
+App independente para o músico individual. Plano em `plano-leitor-musical.md`. Não usa Supabase.
+
+- `npm run leitor:dev`: roda no navegador (porta 5174). Banco e arquivos ficam no IndexedDB, só para desenvolver.
+- `npm run typecheck -w @kairos/leitor`: tipos (o `npm run build` do Planner não inclui este app). Testes, lint e `deps:check` da raiz já o cobrem.
+- `npm run leitor:sync`: gera o pacote e copia para o projeto Android em `apps/leitor/android`.
+
+APK de teste, com **JDK 21** (o Gradle do projeto não roda no JDK 25 que vem no Android Studio atual):
+
+```powershell
+cd apps/leitor/android
+$env:JAVA_HOME = "<pasta do JDK 21>"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew assembleDebug
+```
+
+O arquivo sai em `apps/leitor/android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Seed de desenvolvimento
 
 Após `npx supabase db reset`:

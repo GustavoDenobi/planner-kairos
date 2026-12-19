@@ -3,10 +3,23 @@ module.exports = {
   forbidden: [
     {
       name: 'packages-no-app',
-      comment: 'Os pacotes são compartilhados entre apps: não podem depender do Planner.',
+      comment: 'Os pacotes são compartilhados entre apps: não podem depender de nenhum deles.',
       severity: 'error',
       from: { path: '^packages/' },
+      to: { path: '^(src|apps)/' },
+    },
+    {
+      name: 'apps-are-independent',
+      comment: 'O Planner e o Leitor Musical só se encontram nos pacotes.',
+      severity: 'error',
+      from: { path: '^apps/' },
       to: { path: '^src/' },
+    },
+    {
+      name: 'planner-no-other-apps',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: '^apps/' },
     },
     {
       name: 'ui-package-is-base',
@@ -70,6 +83,7 @@ module.exports = {
     doNotFollow: {
       path: 'node_modules',
     },
+    exclude: { path: '^apps/[^/]+/(dist|android)/' },
     tsPreCompilationDeps: true,
     tsConfig: {
       fileName: 'tsconfig.app.json',

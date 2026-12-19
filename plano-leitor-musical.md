@@ -13,9 +13,9 @@ App independente para o músico individual: repertório próprio, partituras, an
 ```
 src/                  Planner (fica onde está)
 packages/reader/      leitor (pronto); recebe sumário e atalhos
-packages/ui/          pronto: tema, ícones, Modal, Tabs, Toast, lista ordenável, barra inferior
+packages/ui/          pronto: tema, ícones, Modal, Tabs, Toast, lista ordenável, barras de navegação, moldura do leitor
 packages/tools/       pronto: metrônomo, afinador, gravador, cronômetro
-apps/leitor/          novo: o app, com projeto Android próprio
+apps/leitor/          o app, com projeto Android próprio (fase 2 pronta)
 ```
 
 O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho agora.

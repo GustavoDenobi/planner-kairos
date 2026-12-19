@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+@import '../../../packages/ui/src/theme/theme.css';
+@import '../../../packages/reader/src/ui/reader.css';
+@import '../../../packages/tools/src/tools.css';
+
+/* As classes usadas pelos pacotes compartilhados também entram no CSS do app. */
+@source '../../../packages';

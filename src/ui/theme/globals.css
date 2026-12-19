@@ -3,6 +3,9 @@
 @import '../../../packages/reader/src/ui/reader.css';
 @import '../../../packages/tools/src/tools.css';
 
+/* Os outros apps do repositório têm o próprio CSS. */
+@source not '../../../apps';
+
 @keyframes upload-entry-slide-in-next {
   from {
     opacity: 0;

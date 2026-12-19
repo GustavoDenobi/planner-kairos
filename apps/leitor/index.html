@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#f0f1f4" />
+    <script>
+      // Tema e tamanho do texto antes da primeira pintura (mesmas chaves do @kairos/ui).
+      (function () {
+        var stored = localStorage.getItem('theme');
+        var dark =
+          stored === 'dark' ||
+          (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute('content', dark ? '#09090b' : '#f0f1f4');
+
+        var scale = localStorage.getItem('ui-scale');
+        if (scale && ['100', '112.5', '125', '150'].indexOf(scale) !== -1) {
+          document.documentElement.style.fontSize = scale + '%';
+        }
+
+        function preventGestureZoom(event) {
+          event.preventDefault();
+        }
+        document.addEventListener('gesturestart', preventGestureZoom);
+        document.addEventListener('gesturechange', preventGestureZoom);
+        document.addEventListener('gestureend', preventGestureZoom);
+      })();
+    </script>
+    <title>Leitor Musical</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
