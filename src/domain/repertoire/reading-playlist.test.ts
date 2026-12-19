@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePlaylistItemOpenPage } from './reading-playlist';
+import { resolvePlaylistItemLastPage, resolvePlaylistItemOpenPage } from './reading-playlist';
 
 const base = {
   startPage: 20,
@@ -79,5 +79,23 @@ describe('resolvePlaylistItemOpenPage', () => {
   it('reads the page from legacy notes when the item has no reference kind', () => {
     expect(resolvePlaylistItemOpenPage({ notes: base.notes })).toBe(12);
     expect(resolvePlaylistItemOpenPage({ referenceKind: null, notes: base.notes })).toBeNull();
+  });
+});
+
+describe('resolvePlaylistItemLastPage', () => {
+  it('vai para o fim do trecho, sem passar do fim da partitura', () => {
+    const pages = { ...base, referenceKind: 'page' as const, startPage: 4, endPage: 6 };
+    expect(resolvePlaylistItemLastPage(pages, 30)).toBe(6);
+    expect(resolvePlaylistItemLastPage(pages, 5)).toBe(5);
+    const lesson = { ...base, referenceKind: 'toc' as const, pieceFileTocEntryEndPage: 8 };
+    expect(resolvePlaylistItemLastPage(lesson, 30)).toBe(8);
+  });
+
+  it('sem fim informado, fica na página de abertura', () => {
+    expect(resolvePlaylistItemLastPage({ ...base, referenceKind: 'toc' }, 30)).toBe(3);
+  });
+
+  it('sem trecho, vai para a última página da partitura', () => {
+    expect(resolvePlaylistItemLastPage({ ...base, referenceKind: null }, 30)).toBe(30);
   });
 });

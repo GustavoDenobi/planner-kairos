@@ -17,6 +17,7 @@ import {
   pickDirectedAnnotationSetForLesson,
   playlistItemObservation,
   resolveAnnotationSetAudience,
+  resolvePlaylistItemLastPage,
   resolvePlaylistItemOpenPage,
 } from '@/domain/repertoire';
 
@@ -1156,8 +1157,6 @@ export function ReadingPlaylistReaderPage() {
 
     goToItem(nextIndex, {
 
-      page: 1,
-
       direction: 'next',
 
       sequential: true,
@@ -1198,7 +1197,10 @@ export function ReadingPlaylistReaderPage() {
 
     );
 
-    const lastPage = cached?.numPages ?? 1;
+    const lastPage = resolvePlaylistItemLastPage(
+      playlist.items[previousIndex],
+      cached?.numPages ?? 1,
+    );
 
 
 
@@ -1239,8 +1241,6 @@ export function ReadingPlaylistReaderPage() {
       if (nextIndex !== null) {
 
         goToItem(nextIndex, {
-
-          page: 1,
 
           direction: 'next',
 

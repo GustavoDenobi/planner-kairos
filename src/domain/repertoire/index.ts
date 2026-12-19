@@ -176,6 +176,7 @@ export {
   playlistItemObservation,
   playlistReferenceFromProgramUnit,
   programUnitFromPlaylistItem,
+  resolvePlaylistItemLastPage,
   resolvePlaylistItemOpenPage,
   snapshotSourceEventAudienceFromEvent,
   splitPlaylistItemNotes,

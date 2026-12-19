@@ -195,6 +195,30 @@ export function resolvePlaylistItemOpenPage(
   return null;
 }
 
+/**
+ * Página de entrada ao voltar do item seguinte: a última do trecho, ou a de
+ * abertura quando o fim dele não foi informado. Sem trecho, a última da partitura.
+ */
+export function resolvePlaylistItemLastPage(
+  item: PlaylistItemOpenPageSource & {
+    endPage?: number | null;
+    pieceFileTocEntryEndPage?: number | null;
+  },
+  numPages: number,
+): number {
+  const openPage = resolvePlaylistItemOpenPage(item);
+  if (openPage === null) {
+    return numPages;
+  }
+  const endPage =
+    item.referenceKind === 'page'
+      ? item.endPage
+      : item.referenceKind === 'toc'
+        ? item.pieceFileTocEntryEndPage
+        : null;
+  return Math.min(Math.max(openPage, positivePage(endPage) ?? openPage), numPages);
+}
+
 export function playlistItemObservation(item: {
   referenceKind?: ReadingPlaylistItemReferenceKind | null;
   notes?: string | null;
