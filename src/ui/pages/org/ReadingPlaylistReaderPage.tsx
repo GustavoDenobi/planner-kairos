@@ -38,7 +38,8 @@ import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { BackLink } from '@kairos/ui/BackButton';
 
 import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
-import { PdfViewer, PdfViewerPlaylistNav, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
+import { SetlistHeading, SetlistItemsButton, SetlistPosition } from '@kairos/reader/setlist';
+import { PdfViewer, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
 
 import { DirectedAnnotationSetModal } from '@/ui/features/repertoire/DirectedAnnotationSetModal';
@@ -104,7 +105,6 @@ import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { ReadingPlaylistItemsModal } from '@/ui/features/repertoire/ReadingPlaylistItemsModal';
-import { IconPlaylist } from '@kairos/ui/icons';
 
 import type { AssignmentWithDetails } from '@/domain/ensemble';
 
@@ -2690,20 +2690,11 @@ export function ReadingPlaylistReaderPage() {
 
       leadingActions={
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
+          <SetlistItemsButton
+            name={playlist.name}
             onClick={() => setPlaylistItemsOpen(true)}
-            aria-label="Itens do setlist"
-            title={playlist.name}
-            className="inline-flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
-          >
-            <IconPlaylist className="h-6 w-6 shrink-0" />
-            <span
-              className={`hidden max-w-[8rem] truncate ${lessonMode ? '2xl:inline-block' : 'sm:inline-block'}`}
-            >
-              {playlist.name}
-            </span>
-          </button>
+            compact={lessonMode}
+          />
           {lessonMode && lessonSession ? (
             <LessonAnnotationAudienceChip
               activeAudience={lessonSession.audience}
@@ -2723,12 +2714,11 @@ export function ReadingPlaylistReaderPage() {
               }}
             />
           ) : null}
-          <span
-            className={`hidden shrink-0 text-xs font-medium tabular-nums text-muted ${lessonMode ? 'xl:inline' : 'md:inline'}`}
-            aria-label={`Item ${itemIndex + 1} de ${playlist.items.length}`}
-          >
-            {itemIndex + 1} / {playlist.items.length}
-          </span>
+          <SetlistPosition
+            index={itemIndex}
+            total={playlist.items.length}
+            compact={lessonMode}
+          />
         </div>
       }
 
@@ -2749,17 +2739,7 @@ export function ReadingPlaylistReaderPage() {
 
       centerContent={
 
-        <PdfViewerPlaylistNav
-
-          playlist={playlistContext}
-
-          onPrevious={playlistContext.onPreviousItem}
-
-          onNext={playlistContext.onGoNextItem}
-
-          onTitleClick={() => setInfoModalOpen(true)}
-
-        />
+        <SetlistHeading setlist={playlistContext} />
 
       }
 

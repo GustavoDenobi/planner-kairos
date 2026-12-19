@@ -6,7 +6,7 @@ import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { IconScoreSheet } from '@kairos/ui/icons';
 import { practiceReaderPath } from '@/ui/features/practice/practice-routes';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
-import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
+import { distinctTitleParts } from '@kairos/ui/title-parts';
 
 type PracticeReferenceSummaryProps = {
   orgSlug: string;

@@ -39,7 +39,7 @@ import { IconPlus, IconScoreSheet, IconTrash } from '@kairos/ui/icons';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
-import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
+import { distinctTitleParts } from '@kairos/ui/title-parts';
 import { readingPlaylistErrorMessage } from '@/ui/features/repertoire/reading-playlist-labels';
 import {
   readingPlaylistReaderPath,

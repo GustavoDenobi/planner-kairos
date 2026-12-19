@@ -92,6 +92,12 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** How far the page still is from its place while its entry animation runs. */
+function slideOffsetX(content: HTMLElement): number {
+  const transform = content.parentElement && getComputedStyle(content.parentElement).transform;
+  return transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m41 : 0;
+}
+
 export function usePdfViewportGestures({
   viewportRef,
   contentRef,
@@ -212,7 +218,7 @@ export function usePdfViewportGestures({
     [viewportRef],
   );
 
-  /** Client position of the page's centre without its pan (scale keeps the centre fixed). */
+  /** Client position of the page's centre without its pan or entry slide (scale keeps the centre fixed). */
   const measureContentOrigin = useCallback((): Point | null => {
     const content = contentRef.current;
     if (!content) {
@@ -220,7 +226,7 @@ export function usePdfViewportGestures({
     }
     const rect = content.getBoundingClientRect();
     return {
-      x: rect.left + rect.width / 2 - panRef.current.x,
+      x: rect.left + rect.width / 2 - panRef.current.x - slideOffsetX(content),
       y: rect.top + rect.height / 2 - panRef.current.y,
     };
   }, [contentRef]);

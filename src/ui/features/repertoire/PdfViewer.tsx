@@ -15,8 +15,13 @@ import {
   useScoreNavigation,
 } from "@kairos/reader/navigation";
 import {
-  isNextPageKey,
-  isPrevPageKey,
+  continueSetlist,
+  handleSetlistKey,
+  SetlistFullscreenHeader,
+  SetlistNextButton,
+  type SetlistNavigation,
+} from "@kairos/reader/setlist";
+import {
   readerIconButtonClass,
   readerMoreOptionClass,
   ScoreReader,
@@ -41,10 +46,8 @@ import {
 import { useLoadingBar } from "@kairos/ui/useLoadingBar";
 import { BackButton } from "@kairos/ui/BackButton";
 import {
-  IconChevronRight,
   IconLock,
   IconMusic,
-  IconPlaylist,
 } from "@kairos/ui/icons";
 import { MarkdownContent } from "@kairos/ui/MarkdownContent";
 import { AnnotationLayerVisibilityDropdown } from "@kairos/reader/ui";
@@ -78,7 +81,6 @@ import {
   type TransposePartOption,
 } from "@kairos/tools/TranspositionModal";
 import { TunerBar } from "@kairos/tools/TunerBar";
-import { ReaderScoreHeading } from "@/ui/features/repertoire/ReaderScoreHeading";
 import { toTocSuggestionResult } from "@/ui/features/repertoire/toc-suggestion";
 import {
   useReaderAnnotationLayers,
@@ -98,55 +100,6 @@ const renderNoteBody = (body: string) => (
 );
 
 export type { DirectedSetOption, SectionLeadOption };
-
-export type PdfViewerPlaylistContext = {
-  name: string;
-  onOpenItems?: () => void;
-  pieceTitle: string;
-  partLabel: string | null;
-  fileTitle: string;
-  segment: string | null;
-  observation: string | null;
-  currentIndex: number;
-  totalItems: number;
-  canGoPrevious: boolean;
-  canGoNext: boolean;
-  onPreviousItem: () => void;
-  onGoNextItem: () => void;
-  onContinueToPreviousItem: () => void;
-  onContinueToNextItem: () => void;
-  onTitleClick?: () => void;
-};
-
-type PdfViewerPlaylistNavProps = {
-  playlist: PdfViewerPlaylistContext;
-  onPrevious: () => void;
-  onNext: () => void;
-  onTitleClick?: () => void;
-};
-
-export function PdfViewerPlaylistNav({
-  playlist,
-  onPrevious,
-  onNext,
-  onTitleClick,
-}: PdfViewerPlaylistNavProps) {
-  return (
-    <ReaderScoreHeading
-      pieceTitle={playlist.pieceTitle}
-      partLabel={playlist.partLabel}
-      segment={playlist.segment}
-      observation={playlist.observation}
-      onTitleClick={onTitleClick ?? playlist.onTitleClick}
-      playlistNav={{
-        canGoPrevious: playlist.canGoPrevious,
-        canGoNext: playlist.canGoNext,
-        onPrevious,
-        onNext,
-      }}
-    />
-  );
-}
 
 type PdfViewerProps = {
   url: string;
@@ -169,7 +122,7 @@ type PdfViewerProps = {
   onManageDirectedSet?: (context?: {
     activeDirectedSetId?: string | null;
   }) => void;
-  playlist?: PdfViewerPlaylistContext;
+  playlist?: SetlistNavigation;
   initialPage?: number;
   /** Abre o editor de sumário assim que o leitor carrega (ex.: vindo da aba Liberações). */
   initialTocEditorOpen?: boolean;
@@ -438,13 +391,7 @@ export function PdfViewer({
     onFullscreenChange,
     onAnnotatingChange,
     onBeforeAnnotating: toolPanels.closePracticePanels,
-    onPastEdge: (direction) => {
-      if (direction === "next" && playlist?.canGoNext) {
-        playlist.onContinueToNextItem();
-      } else if (direction === "prev" && playlist?.canGoPrevious) {
-        playlist.onContinueToPreviousItem();
-      }
-    },
+    onPastEdge: (direction) => continueSetlist(playlist, direction),
     onKeyDown: handleReaderKey,
   });
   const {
@@ -557,20 +504,6 @@ export function PdfViewer({
     });
   }, [onManageDirectedSet, activeEditLayerValue]);
 
-  const goToPreviousItem = useCallback(() => {
-    if (isAnnotating || !playlist?.canGoPrevious) {
-      return;
-    }
-    playlist.onPreviousItem();
-  }, [isAnnotating, playlist]);
-
-  const goToNextItem = useCallback(() => {
-    if (isAnnotating || !playlist?.canGoNext) {
-      return;
-    }
-    playlist.onGoNextItem();
-  }, [isAnnotating, playlist]);
-
   function handleReaderKey(event: KeyboardEvent): boolean {
     if (scoreNavigation.handleKey(event, reader)) {
       return true;
@@ -586,52 +519,19 @@ export function PdfViewer({
       handlePrint();
       return true;
     }
-    if (playlist && event.shiftKey) {
-      if (isNextPageKey(event.key)) {
-        goToNextItem();
-        return true;
-      }
-      if (isPrevPageKey(event.key)) {
-        goToPreviousItem();
-        return true;
-      }
+    if (handleSetlistKey(event, playlist, isAnnotating)) {
+      return true;
     }
     return false;
   }
 
   const header =
     playlist && isFullscreen ? (
-      <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
-        {readerCloseTo ? (
-          <BackButton fallbackTo={readerCloseTo} variant="close" />
-        ) : null}
-        {playlist.onOpenItems ? (
-          <button
-            type="button"
-            onClick={playlist.onOpenItems}
-            aria-label="Itens do setlist"
-            className="inline-flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
-          >
-            <IconPlaylist className="h-6 w-6 shrink-0" />
-            <span className="hidden max-w-[8rem] truncate sm:inline-block">
-              {playlist.name}
-            </span>
-          </button>
-        ) : null}
-        <span
-          className="hidden shrink-0 text-xs font-medium tabular-nums text-muted md:inline"
-          aria-label={`Item ${playlist.currentIndex + 1} de ${playlist.totalItems}`}
-        >
-          {playlist.currentIndex + 1} / {playlist.totalItems}
-        </span>
-        <div className="min-w-0 flex-1">
-          <PdfViewerPlaylistNav
-            playlist={playlist}
-            onPrevious={goToPreviousItem}
-            onNext={goToNextItem}
-          />
-        </div>
-      </div>
+      <SetlistFullscreenHeader
+        setlist={playlist}
+        closeTo={readerCloseTo}
+        isAnnotating={isAnnotating}
+      />
     ) : isFullscreen && (fullscreenHeading || readerCloseTo) ? (
       <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
         {readerCloseTo ? (
@@ -770,20 +670,7 @@ export function PdfViewer({
             ) : null,
           pageOverlay: renderPageOverlay,
           lockedPage: <LockedPagePlaceholder inverted={inverted} />,
-          afterPages:
-            playlist?.canGoNext && !isAnnotating ? (
-              <div className="flex w-full shrink-0 justify-center px-4 pb-24 pt-6">
-                <button
-                  type="button"
-                  onClick={goToNextItem}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-semibold text-white shadow-md hover:opacity-90"
-                >
-                  Próxima obra ({playlist.currentIndex + 2} de{" "}
-                  {playlist.totalItems})
-                  <IconChevronRight className="h-5 w-5" aria-hidden />
-                </button>
-              </div>
-            ) : null,
+          afterPages: <SetlistNextButton setlist={playlist} reader={reader} />,
         }}
       >
         <ScoreNavigationPanels

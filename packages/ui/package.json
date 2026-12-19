@@ -37,6 +37,7 @@
     "./UiScaleProvider": "./src/theme/UiScaleProvider.tsx",
     "./UiScaleToggle": "./src/components/UiScaleToggle.tsx",
     "./VisualViewportSync": "./src/theme/VisualViewportSync.tsx",
+    "./title-parts": "./src/lib/title-parts.ts",
     "./category-color": "./src/lib/category-color.ts",
     "./download-url": "./src/lib/download-url.ts",
     "./filter-parts": "./src/lib/filter-parts.ts",

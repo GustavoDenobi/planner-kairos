@@ -120,6 +120,21 @@ describe("ScoreReader", () => {
     expect(onPastEdge).toHaveBeenCalledWith("next");
   });
 
+  it("com um trecho, a virada sai pelas bordas dele, mas só na navegação lateral", async () => {
+    const onPastEdge = vi.fn();
+    const pageRange = { start: 1, end: 1 };
+    await renderReader({ onPastEdge, pageRange });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(page()).toBe("1");
+    expect(onPastEdge).toHaveBeenCalledWith("next");
+    cleanup();
+
+    // Sem outro item para onde ir, o trecho não prende o leitor.
+    await renderReader({ pageRange });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(page()).toBe("2");
+  });
+
   it("não sai do documento enquanto o app usa o toque na página", async () => {
     const onPastEdge = vi.fn();
     await renderReader({ onPastEdge, interactionLocked: true });

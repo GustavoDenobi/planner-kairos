@@ -109,7 +109,12 @@ export type UseScoreReaderOptions<T extends ScoreAnnotation, C> = {
   onAnnotatingChange?: (isAnnotating: boolean) => void;
   /** Antes de entrar na anotação (ex.: fechar ferramentas abertas). */
   onBeforeAnnotating?: () => void;
-  /** Passou da primeira ou da última página na navegação lateral. */
+  /**
+   * Trecho em que a leitura anda; com `onPastEdge`, a virada lateral para nas
+   * bordas dele. As outras páginas continuam acessíveis pela barra de páginas.
+   */
+  pageRange?: { start: number; end: number | null } | null;
+  /** Passou da primeira ou da última página (do trecho, se houver) na navegação lateral. */
   onPastEdge?: (direction: "next" | "prev") => void;
   /** Atalhos de teclado do app; devolva true quando tratar a tecla. */
   onKeyDown?: (event: KeyboardEvent) => boolean;
@@ -145,6 +150,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   onFullscreenChange,
   onAnnotatingChange,
   onBeforeAnnotating,
+  pageRange = null,
   onPastEdge,
   onKeyDown,
 }: UseScoreReaderOptions<T, C>) {
@@ -537,24 +543,28 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
 
   const onPastEdgeRef = useRef(onPastEdge);
   onPastEdgeRef.current = onPastEdge;
+  const rangeStart = pageRange?.start ?? null;
+  const rangeEnd = pageRange?.end ?? null;
   const turnPage = useCallback(
     (direction: "next" | "prev") => {
       if (isAnnotating) {
         return;
       }
+      const canLeave =
+        navigation === "horizontal" &&
+        !interactionLocked &&
+        Boolean(onPastEdgeRef.current);
       const atEdge =
-        direction === "next" ? currentPage >= numPages : currentPage <= 1;
+        direction === "next"
+          ? currentPage >= numPages || (canLeave && currentPage === rangeEnd)
+          : currentPage <= 1 || (canLeave && currentPage === rangeStart);
       if (!atEdge) {
         stepPage(direction);
         return;
       }
-      if (
-        navigation === "horizontal" &&
-        !interactionLocked &&
-        onPastEdgeRef.current
-      ) {
+      if (canLeave) {
         flush();
-        onPastEdgeRef.current(direction);
+        onPastEdgeRef.current?.(direction);
       }
     },
     [
@@ -564,6 +574,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       isAnnotating,
       navigation,
       numPages,
+      rangeEnd,
+      rangeStart,
       stepPage,
     ],
   );

@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight } from '@kairos/ui/icons';
-import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
+import { distinctTitleParts } from '@kairos/ui/title-parts';
 
 export type ReaderScorePlaylistNav = {
   canGoPrevious: boolean;

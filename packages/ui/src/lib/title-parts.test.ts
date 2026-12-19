@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
+import { distinctTitleParts } from './title-parts';
 
 describe('distinctTitleParts', () => {
   it('fica só com o título do arquivo quando ele começa com o da obra', () => {

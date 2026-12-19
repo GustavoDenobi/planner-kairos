@@ -39,7 +39,7 @@ import { loadPieceViewerAudioContext } from '@/ui/features/repertoire/piece-view
 import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-piece-access-for-viewer';
 import type { PieceDetail, PieceFileOpenFailure } from '@/domain/repertoire';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
-import { ReaderScoreHeading } from '@/ui/features/repertoire/ReaderScoreHeading';
+import { ReaderScoreHeading } from '@kairos/reader/setlist';
 import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
 import type { AssignmentWithDetails, GroupFileAccessSettings } from '@/domain/ensemble';
 

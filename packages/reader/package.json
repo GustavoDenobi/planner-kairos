@@ -13,6 +13,7 @@
     "./navigation": "./src/navigation/index.ts",
     "./render": "./src/render/index.ts",
     "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts",
+    "./setlist": "./src/setlist/index.ts",
     "./ui": "./src/ui/index.ts",
     "./ui/color-mode": "./src/ui/pdf-color-mode.ts",
     "./ui/load-progress": "./src/ui/load-progress.ts",
