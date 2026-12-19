@@ -5,6 +5,7 @@ import { createSqlJsDatabase } from '../platform/sqljs-database';
 import type { FileStorage } from './file-storage';
 import { createLibrary, type Library } from './library';
 import { migrate } from './migrations';
+import { WHOLE_SCORE } from './setlists';
 import type { AnnotationInput, ImportTarget } from './repertoire';
 import type { SqlDatabase } from './sql-database';
 
@@ -197,6 +198,55 @@ describe('sumário e atalhos', () => {
     await repertoire.removePiece(pieceId);
     expect(await navigation.toc.list(fileId)).toEqual([]);
     expect(await navigation.shortcuts.list(fileId)).toEqual([]);
+  });
+});
+
+describe('setlists', () => {
+  it('acompanha o sumário, guarda a ordem e perde os itens de obras excluídas', async () => {
+    const { navigation, repertoire, setlists } = library;
+    const { fileId: book } = await importOne('Método.pdf', newPiece('Método'));
+    const { pieceId: sonata, fileId: sonataFile } = await importOne('Sonata.pdf', newPiece('Sonata'));
+    const [first, second] = [
+      await navigation.toc.create(book, { label: 'Lição 1', targetPageNumber: 3 }),
+      await navigation.toc.create(book, { label: 'Lição 2', targetPageNumber: 6 }),
+    ];
+
+    const id = await setlists.create(' Recital ');
+    const lesson = { ...WHOLE_SCORE, tocEntryId: first.id, label: first.label, startPage: 3 };
+    await setlists.addItem(id, book, lesson);
+    await setlists.addItem(id, sonataFile, WHOLE_SCORE);
+    expect(await setlists.list()).toEqual([{ id, name: 'Recital', itemCount: 2 }]);
+
+    const item = async () => (await setlists.get(id))!.items.find(({ fileId }) => fileId === book)!;
+    // Vai até a página anterior à próxima lição; com posição marcada, até a mesma página.
+    expect(await item()).toMatchObject({ segment: 'Lição 1', startPage: 3, endPage: 5 });
+    await navigation.toc.update(second.id, { targetY: 0.5 });
+    expect(await item()).toMatchObject({ endPage: 6 });
+    await navigation.toc.update(second.id, { targetPageNumber: 3 });
+    expect(await item()).toMatchObject({ startPage: 3, endPage: 3 });
+    await navigation.toc.update(first.id, { label: 'Estudo 1', targetPageNumber: 4, endPageNumber: 4 });
+    expect(await item()).toMatchObject({ segment: 'Estudo 1', startPage: 4, endPage: 4 });
+    await navigation.toc.remove(first.id);
+    expect(await item()).toMatchObject({ tocEntryId: null, segment: 'Lição 1', startPage: 3 });
+
+    const { items } = (await setlists.get(id))!;
+    await setlists.reorderItems(items.map((entry) => entry.id).reverse());
+    await setlists.updateItem(items[0]!.id, {
+      ...WHOLE_SCORE,
+      startPage: 2,
+      endPage: 4,
+      notes: ' Com repetição ',
+    });
+    expect((await setlists.get(id))!.items).toMatchObject([
+      { pieceTitle: 'Sonata', startPage: null, endPage: null },
+      { pieceTitle: 'Método', segment: null, startPage: 2, endPage: 4, notes: 'Com repetição' },
+    ]);
+
+    await repertoire.removePiece(sonata);
+    expect((await setlists.get(id))!.items.map(({ pieceTitle }) => pieceTitle)).toEqual(['Método']);
+    await setlists.remove(id);
+    expect(await setlists.list()).toEqual([]);
+    expect(await setlists.get(id)).toBeNull();
   });
 });
 

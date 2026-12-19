@@ -82,8 +82,10 @@ export function FileEditModal({ file, onClose, onChanged }: FileEditModalProps) 
         message={
           <span>
             Excluir <strong>{file.title}</strong>
-            {isScoreFile(file) ? ' com suas anotações, sumário e atalhos' : ''}? O arquivo original, fora do app, não é
-            apagado.
+            {isScoreFile(file)
+              ? ' com suas anotações, sumário e atalhos? A partitura também sai dos setlists.'
+              : '?'}{' '}
+            O arquivo original, fora do app, não é apagado.
           </span>
         }
         confirmLabel="Excluir"

@@ -2,9 +2,11 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-rou
 import { CategoriesPage } from '../pages/CategoriesPage';
 import { PiecePage } from '../pages/PiecePage';
 import { RepertoirePage } from '../pages/RepertoirePage';
+import { SetlistPage } from '../pages/SetlistPage';
 import { SetlistsPage } from '../pages/SetlistsPage';
 import { ToolsPage } from '../pages/ToolsPage';
 import { ScorePage } from '../reader/ScorePage';
+import { SetlistReaderPage } from '../reader/SetlistReaderPage';
 import { AppLayout } from './AppLayout';
 import { ImportProvider } from './ImportProvider';
 import { useAndroidBackButton } from './useAndroidBackButton';
@@ -29,10 +31,12 @@ const router = createBrowserRouter([
           { path: '/repertorio/categorias', element: <CategoriesPage /> },
           { path: '/repertorio/:pieceId', element: <PiecePage /> },
           { path: '/setlist', element: <SetlistsPage /> },
+          { path: '/setlist/:setlistId', element: <SetlistPage /> },
           { path: '/ferramentas', element: <ToolsPage /> },
         ],
       },
       { path: '/partitura/:fileId', element: <ScorePage /> },
+      { path: '/setlist/:setlistId/leitor/:position', element: <SetlistReaderPage /> },
       { path: '*', element: <Navigate to="/repertorio" replace /> },
     ],
   },

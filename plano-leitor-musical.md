@@ -15,7 +15,7 @@ src/                  Planner (fica onde está)
 packages/reader/      leitor, com sumário e atalhos (pronto)
 packages/ui/          pronto: tema, ícones, Modal, Tabs, Toast, lista ordenável, barras de navegação, moldura do leitor
 packages/tools/       pronto: metrônomo, afinador, gravador, cronômetro
-apps/leitor/          o app, com projeto Android próprio (fases 2 a 4 prontas)
+apps/leitor/          o app, com projeto Android próprio (fases 2 a 5 prontas)
 ```
 
 O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho agora.
@@ -25,7 +25,7 @@ O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho ag
 | Aba | Conteúdo | Origem |
 | --- | --- | --- |
 | Repertório | Obras com título, compositor, categoria e arquivos (PDF e áudio); busca e filtros | Visual do Planner, tela nova |
-| Setlist | Criar, ordenar e tocar em sequência | Visual do Planner, tela nova |
+| Setlist | Criar, ordenar e tocar em sequência | Visual do Planner, tela nova; cabeçalho e lista de itens do leitor em `packages/reader` |
 | Ferramentas | Metrônomo, afinador, gravador, cronômetro | Compartilhado |
 | Leitor | Partitura, anotações, sumário, atalhos, ferramentas na barra | Compartilhado |
 

@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { ScoreDraftBase } from '@kairos/reader/annotations';
 import type { ScoreAnnotation } from '@kairos/reader/format';
 import {
@@ -6,6 +15,13 @@ import {
   ScoreNavigationPanels,
   ScoreShortcutsButton,
 } from '@kairos/reader/navigation';
+import {
+  continueSetlist,
+  handleSetlistKey,
+  SetlistFullscreenHeader,
+  SetlistNextButton,
+  type SetlistNavigation,
+} from '@kairos/reader/setlist';
 import {
   AnnotationLayerVisibilityDropdown,
   readerIconButtonClass,
@@ -32,7 +48,7 @@ import { annotationToolPreferences, readerPreferences } from '../app/preferences
 import { useFileShare } from '../app/useFileShare';
 import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
 import type { AnnotationInput } from '../data/repertoire';
-import type { ScoreContent } from './ScorePage';
+import type { ScoreContent } from './load-score';
 import { useScoreAnnotations } from './useScoreAnnotations';
 import { useScoreAudio } from './useScoreAudio';
 import { useStoredNavigation } from './useStoredNavigation';
@@ -53,13 +69,27 @@ const canErase = () => true;
 /** Gravar no aparelho é barato; assim quase nada se perde se o app for encerrado. */
 const AUTO_SAVE_DELAY_MS = 800;
 
+/** O item de um setlist que esta partitura é. */
+export type SetlistPlayback = {
+  navigation: SetlistNavigation;
+  pdf: PDFDocumentProxy;
+  initialPage: number;
+  entryDirection?: 'next' | 'prev';
+  pageRange: { start: number; end: number | null } | null;
+  /** A tela cheia continua de uma obra para a outra. */
+  fullscreenRef: MutableRefObject<boolean>;
+  /** Grava as anotações pendentes antes de trocar de obra. */
+  flushRef: MutableRefObject<() => void>;
+};
+
 type ScoreViewProps = {
   url: string;
   content: ScoreContent;
+  setlist?: SetlistPlayback;
 };
 
 /** Leitor do app: o `ScoreReader` compartilhado com as ferramentas de estudo em volta. */
-export function ScoreView({ url, content }: ScoreViewProps) {
+export function ScoreView({ url, content, setlist }: ScoreViewProps) {
   const { score } = content;
   const { repertoire } = useLibrary();
   const closeTo = useContext(ReaderCloseContext);
@@ -89,6 +119,11 @@ export function ScoreView({ url, content }: ScoreViewProps) {
 
   const reader = useScoreReader<ScoreAnnotation, AnnotationInput>({
     url,
+    preloadedPdf: setlist?.pdf,
+    initialPage: setlist?.initialPage,
+    entryDirection: setlist?.entryDirection,
+    pageRange: setlist?.pageRange,
+    initialFullscreen: setlist?.fullscreenRef.current,
     annotations,
     canAnnotate: true,
     store,
@@ -102,12 +137,35 @@ export function ScoreView({ url, content }: ScoreViewProps) {
     toolPreferences: annotationToolPreferences,
     interactionLocked: navigation.isPicking,
     onBeforeAnnotating: toolPanels.closePracticePanels,
-    onKeyDown: (event): boolean => navigation.handleKey(event, reader),
+    onFullscreenChange: (fullscreen) => {
+      if (setlist) {
+        setlist.fullscreenRef.current = fullscreen;
+      }
+    },
+    onPastEdge: setlist
+      ? (direction) => continueSetlist(setlist.navigation, direction)
+      : undefined,
+    onKeyDown: (event): boolean =>
+      handleSetlistKey(event, setlist?.navigation, reader.isAnnotating) ||
+      navigation.handleKey(event, reader),
   });
   const { currentPage, isAnnotating, pdf, flush, enterAnnotationMode } = reader;
   const { currentPageRef } = reader.viewport;
   closeToolbarPanelRef.current = () => reader.setToolbarPanel(null);
   useLoadingBar('pdf', reader.loading || sharing);
+
+  const setlistFlushRef = setlist?.flushRef;
+  useEffect(() => {
+    if (!setlistFlushRef) {
+      return;
+    }
+    setlistFlushRef.current = flush;
+    return () => {
+      if (setlistFlushRef.current === flush) {
+        setlistFlushRef.current = () => {};
+      }
+    };
+  }, [flush, setlistFlushRef]);
 
   // O sistema pode encerrar o app a qualquer momento depois de ir para o segundo plano.
   useEffect(() => {
@@ -185,8 +243,15 @@ export function ScoreView({ url, content }: ScoreViewProps) {
               pageNumber={pageNumber}
             />
           ),
+          afterPages: <SetlistNextButton setlist={setlist?.navigation} reader={reader} />,
           header:
-            reader.isFullscreen && closeTo ? (
+            reader.isFullscreen && setlist ? (
+              <SetlistFullscreenHeader
+                setlist={setlist.navigation}
+                closeTo={closeTo}
+                isAnnotating={isAnnotating}
+              />
+            ) : reader.isFullscreen && closeTo ? (
               <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
                 <BackButton fallbackTo={closeTo} variant="close" />
                 <p className="min-w-0 flex-1 truncate text-center font-medium text-text">

@@ -5,6 +5,7 @@ import { migrate } from './migrations';
 import { createRecordingStore } from './recordings';
 import { createRepertoire } from './repertoire';
 import { createScoreNavigation } from './score-navigation';
+import { createSetlists } from './setlists';
 import type { SqlDatabase } from './sql-database';
 
 export function createLibrary(db: SqlDatabase, files: FileStorage) {
@@ -12,6 +13,7 @@ export function createLibrary(db: SqlDatabase, files: FileStorage) {
     repertoire: createRepertoire(db, files),
     navigation: createScoreNavigation(db),
     categories: createCategories(db),
+    setlists: createSetlists(db),
     recordings: createRecordingStore(db, files),
   };
 }

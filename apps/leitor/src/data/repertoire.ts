@@ -112,7 +112,12 @@ function cleanInfo(info: PieceInfo): PieceInfo {
 }
 
 /** O que pertence a um arquivo e sai junto com ele. */
-const FILE_CONTENT_TABLES = ['annotations', 'toc_entries', 'navigation_shortcuts'];
+const FILE_CONTENT_TABLES = [
+  'annotations',
+  'toc_entries',
+  'navigation_shortcuts',
+  'setlist_items',
+];
 
 const PIECE_FILE_COLUMNS =
   'id, title, mime_type AS mimeType, byte_size AS byteSize, storage_path AS storagePath';

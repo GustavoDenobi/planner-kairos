@@ -120,6 +120,31 @@ const MIGRATIONS: string[][] = [
     )`,
     'CREATE INDEX navigation_shortcuts_file ON navigation_shortcuts (piece_file_id)',
   ],
+  [
+    `CREATE TABLE setlists (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+    `CREATE TABLE setlist_items (
+      id TEXT PRIMARY KEY NOT NULL,
+      setlist_id TEXT NOT NULL,
+      piece_file_id TEXT NOT NULL,
+      toc_entry_id TEXT,
+      label TEXT,
+      start_page INTEGER,
+      end_page INTEGER,
+      notes TEXT,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+    'CREATE INDEX setlist_items_setlist ON setlist_items (setlist_id)',
+    'CREATE INDEX setlist_items_file ON setlist_items (piece_file_id)',
+  ],
 ];
 
 export async function migrate(

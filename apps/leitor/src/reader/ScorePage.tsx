@@ -1,19 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import type { ScoreAnnotation, ScoreShortcut, ScoreTocEntry } from '@kairos/reader/format';
 import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 import { useLibrary } from '../app/library-context';
-import { isScoreFile, type PieceFile, type Score } from '../data/repertoire';
+import { loadScore, type ScoreContent } from './load-score';
 import { ScoreView } from './ScoreView';
-
-/** Tudo o que o leitor precisa para abrir uma partitura. */
-export type ScoreContent = {
-  score: Score;
-  annotations: ScoreAnnotation[];
-  tocEntries: ScoreTocEntry[];
-  shortcuts: ScoreShortcut[];
-  audios: PieceFile[];
-};
 
 type LoadState =
   | { status: 'loading' | 'failed' }
@@ -21,7 +11,7 @@ type LoadState =
 
 export function ScorePage() {
   const { fileId = '' } = useParams();
-  const { repertoire, navigation } = useLibrary();
+  const library = useLibrary();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -30,25 +20,10 @@ export function ScorePage() {
     setState({ status: 'loading' });
 
     async function load() {
-      const score = await repertoire.getScore(fileId);
-      if (!score) {
-        throw new Error('score_not_found');
-      }
-      const [pdf, annotations, tocEntries, shortcuts, piece] = await Promise.all([
-        repertoire.readFile(score),
-        repertoire.listAnnotations(fileId),
-        navigation.toc.list(fileId),
-        navigation.shortcuts.list(fileId),
-        repertoire.getPiece(score.pieceId),
-      ]);
-      const audios = piece?.files.filter((file) => !isScoreFile(file)) ?? [];
+      const { pdf, content } = await loadScore(library, fileId);
       if (!cancelled) {
         url = URL.createObjectURL(pdf);
-        setState({
-          status: 'ready',
-          url,
-          content: { score, annotations, tocEntries, shortcuts, audios },
-        });
+        setState({ status: 'ready', url, content });
       }
     }
 
@@ -65,7 +40,7 @@ export function ScorePage() {
         URL.revokeObjectURL(url);
       }
     };
-  }, [fileId, navigation, repertoire]);
+  }, [fileId, library]);
 
   const score = state.status === 'ready' ? state.content.score : null;
 
