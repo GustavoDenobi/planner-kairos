@@ -5,7 +5,7 @@ import { createSqlJsDatabase } from '../platform/sqljs-database';
 import type { FileStorage } from './file-storage';
 import { createLibrary, type Library } from './library';
 import { migrate } from './migrations';
-import type { AnnotationInput } from './repertoire';
+import type { AnnotationInput, ImportTarget } from './repertoire';
 import type { SqlDatabase } from './sql-database';
 
 let db: SqlDatabase;
@@ -46,8 +46,12 @@ beforeEach(async () => {
   library = createLibrary(db, files);
 });
 
-async function importOne(name = 'Sonata.pdf') {
-  const result = await library.repertoire.importPdf(pdf(name));
+const newPiece = (title: string): ImportTarget => ({
+  newPiece: { title, composer: null, categoryId: null },
+});
+
+async function importOne(name = 'Sonata.pdf', target = newPiece(name)) {
+  const result = await library.repertoire.importFile(pdf(name), target);
   if (!result.ok) {
     throw new Error(result.reason);
   }
@@ -70,22 +74,25 @@ describe('migrate', () => {
 });
 
 describe('repertório', () => {
-  it('importa o PDF, lista em ordem alfabética e devolve o mesmo conteúdo', async () => {
-    const aria = await importOne('Ária_da  capo.PDF');
-    await importOne('Zarabanda.pdf');
-    await importOne('Bolero.pdf');
-
-    const pieces = await library.repertoire.listPieces();
-    expect(pieces.map((piece) => piece.title)).toEqual(['Ária da capo', 'Bolero', 'Zarabanda']);
+  it('importa o PDF e devolve o mesmo conteúdo', async () => {
+    const aria = await importOne('Ária_da  capo.PDF', newPiece('  Ária da capo '));
 
     const score = await library.repertoire.getScore(aria.fileId);
-    expect(score).toMatchObject({ title: 'Ária da capo', pieceId: aria.pieceId });
-    expect(await (await library.repertoire.readScore(score!)).text()).toBe('%PDF-1.7 conteúdo');
+    expect(score).toMatchObject({
+      title: 'Ária da capo',
+      fileTitle: 'Ária da capo',
+      fileCount: 1,
+      pieceId: aria.pieceId,
+    });
+    expect(await (await library.repertoire.readFile(score!)).text()).toBe('%PDF-1.7 conteúdo');
   });
 
-  it('recusa o que não é PDF, mesmo com a extensão certa', async () => {
-    const result = await library.repertoire.importPdf(pdf('foto.pdf', 'isto é outra coisa'));
-    expect(result).toEqual({ ok: false, fileName: 'foto.pdf', reason: 'not-pdf' });
+  it('recusa o que não é PDF nem áudio, mesmo com a extensão de PDF', async () => {
+    const result = await library.repertoire.importFile(
+      pdf('foto.pdf', 'isto é outra coisa'),
+      newPiece('Foto'),
+    );
+    expect(result).toEqual({ ok: false, fileName: 'foto.pdf', reason: 'unsupported' });
     expect(stored.size).toBe(0);
   });
 
@@ -94,7 +101,7 @@ describe('repertório', () => {
       stored.set(path, data);
       throw new Error('sem espaço');
     };
-    const result = await library.repertoire.importPdf(pdf('Sonata.pdf'));
+    const result = await library.repertoire.importFile(pdf('Sonata.pdf'), newPiece('Sonata'));
     expect(result).toMatchObject({ ok: false, reason: 'storage' });
     expect(await library.repertoire.listPieces()).toEqual([]);
     expect(stored.size).toBe(0);
@@ -110,6 +117,69 @@ describe('repertório', () => {
     expect(await library.repertoire.listAnnotations(fileId)).toEqual([]);
     expect(stored.size).toBe(0);
     expect(await db.query('SELECT id FROM pieces WHERE deleted_at IS NOT NULL')).toHaveLength(1);
+  });
+});
+
+describe('arquivos da obra', () => {
+  it('reúne partituras e áudios, reordena, renomeia e exclui um sem afetar os outros', async () => {
+    const { repertoire } = library;
+    const { pieceId, fileId: first } = await importOne('Violino I.pdf', newPiece('Sinfonia'));
+    const audio = await repertoire.importFile(new File(['som'], 'Ensaio.MP3'), { pieceId });
+    const { fileId: second } = await importOne('Op. 27.pdf', { pieceId });
+    if (!audio.ok) {
+      throw new Error(audio.reason);
+    }
+
+    const piece = await repertoire.getPiece(pieceId);
+    expect(piece?.files.map(({ title, mimeType }) => [title, mimeType])).toEqual([
+      ['Violino I', 'application/pdf'],
+      ['Ensaio', 'audio/mpeg'],
+      ['Op. 27', 'application/pdf'],
+    ]);
+
+    await repertoire.reorderFiles([audio.fileId, second, first]);
+    await repertoire.renameFile(second, ' Violino II ');
+    // O atalho da lista abre a primeira partitura, não o áudio.
+    expect((await repertoire.listPieces())[0]).toMatchObject({ scoreFileId: second });
+
+    await repertoire.createAnnotations(first, [stroke]);
+    await repertoire.removeFile(piece!.files[0]!);
+    expect((await repertoire.getPiece(pieceId))?.files.map(({ title }) => title)).toEqual([
+      'Ensaio',
+      'Violino II',
+    ]);
+    expect(await repertoire.listAnnotations(first)).toEqual([]);
+    expect(stored.size).toBe(2);
+  });
+});
+
+describe('categorias', () => {
+  it('não repete nome e, ao excluir, mantém as obras sem categoria', async () => {
+    const { categories, repertoire } = library;
+    const saved = await categories.save({ name: ' Coral ', color: '160' });
+    await categories.save({ name: 'Solo', color: '20' });
+    if (!saved.ok) {
+      throw new Error(saved.reason);
+    }
+    expect(await categories.save({ name: 'córal', color: '1' })).toEqual({
+      ok: false,
+      reason: 'duplicate-name',
+    });
+    expect(await categories.save({ name: 'Corais', color: '161' }, saved.id)).toMatchObject({
+      ok: true,
+    });
+    await categories.reorder((await categories.list()).map(({ id }) => id).reverse());
+    expect((await categories.list()).map(({ name }) => name)).toEqual(['Solo', 'Corais']);
+
+    const { pieceId } = await importOne();
+    await repertoire.updatePiece(pieceId, { title: 'Moteto', composer: ' ', categoryId: saved.id });
+    expect(await repertoire.getPiece(pieceId)).toMatchObject({
+      title: 'Moteto',
+      composer: null,
+      categoryId: saved.id,
+    });
+    await categories.remove(saved.id);
+    expect(await repertoire.getPiece(pieceId)).toMatchObject({ categoryId: null });
   });
 });
 

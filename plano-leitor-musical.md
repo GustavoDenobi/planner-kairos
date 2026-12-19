@@ -15,7 +15,7 @@ src/                  Planner (fica onde está)
 packages/reader/      leitor (pronto); recebe sumário e atalhos
 packages/ui/          pronto: tema, ícones, Modal, Tabs, Toast, lista ordenável, barras de navegação, moldura do leitor
 packages/tools/       pronto: metrônomo, afinador, gravador, cronômetro
-apps/leitor/          o app, com projeto Android próprio (fase 2 pronta)
+apps/leitor/          o app, com projeto Android próprio (fases 2 e 3 prontas)
 ```
 
 O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho agora.

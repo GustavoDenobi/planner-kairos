@@ -74,6 +74,19 @@ const MIGRATIONS: string[][] = [
       PRIMARY KEY (draft_id, seq)
     )`,
   ],
+  [
+    `CREATE TABLE categories (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      color TEXT NOT NULL,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+    'ALTER TABLE pieces ADD COLUMN category_id TEXT',
+    'ALTER TABLE piece_files ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0',
+  ],
 ];
 
 export async function migrate(

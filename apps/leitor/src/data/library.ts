@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { createCategories } from './categories';
 import type { FileStorage } from './file-storage';
 import { migrate } from './migrations';
 import { createRecordingStore } from './recordings';
@@ -6,7 +7,11 @@ import { createRepertoire } from './repertoire';
 import type { SqlDatabase } from './sql-database';
 
 export function createLibrary(db: SqlDatabase, files: FileStorage) {
-  return { repertoire: createRepertoire(db, files), recordings: createRecordingStore(db, files) };
+  return {
+    repertoire: createRepertoire(db, files),
+    categories: createCategories(db),
+    recordings: createRecordingStore(db, files),
+  };
 }
 
 export type Library = ReturnType<typeof createLibrary>;

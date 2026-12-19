@@ -26,7 +26,7 @@ export function ScorePage() {
         throw new Error('score_not_found');
       }
       const [pdf, annotations] = await Promise.all([
-        repertoire.readScore(score),
+        repertoire.readFile(score),
         repertoire.listAnnotations(fileId),
       ]);
       if (!cancelled) {
@@ -55,8 +55,8 @@ export function ScorePage() {
   return (
     <ReaderLayout
       title={score?.title}
-      subtitle={score?.composer ?? undefined}
-      backTo="/repertorio"
+      subtitle={(score && score.fileCount > 1 ? score.fileTitle : score?.composer) ?? undefined}
+      backTo={score ? `/repertorio/${score.pieceId}` : '/repertorio'}
     >
       {state.status === 'ready' ? (
         <ScoreView

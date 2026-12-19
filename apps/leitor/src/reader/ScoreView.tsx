@@ -129,7 +129,7 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
     setSharing(true);
     try {
       await deliverFile(
-        new File([new Uint8Array(await bytes)], `${score.title}.pdf`, { type: 'application/pdf' }),
+        new File([new Uint8Array(await bytes)], `${score.fileTitle}.pdf`, { type: 'application/pdf' }),
       );
     } catch (error) {
       console.error('Falha ao compartilhar a partitura', error);

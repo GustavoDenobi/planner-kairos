@@ -5,8 +5,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useGoBack } from '@kairos/ui/useGoBack';
 
 const HOME = '/repertorio';
+const OTHER_TABS = ['/setlist', '/ferramentas'];
 
-/** Botão voltar do Android: sai da partitura, volta à primeira aba e, nela, minimiza o app. */
+/** Fecha a janela que estiver na frente, pelo fundo dela, que também é um botão. */
+function closeTopModal(): boolean {
+  const top = [...document.querySelectorAll('[data-modal-overlay]')].at(-1);
+  // Sem botão, a janela está ocupada (salvando ou importando): voltar não faz nada.
+  top?.querySelector<HTMLButtonElement>(':scope > button')?.click();
+  return top !== undefined;
+}
+
+/** Botão voltar do Android: fecha a janela aberta, volta à tela anterior ou à primeira aba e, nela, minimiza o app. */
 export function useAndroidBackButton(): void {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -17,12 +26,15 @@ export function useAndroidBackButton(): void {
       return;
     }
     const listener = CapacitorApp.addListener('backButton', () => {
-      if (pathname.startsWith('/partitura/')) {
-        goBack();
-      } else if (pathname !== HOME) {
+      if (closeTopModal()) {
+        return;
+      }
+      if (pathname === HOME) {
+        void CapacitorApp.minimizeApp();
+      } else if (OTHER_TABS.includes(pathname)) {
         navigate(HOME, { replace: true });
       } else {
-        void CapacitorApp.minimizeApp();
+        goBack();
       }
     });
     return () => {
