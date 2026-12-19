@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClampedText } from '@/ui/components/ClampedText';
+import { ClampedText } from '@kairos/ui/ClampedText';
 import { useMarkSubjectNotificationsRead } from '@/ui/features/notifications/useMarkSubjectNotificationsRead';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { defaultPieceFileTitle, isFileFullyLocked, isUserGroupWriterInLinkedGroups, matchPartsFromFileName, resolvePieceFileMime } from '@/domain/repertoire';
@@ -15,13 +15,13 @@ import { computeFileSha256Hex } from '@/domain/shared';
 import { useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { downloadFromUrl } from '@/ui/utils/download-url';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { Modal } from '@/ui/components/Modal';
-import { BackButton } from '@/ui/components/BackButton';
-import { Tabs } from '@/ui/components/Tabs';
-import { IconCalendar, IconPencil, IconTrash, IconArrowDown, IconSparkles, IconX } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { downloadFromUrl } from '@kairos/ui/download-url';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { Modal } from '@kairos/ui/Modal';
+import { BackButton } from '@kairos/ui/BackButton';
+import { Tabs } from '@kairos/ui/Tabs';
+import { IconCalendar, IconPencil, IconTrash, IconArrowDown, IconSparkles, IconX } from '@kairos/ui/icons';
 import { AddPieceToEventsModal } from '@/ui/features/repertoire/AddPieceToEventsModal';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { AudienceChips } from '@/ui/features/audience';
@@ -63,11 +63,11 @@ import {
   piecePdfViewerPath,
   piecePdfViewerTocEditorPath,
 } from '@/ui/features/repertoire/piece-file-routes';
-import { locationPath } from '@/ui/navigation/return-to';
+import { locationPath } from '@kairos/ui/return-to';
 import {
-  orgListPageHeightClass,
-  orgPageContentClass,
-} from '@/ui/layouts/OrgListPageLayout';
+  listPageHeightClass,
+  pageContentClass,
+} from '@kairos/ui/ListPageLayout';
 import {
   formatPartLinks,
   pieceFileKindLabel,
@@ -829,7 +829,7 @@ export function PieceDetailPage() {
   return (
     <>
     <div
-      className={`flex min-h-0 flex-col overflow-hidden ${orgPageContentClass} ${orgListPageHeightClass}`}
+      className={`flex min-h-0 flex-col overflow-hidden ${pageContentClass} ${listPageHeightClass}`}
     >
         <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2">
           <BackButton fallbackTo={repertoirePath(orgSlug!, 'pieces')} />

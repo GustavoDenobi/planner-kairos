@@ -12,7 +12,7 @@ import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatEventDateNumeric, formatEventScheduleLabel } from '@/ui/features/agenda/agenda-date';
 import { localCalendarDaysSince } from '@/domain/agenda';
 import { eventTypeBadgeStyle } from '@/ui/features/agenda/event-type-color';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 const PAGE_SIZE = 20;
 

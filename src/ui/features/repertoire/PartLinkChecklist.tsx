@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { PartFilterInput } from '@/ui/components/PartFilterInput';
+import { PartFilterInput } from '@kairos/ui/PartFilterInput';
 import {
   filterPartsWithDivisionsByName,
   shouldShowPartFilter,
-} from '@/ui/utils/filter-parts';
+} from '@kairos/ui/filter-parts';
 
 export type PartLinkSelection = {
   partId: string;

@@ -14,7 +14,7 @@ import {
 } from '@/domain/repertoire';
 import { isGroupWriterRole } from '@/domain/ensemble';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 import {
   IconCheck,
   IconChevronRight,
@@ -23,10 +23,10 @@ import {
   IconPlus,
   IconUnlock,
   IconUsers,
-} from '@/ui/components/icons';
-import { Modal } from '@/ui/components/Modal';
+} from '@kairos/ui/icons';
+import { Modal } from '@kairos/ui/Modal';
 import { repertoireErrorMessage } from '@/ui/features/repertoire/repertoire-labels';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 type PieceLessonReleaseSectionProps = {
   organizationId: string;

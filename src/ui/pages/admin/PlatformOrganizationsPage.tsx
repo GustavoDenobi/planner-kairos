@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { PlatformOrganizationSummary } from '@/domain/platform/plan';
 import type { Plan } from '@/domain/platform/plan';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import {
   AdminPageShell,

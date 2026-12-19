@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useIdentity } from '@/ui/app/AppServicesContext';
-import { ThemeContext } from '@/ui/app/themeContext';
-import { useThemeState } from '@/ui/app/useThemeState';
-import type { ThemeMode } from '@/ui/theme/tokens';
+import { ThemeContext } from '@kairos/ui/themeContext';
+import { useThemeState } from '@kairos/ui/useThemeState';
+import type { ThemeMode } from '@kairos/ui/tokens';
 
 type ThemeProviderProps = {
   children: ReactNode;

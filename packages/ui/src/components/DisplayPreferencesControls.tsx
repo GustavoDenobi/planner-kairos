@@ -1,5 +1,5 @@
-import { ThemeToggle } from '@/ui/components/ThemeToggle';
-import { UiScaleToggle } from '@/ui/components/UiScaleToggle';
+import { ThemeToggle } from './ThemeToggle';
+import { UiScaleToggle } from './UiScaleToggle';
 
 type DisplayPreferencesControlsProps = {
   variant?: 'sidebar' | 'compact' | 'menu-item';

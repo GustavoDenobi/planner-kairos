@@ -4,7 +4,7 @@ import type { MusicianEventHistory, MusicianHistoryPeriod } from '@/domain/agend
 import { musicianEventStartsInPeriod } from '@/domain/agenda';
 import type { GroupAssignmentListItem } from '@/domain/ensemble';
 import { useAgenda } from '@/ui/app/AppServicesContext';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { ensembleRoleLabel } from '@/ui/features/ensemble/ensemble-labels';
 import { EventHistoryFilters } from '@/ui/features/ensemble/EventHistoryFilters';
@@ -19,7 +19,7 @@ import {
   type GroupHistoryMemberSort,
 } from '@/ui/features/ensemble/event-history-filters';
 import { MusicianHistorySection } from '@/ui/features/ensemble/MusicianHistorySection';
-import { matchesSearchText } from '@/ui/utils/normalize-search-text';
+import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 
 type GroupMember = {
   musicianId: string;

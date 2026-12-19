@@ -5,8 +5,8 @@ import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { IconPencil, IconPlus, IconScoreSheet } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { IconPencil, IconPlus, IconScoreSheet } from '@kairos/ui/icons';
 import { PlaylistListRowsSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
 import { readingPlaylistErrorMessage } from '@/ui/features/repertoire/reading-playlist-labels';
 import { eventKindLabel } from '@/ui/features/agenda/agenda-labels';
@@ -15,11 +15,11 @@ import {
   readingPlaylistNewPath,
   readingPlaylistReaderPath,
 } from '@/ui/features/repertoire/reading-playlist-routes';
-import { locationPath } from '@/ui/navigation/return-to';
-import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
+import { locationPath } from '@kairos/ui/return-to';
+import { ListPageLayout } from '@kairos/ui/ListPageLayout';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
-import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { matchesSearchText, normalizeSearchText } from '@kairos/ui/normalize-search-text';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 
 function playlistFromCachedSnapshot(detail: ReadingPlaylistDetail): ReadingPlaylist {
   return {
@@ -219,7 +219,7 @@ export function ReadingPlaylistsPage() {
   }
 
   return (
-    <OrgListPageLayout
+    <ListPageLayout
       header={
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -303,6 +303,6 @@ export function ReadingPlaylistsPage() {
           )}
         </div>
       )}
-    </OrgListPageLayout>
+    </ListPageLayout>
   );
 }

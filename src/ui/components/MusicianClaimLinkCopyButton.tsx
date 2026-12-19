@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconCheck, IconLink } from '@/ui/components/icons';
+import { IconCheck, IconLink } from '@kairos/ui/icons';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { usePublicUrl } from '@/ui/utils/public-url';
 

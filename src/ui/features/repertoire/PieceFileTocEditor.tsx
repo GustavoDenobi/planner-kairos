@@ -8,11 +8,11 @@ import type {
   UpdatePieceFileTocEntryInput,
 } from '@/domain/repertoire';
 
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { IconCheck, IconCrosshair, IconLock, IconSparkles } from '@/ui/components/icons';
-import { IntegerInput } from '@/ui/components/IntegerInput';
-import { Modal } from '@/ui/components/Modal';
-import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { IconCheck, IconCrosshair, IconLock, IconSparkles } from '@kairos/ui/icons';
+import { IntegerInput } from '@kairos/ui/IntegerInput';
+import { Modal } from '@kairos/ui/Modal';
+import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
 
 export type TocPickResult = {
   pageNumber: number;

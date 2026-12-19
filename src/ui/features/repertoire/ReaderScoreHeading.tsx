@@ -1,4 +1,4 @@
-import { IconChevronLeft, IconChevronRight } from '@/ui/components/icons';
+import { IconChevronLeft, IconChevronRight } from '@kairos/ui/icons';
 import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';
 
 export type ReaderScorePlaylistNav = {

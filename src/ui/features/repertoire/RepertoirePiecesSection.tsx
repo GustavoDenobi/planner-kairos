@@ -11,7 +11,7 @@ import {
   resolveRepertoireCategoryChoices,
   resolveRepertoireGroupChoices,
 } from '@/domain/repertoire/repertoire-picker-counts';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
 import {
   RepertoireCategoryPickerSkeleton,
   RepertoirePieceRowsSkeleton,
@@ -25,10 +25,10 @@ import {
   REPERTOIRE_UNLINKED_LABEL,
 } from '@/ui/features/repertoire/repertoire-filter-ids';
 import { DEFAULT_PIECE_LIST_SORT, type PieceListSort } from '@/domain/repertoire';
-import { IconFilter } from '@/ui/components/icons';
+import { IconFilter } from '@kairos/ui/icons';
 import { PIECE_LIST_SORT_OPTIONS } from '@/ui/features/repertoire/repertoire-labels';
 import { useScrollRestoration } from '@/ui/hooks/useScrollRestoration';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 type RepertoirePiecesSectionProps = {
   orgSlug: string;

@@ -16,19 +16,19 @@ import {
 import { useEnsemble, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { Modal } from '@/ui/components/Modal';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { Modal } from '@kairos/ui/Modal';
 import {
   MusicianListLoadMoreSkeleton,
   MusicianListRowsSkeleton,
 } from '@/ui/components/skeletons/page-list-skeletons';
 import { MusicianClaimLinkCopyButton } from '@/ui/components/MusicianClaimLinkCopyButton';
-import { IconArrowUpDown, IconFilter, IconWhatsApp } from '@/ui/components/icons';
+import { IconArrowUpDown, IconFilter, IconWhatsApp } from '@kairos/ui/icons';
 import { ENSEMBLE_ROLE_OPTIONS, formatAssignmentSummaryLabel } from '@/ui/features/ensemble/ensemble-labels';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
-import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
-import { normalizeSearchText } from '@/ui/utils/normalize-search-text';
-import { PartSelect } from '@/ui/components/PartSelect';
+import { ListPageLayout } from '@kairos/ui/ListPageLayout';
+import { normalizeSearchText } from '@kairos/ui/normalize-search-text';
+import { PartSelect } from '@kairos/ui/PartSelect';
 
 const PAGE_SIZE = 30;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -396,7 +396,7 @@ export function MusiciansPage() {
 
   return (
     <>
-    <OrgListPageLayout
+    <ListPageLayout
       scrollRef={scrollRef}
       header={
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -622,7 +622,7 @@ export function MusiciansPage() {
           {isLoadingMore && <MusicianListLoadMoreSkeleton />}
         </>
       )}
-    </OrgListPageLayout>
+    </ListPageLayout>
 
     <Modal
         open={optionsModalOpen}

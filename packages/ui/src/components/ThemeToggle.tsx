@@ -1,12 +1,11 @@
-import { useUiScale } from '@/ui/app/useUiScale';
-import { getUiScaleLabel } from '@/ui/app/useUiScaleState';
-import { IconTextSize } from '@/ui/components/icons';
+import { useTheme } from '../theme/useTheme';
+import { IconMoon, IconSun } from '../icons';
 
-type UiScaleToggleProps = {
+type ThemeToggleProps = {
   variant?: 'sidebar' | 'compact' | 'menu-item';
 };
 
-function getButtonClass(variant: UiScaleToggleProps['variant']) {
+function getButtonClass(variant: ThemeToggleProps['variant']) {
   if (variant === 'compact') {
     return 'inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-text transition-colors hover:bg-bg';
   }
@@ -18,18 +17,19 @@ function getButtonClass(variant: UiScaleToggleProps['variant']) {
   return 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-text';
 }
 
-export function UiScaleToggle({ variant = 'sidebar' }: UiScaleToggleProps) {
-  const { scale, cycleScale } = useUiScale();
-  const label = getUiScaleLabel(scale);
+export function ThemeToggle({ variant = 'sidebar' }: ThemeToggleProps) {
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
+  const label = isDark ? 'Escuro' : 'Claro';
 
   return (
     <button
       type="button"
-      onClick={cycleScale}
+      onClick={toggleTheme}
       className={getButtonClass(variant)}
-      aria-label={`Tamanho ${label.toLowerCase()}. Toque para alterar.`}
+      aria-label={`Tema ${label.toLowerCase()}. Toque para alternar.`}
     >
-      <IconTextSize className="h-5 w-5 shrink-0" />
+      {isDark ? <IconSun className="h-5 w-5 shrink-0" /> : <IconMoon className="h-5 w-5 shrink-0" />}
       <span>{label}</span>
     </button>
   );

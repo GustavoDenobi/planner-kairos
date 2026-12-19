@@ -9,10 +9,10 @@ import {
 } from '@/domain/repertoire';
 import type { PartSplitError, PartSplitSegment, PieceFileWithLinks } from '@/domain/repertoire';
 import type { Result } from '@/domain/shared';
-import { Modal } from '@/ui/components/Modal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { PartSelect, type PartSelectOption } from '@/ui/components/PartSelect';
-import { IconPlus, IconSparkles, IconTrash } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { PartSelect, type PartSelectOption } from '@kairos/ui/PartSelect';
+import { IconPlus, IconSparkles, IconTrash } from '@kairos/ui/icons';
 import { PdfPageThumbnail } from '@kairos/reader/render';
 import {
   AI_ANALYSIS_COST_NOTE,

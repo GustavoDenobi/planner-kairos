@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IconClock, IconPause, IconPlay } from '@/ui/components/icons';
+import { IconClock, IconPause, IconPlay } from '@kairos/ui/icons';
 import { StudyCountdownDurationModal } from '@/ui/features/study-tools/StudyCountdownDurationModal';
 import { useStudyTimer, type StudyTimerMode } from '@/ui/features/study-tools/useStudyTimer';
 

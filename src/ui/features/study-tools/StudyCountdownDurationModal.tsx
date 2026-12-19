@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import {
   adjustCountdownDraft,
   clampTimerSegment,

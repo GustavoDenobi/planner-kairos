@@ -1,5 +1,5 @@
 import { useAuth } from '@/ui/app/auth/AuthProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { useOrg } from '@/ui/app/OrgProvider';
 
 export function LoadingBarAuthBridge() {

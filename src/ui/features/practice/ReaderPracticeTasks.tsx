@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PracticeTaskDetail } from '@/application/practice';
 import { practiceTaskReferenceStartPage } from '@/domain/practice';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import {
   IconChevronDown,
   IconClipboardCheck,
@@ -11,7 +11,7 @@ import {
   IconReturn,
   IconUpload,
   IconX,
-} from '@/ui/components/icons';
+} from '@kairos/ui/icons';
 import {
   PdfViewerRecordButton,
   PdfViewerRecorderActiveControls,

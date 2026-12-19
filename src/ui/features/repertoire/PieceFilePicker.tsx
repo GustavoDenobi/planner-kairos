@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { IconUpload } from '@/ui/components/icons';
+import { IconUpload } from '@kairos/ui/icons';
 
 type PieceFilePickerProps = {
   accept: string;

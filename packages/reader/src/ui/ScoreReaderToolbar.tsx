@@ -17,7 +17,7 @@ import {
   IconPen,
   IconUndo,
   IconZoomIn,
-} from "./icons";
+} from "@kairos/ui/icons";
 import type { ScoreReaderController } from "./useScoreReader";
 
 const ROW_CLASS =

@@ -10,18 +10,18 @@ import {
 } from '@/domain/notifications';
 import { useNotifications } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { IconCheck, IconClipboardCheck, IconUsers } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { IconCheck, IconClipboardCheck, IconUsers } from '@kairos/ui/icons';
 import { useNotificationInbox } from '@/ui/features/notifications/NotificationsContext';
 import { formatNotificationTime } from '@/ui/features/notifications/notification-time';
 import { PushOptInCard } from '@/ui/features/notifications/PushOptInCard';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import {
-  orgListPageHeightClass,
-  orgListScrollAreaClass,
-  orgPageContentClass,
-} from '@/ui/layouts/OrgListPageLayout';
+  listPageHeightClass,
+  listScrollAreaClass,
+  pageContentClass,
+} from '@kairos/ui/ListPageLayout';
 
 function KindIcon({ notification }: { notification: Notification }) {
   const Icon = notification.kind === 'practice_submitted' ? IconClipboardCheck : IconUsers;
@@ -172,7 +172,7 @@ export function NotificationsPage() {
   const hasUnread = (items ?? []).some(isUnread) || inbox.unread > 0;
 
   return (
-    <div className={`flex flex-col ${orgPageContentClass} ${orgListPageHeightClass}`}>
+    <div className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}>
       <div className="flex shrink-0 items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-text">Avisos</h1>
         <button
@@ -186,7 +186,7 @@ export function NotificationsPage() {
         </button>
       </div>
 
-      <div className={`mt-4 max-w-2xl ${orgListScrollAreaClass}`}>
+      <div className={`mt-4 max-w-2xl ${listScrollAreaClass}`}>
         {online ? <PushOptInCard /> : null}
         {!online ? (
           <div className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-muted">

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { PushDeviceState } from '@/application/notifications';
 import { useDevice, useNotifications } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { IconBell } from '@/ui/components/icons';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { IconBell } from '@kairos/ui/icons';
 
 const primaryButton =
   'shrink-0 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50';

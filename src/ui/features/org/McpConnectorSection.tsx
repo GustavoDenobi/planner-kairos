@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { McpConnectedClient, McpOrgSettings, McpToolUsage } from '@/application/mcp';
 import { useMcpConnector } from '@/ui/app/AppServicesContext';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
-import { Modal } from '@/ui/components/Modal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
+import { Modal } from '@kairos/ui/Modal';
 import { usePublicUrl } from '@/ui/utils/public-url';
 import {
   MCP_CONTACT_URL,

@@ -4,7 +4,7 @@ import type { PlatformOrganizationDetail } from '@/domain/platform/plan';
 import type { Plan } from '@/domain/platform/plan';
 import type { BillingEntry, OrganizationBilling } from '@/domain/platform/billing';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { BackButton } from '@/ui/components/BackButton';
+import { BackButton } from '@kairos/ui/BackButton';
 import {
   adminEmptyStateClass,
   adminFieldClass,
@@ -20,7 +20,7 @@ import {
 } from '@/ui/features/platform/platform-labels';
 import { OrganizationBillingSection } from '@/ui/features/platform/OrganizationBillingSection';
 import { OrganizationMcpSection } from '@/ui/features/platform/OrganizationMcpSection';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 
 function StatCard({
   label,
@@ -134,7 +134,7 @@ export function PlatformOrganizationDetailPage() {
 
   if (isLoading) {
     return (
-      <div className={orgPageContentClass}>
+      <div className={pageContentClass}>
         <p className={adminEmptyStateClass}>Carregando organização…</p>
       </div>
     );
@@ -142,14 +142,14 @@ export function PlatformOrganizationDetailPage() {
 
   if (!organization) {
     return (
-      <div className={orgPageContentClass}>
+      <div className={pageContentClass}>
         <p className="text-sm text-red-600">{error ?? 'Organização não encontrada.'}</p>
       </div>
     );
   }
 
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <BackButton fallbackTo="/admin/organizacoes" />
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">

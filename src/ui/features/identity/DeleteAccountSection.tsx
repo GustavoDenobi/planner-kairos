@@ -6,8 +6,8 @@ import {
   isAccountDeletionConfirmed,
 } from '@/domain/identity';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
-import { Modal } from '@/ui/components/Modal';
-import { IconAlertTriangle, IconTrash } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { IconAlertTriangle, IconTrash } from '@kairos/ui/icons';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 import { ACCOUNT_SUPPORT_EMAIL } from './account-support';

@@ -30,7 +30,7 @@ export default tseslint.config(
         {
           zones: [
             {
-              target: './packages/reader',
+              target: './packages',
               from: ['./src'],
             },
             {

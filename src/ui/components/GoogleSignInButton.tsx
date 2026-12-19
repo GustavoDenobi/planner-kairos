@@ -1,4 +1,4 @@
-import { IconGoogle } from '@/ui/components/icons';
+import { IconGoogle } from '@kairos/ui/icons';
 
 type GoogleSignInButtonProps = {
   label: string;

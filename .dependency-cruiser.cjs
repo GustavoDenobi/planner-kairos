@@ -2,11 +2,18 @@
 module.exports = {
   forbidden: [
     {
-      name: 'reader-package-no-app',
-      comment: 'O motor do leitor é compartilhado entre apps: não pode depender do Planner.',
+      name: 'packages-no-app',
+      comment: 'Os pacotes são compartilhados entre apps: não podem depender do Planner.',
       severity: 'error',
-      from: { path: '^packages/reader' },
+      from: { path: '^packages/' },
       to: { path: '^src/' },
+    },
+    {
+      name: 'ui-package-is-base',
+      comment: 'O pacote visual é a base dos outros: não conhece partituras nem ferramentas.',
+      severity: 'error',
+      from: { path: '^packages/ui' },
+      to: { path: '^packages/(?!ui/)' },
     },
     {
       name: 'reader-format-is-pure',

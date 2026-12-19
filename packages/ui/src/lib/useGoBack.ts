@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { readReturnTo } from '@/ui/navigation/return-to';
+import { readReturnTo } from './return-to';
 
 function historyCanGoBack(): boolean {
   const idx = (window.history.state as { idx?: number } | null)?.idx;

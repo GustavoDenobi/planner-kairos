@@ -1,7 +1,7 @@
 import { OrgPickerDropdown } from '@/ui/components/OrgPickerDropdown';
 import { UserMenuDropdown } from '@/ui/components/UserMenuDropdown';
 import { NotificationBell } from '@/ui/features/notifications/NotificationBell';
-import { spacing } from '@/ui/theme/tokens';
+import { spacing } from '@kairos/ui/tokens';
 
 type MobileHeaderProps = {
   orgSlug: string;

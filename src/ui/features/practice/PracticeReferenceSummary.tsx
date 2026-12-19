@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { PracticeTaskReference } from '@/domain/practice';
 import type { PieceDetail } from '@/domain/repertoire';
 import { useRepertoire } from '@/ui/app/AppServicesContext';
-import { IconScoreSheet } from '@/ui/components/icons';
+import { IconScoreSheet } from '@kairos/ui/icons';
 import { practiceReaderPath } from '@/ui/features/practice/practice-routes';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
 import { distinctTitleParts } from '@/ui/features/repertoire/title-parts';

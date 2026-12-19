@@ -3,10 +3,10 @@ import type { InstrumentPhotoWithUrl } from '@/application/instruments';
 import type { InstrumentPhotoStage } from '@/domain/instruments';
 import { MAX_PHOTOS_PER_GROUP, coverPhotoId } from '@/domain/instruments';
 import { useInstruments } from '@/ui/app/AppServicesContext';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { Modal } from '@/ui/components/Modal';
-import { IconCamera, IconCheck, IconTrash } from '@/ui/components/icons';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { Modal } from '@kairos/ui/Modal';
+import { IconCamera, IconCheck, IconTrash } from '@kairos/ui/icons';
 import { UnsupportedImageError, prepareInstrumentPhoto } from './image-to-jpeg';
 import { instrumentErrorMessage } from './instrument-labels';
 

@@ -1,8 +1,8 @@
 import type { EventType } from '@/domain/agenda';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { IconPencil } from '@/ui/components/icons';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { IconPencil } from '@kairos/ui/icons';
 import { eventKindLabel } from '@/ui/features/agenda/agenda-labels';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 
 type AgendaEventTypesSectionProps = {
   types: EventType[];

@@ -1,6 +1,6 @@
 import type { RecurrenceEditScope } from '@/domain/agenda';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Modal } from '@/ui/components/Modal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { Modal } from '@kairos/ui/Modal';
 import {
   RECURRENCE_SCOPE_CANCEL_LABELS,
   RECURRENCE_SCOPE_DELETE_LABELS,

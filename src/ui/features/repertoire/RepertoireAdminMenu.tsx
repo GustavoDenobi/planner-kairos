@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IconChartBar, IconFileText, IconPalette, IconTag } from '@/ui/components/icons';
+import { IconChartBar, IconFileText, IconPalette, IconTag } from '@kairos/ui/icons';
 
 export type RepertoireAdminSection = 'pieces' | 'categories' | 'themes' | 'reports';
 

@@ -4,12 +4,12 @@ import type { PartDivision, PartKind } from '@/domain/ensemble';
 import type { PartRemovalImpact, PartWithDivisions } from '@/application/ports/part-repository';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Modal } from '@/ui/components/Modal';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { Modal } from '@kairos/ui/Modal';
 import { PartsListSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
-import { IconPencil } from '@/ui/components/icons';
-import { SortableDragHandle, SortableList, type SortableDragHandleProps } from '@/ui/components/SortableList';
+import { IconPencil } from '@kairos/ui/icons';
+import { SortableDragHandle, SortableList, type SortableDragHandleProps } from '@kairos/ui/SortableList';
 import {
   MAX_PART_TRANSPOSE_SEMITONES,
   MIN_PART_TRANSPOSE_SEMITONES,
@@ -17,9 +17,9 @@ import {
   transposeKeyPitchClass,
 } from '@/domain/ensemble';
 import { PART_KIND_OPTIONS } from '@/ui/features/ensemble/ensemble-labels';
-import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
-import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { ListPageLayout } from '@kairos/ui/ListPageLayout';
+import { matchesSearchText, normalizeSearchText } from '@kairos/ui/normalize-search-text';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 type DivisionModalState = {
   partId: string;
   partName: string;
@@ -367,7 +367,7 @@ export function PartsPage() {
 
   return (
     <>
-    <OrgListPageLayout
+    <ListPageLayout
       header={
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold text-text">Partes</h1>
@@ -426,7 +426,7 @@ export function PartsPage() {
           renderItem={(part, handle) => renderPartCard(part, handle)}
         />
       )}
-    </OrgListPageLayout>
+    </ListPageLayout>
 
     <Modal
         open={partModalOpen}

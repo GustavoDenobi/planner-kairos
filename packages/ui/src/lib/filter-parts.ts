@@ -1,4 +1,4 @@
-import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
+import { matchesSearchText, normalizeSearchText } from './normalize-search-text';
 
 /** A partir de quantas partes os seletores mostram o campo de filtro. */
 export const PART_FILTER_MIN_COUNT = 8;

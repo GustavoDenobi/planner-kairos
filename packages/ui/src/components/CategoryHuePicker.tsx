@@ -3,7 +3,7 @@ import {
   CATEGORY_HUE_SATURATION,
   categoryBackgroundColor,
   contrastingTextColor,
-} from '@/ui/features/repertoire/category-color';
+} from '../lib/category-color';
 
 type CategoryHuePickerProps = {
   hue: number;

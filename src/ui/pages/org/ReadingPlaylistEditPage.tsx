@@ -30,12 +30,12 @@ import {
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackButton } from '@/ui/components/BackButton';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { Modal } from '@/ui/components/Modal';
-import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
-import { IconPlus, IconScoreSheet, IconTrash } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { BackButton } from '@kairos/ui/BackButton';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { Modal } from '@kairos/ui/Modal';
+import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
+import { IconPlus, IconScoreSheet, IconTrash } from '@kairos/ui/icons';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
@@ -45,12 +45,12 @@ import {
   readingPlaylistReaderPath,
   readingPlaylistsPath,
 } from '@/ui/features/repertoire/reading-playlist-routes';
-import { locationPath } from '@/ui/navigation/return-to';
+import { locationPath } from '@kairos/ui/return-to';
 import {
-  orgListPageHeightClass,
-  orgPageContentClass,
-  orgListScrollAreaClass,
-} from '@/ui/layouts/OrgListPageLayout';
+  listPageHeightClass,
+  pageContentClass,
+  listScrollAreaClass,
+} from '@kairos/ui/ListPageLayout';
 import { OfflinePlaylistDownloadButton } from '@/ui/features/pwa/OfflineDownloadButton';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import {
@@ -696,7 +696,7 @@ export function ReadingPlaylistEditPage() {
 
   if (isLoading) {
     return (
-      <div className={`${orgPageContentClass} ${orgListPageHeightClass}`}>
+      <div className={`${pageContentClass} ${listPageHeightClass}`}>
         <p className="text-sm text-muted">Carregando…</p>
       </div>
     );
@@ -949,8 +949,8 @@ function PlaylistEditorShell({
   const leaveOpen = !autoSave && blocker.state === 'blocked';
 
   return (
-    <div className={`flex flex-col ${orgPageContentClass} ${orgListPageHeightClass}`}>
-      <div className={orgListScrollAreaClass}>
+    <div className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}>
+      <div className={listScrollAreaClass}>
         <section className="mb-6 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <BackButton fallbackTo={backTo} />

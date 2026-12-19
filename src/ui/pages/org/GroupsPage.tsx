@@ -5,16 +5,16 @@ import type { GroupKind, GroupListItem } from '@/domain/ensemble';
 import { useEnsemble, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { Modal } from '@/ui/components/Modal';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { Modal } from '@kairos/ui/Modal';
 import { OrgListRowsSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
-import { IconUsers } from '@/ui/components/icons';
-import { SortableDragHandle, SortableList, type SortableDragHandleProps } from '@/ui/components/SortableList';
+import { IconUsers } from '@kairos/ui/icons';
+import { SortableDragHandle, SortableList, type SortableDragHandleProps } from '@kairos/ui/SortableList';
 import { GROUP_KIND_OPTIONS } from '@/ui/features/ensemble/group-labels';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
-import { OrgListPageLayout } from '@/ui/layouts/OrgListPageLayout';
-import { matchesSearchText, normalizeSearchText } from '@/ui/utils/normalize-search-text';
+import { ListPageLayout } from '@kairos/ui/ListPageLayout';
+import { matchesSearchText, normalizeSearchText } from '@kairos/ui/normalize-search-text';
 
 function sortGroups(groups: GroupListItem[]) {
   const active = groups
@@ -190,7 +190,7 @@ export function GroupsPage() {
 
   return (
     <>
-      <OrgListPageLayout
+      <ListPageLayout
         header={
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -289,7 +289,7 @@ export function GroupsPage() {
             )}
           </div>
         )}
-      </OrgListPageLayout>
+      </ListPageLayout>
 
       {!isOfflineReadOnly && (
         <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Novo grupo">

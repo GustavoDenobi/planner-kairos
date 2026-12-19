@@ -1,10 +1,10 @@
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import { useSignOut } from '@/ui/app/auth/AuthProvider';
-import { IconLogOut } from '@/ui/components/icons';
-import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
+import { IconLogOut } from '@kairos/ui/icons';
+import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
 import { UserAvatar } from '@/ui/components/UserAvatar';
 import { useUserProfile } from '@/ui/hooks/useUserProfile';
-import { spacing } from '@/ui/theme/tokens';
+import { spacing } from '@kairos/ui/tokens';
 
 const adminNavItems = [
   { to: '/admin/organizacoes', label: 'Organizações' },

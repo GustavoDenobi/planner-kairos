@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PlatformOrgMcpSettings } from '@/application/mcp';
 import { useMcpConnector } from '@/ui/app/AppServicesContext';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { adminPrimaryButtonClass, adminSectionClass } from '@/ui/features/platform/admin-page-shell';
 
 function formatDate(iso: string | null): string {

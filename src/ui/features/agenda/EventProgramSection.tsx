@@ -8,10 +8,10 @@ import type { PieceFileOrganization, PieceFileWithLinks, PieceListItem, PdfNavig
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { SortableList } from '@/ui/components/SortableList';
-import { IconCheck, IconGripVertical, IconPlus, IconTrash, IconPlay } from '@/ui/components/icons';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { SortableList } from '@kairos/ui/SortableList';
+import { IconCheck, IconGripVertical, IconPlus, IconTrash, IconPlay } from '@kairos/ui/icons';
 import { EventPreparePlaylistModal } from '@/ui/features/agenda/EventPreparePlaylistModal';
 import { repertoirePiecePath } from '@/ui/features/agenda/agenda-routes';
 import {

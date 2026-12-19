@@ -20,6 +20,7 @@
     "./ui/reader.css": "./src/ui/reader.css"
   },
   "peerDependencies": {
+    "@kairos/ui": "0.0.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.2.108",
     "react": "^19.0.0",

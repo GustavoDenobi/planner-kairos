@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { McpOrgSettings } from '@/application/mcp';
 import { MCP_TOOL_CATALOG, isMcpToolSwitchedOn, type McpToolInfo } from '@/domain/mcp/tool-catalog';
 import { useMcpConnector } from '@/ui/app/AppServicesContext';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 
 type McpToolPermissionsSectionProps = {
   organizationId: string;

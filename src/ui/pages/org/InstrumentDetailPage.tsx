@@ -5,10 +5,10 @@ import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { instrumentDisplayStatus, isOpenLoan } from '@/domain/instruments';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackButton } from '@/ui/components/BackButton';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { IconPencil } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { BackButton } from '@kairos/ui/BackButton';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { IconPencil } from '@kairos/ui/icons';
 import { CreateLoanModal } from '@/ui/features/instruments/CreateLoanModal';
 import { InstrumentStatusBadge } from '@/ui/features/instruments/InstrumentBadges';
 import { InstrumentFormModal } from '@/ui/features/instruments/InstrumentFormModal';
@@ -24,9 +24,9 @@ import {
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import {
-  orgPageContentClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
+} from '@kairos/ui/ListPageLayout';
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
@@ -116,7 +116,7 @@ export function InstrumentDetailPage() {
   const status = instrument ? instrumentDisplayStatus(instrument.status, openLoan) : null;
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${orgPageContentClass}`}>
+    <div className={`flex min-h-0 flex-1 flex-col ${pageContentClass}`}>
       <div className="flex shrink-0 items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/instrumentos`} />
         <h1 className="min-w-0 truncate text-2xl font-semibold text-text">

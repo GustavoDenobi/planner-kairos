@@ -1,8 +1,8 @@
-import { ClampedText } from '@/ui/components/ClampedText';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { Modal } from '@/ui/components/Modal';
-import { IconArrowDown, IconPrint, IconShare } from '@/ui/components/icons';
-import { downloadFromUrl } from '@/ui/utils/download-url';
+import { ClampedText } from '@kairos/ui/ClampedText';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { Modal } from '@kairos/ui/Modal';
+import { IconArrowDown, IconPrint, IconShare } from '@kairos/ui/icons';
+import { downloadFromUrl } from '@kairos/ui/download-url';
 
 export type PdfReaderPieceInfo = {
   title: string;

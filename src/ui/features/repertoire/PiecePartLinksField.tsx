@@ -1,6 +1,6 @@
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import type { PieceFileOrganization } from '@/domain/repertoire';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 import {
   PartLinkChecklist,
   type PartLinkSelection,

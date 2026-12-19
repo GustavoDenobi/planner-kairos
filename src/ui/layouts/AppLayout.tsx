@@ -1,5 +1,5 @@
 import { Outlet, useLocation, useParams } from 'react-router-dom';
-import { useLoadingBarPlacement } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBarPlacement } from '@kairos/ui/useLoadingBar';
 import { NotificationInboxProvider } from '@/ui/features/notifications/NotificationsContext';
 import { OfflineUnavailableMessage } from '@/ui/features/pwa/OfflineUnavailableMessage';
 import { OfflineBanner } from '@/ui/features/pwa/OfflineBanner';
@@ -11,7 +11,7 @@ import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { BottomNav } from '@/ui/layouts/BottomNav';
 import { MobileHeader } from '@/ui/layouts/MobileHeader';
 import { Sidebar } from '@/ui/layouts/Sidebar';
-import { spacing } from '@/ui/theme/tokens';
+import { spacing } from '@kairos/ui/tokens';
 
 function isOfflineAllowedPath(pathname: string): boolean {
   if (pathname.includes('/setlist')) {

@@ -17,24 +17,24 @@ import { canMergeMusicians } from '@/domain/ensemble';
 import { useEnsemble, useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { Modal } from '@/ui/components/Modal';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { Modal } from '@kairos/ui/Modal';
 import { MusicianLinkCopy } from '@/ui/components/MusicianLinkCopy';
-import { Tabs } from '@/ui/components/Tabs';
+import { Tabs } from '@kairos/ui/Tabs';
 import { MusicianPracticeTasksSection } from '@/ui/features/practice/PracticeStudentTasks';
-import { BackButton, BackLink } from '@/ui/components/BackButton';
-import { IconPencil } from '@/ui/components/icons';
+import { BackButton, BackLink } from '@kairos/ui/BackButton';
+import { IconPencil } from '@kairos/ui/icons';
 import { ENSEMBLE_ROLE_OPTIONS, ensembleRoleLabel } from '@/ui/features/ensemble/ensemble-labels';
 import { MusicianHistorySection } from '@/ui/features/ensemble/MusicianHistorySection';
 import { MusicianInstrumentLoansSection } from '@/ui/features/instruments/MusicianInstrumentLoansSection';
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import {
-  orgListPageHeightClass,
-  orgPageContentClass,
+  listPageHeightClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
-import { PartSelect } from '@/ui/components/PartSelect';
+} from '@kairos/ui/ListPageLayout';
+import { PartSelect } from '@kairos/ui/PartSelect';
 
 type AssignmentFormState = {
   groupId: string;
@@ -598,7 +598,7 @@ export function MusicianDetailPage() {
 
   return (
     <div
-      className={`flex min-h-0 flex-col overflow-hidden ${orgPageContentClass} ${orgListPageHeightClass}`}
+      className={`flex min-h-0 flex-col overflow-hidden ${pageContentClass} ${listPageHeightClass}`}
     >
       <div className="flex shrink-0 items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/musicos`} />

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import type { LoadingBarPlacement } from '@/ui/app/loading-bar/LoadingBarProvider';
-import { useLoadingBarContext } from '@/ui/app/loading-bar/LoadingBarProvider';
+import type { LoadingBarPlacement } from './LoadingBarProvider';
+import { useLoadingBarContext } from './LoadingBarProvider';
 
 export function useLoadingBar(id: string, active: boolean) {
   const { register, unregister } = useLoadingBarContext();

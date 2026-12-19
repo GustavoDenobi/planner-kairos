@@ -15,7 +15,7 @@ import type {
 import { useAgenda, useNotifications, usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import {
   addDays,
   formatDayHeader,
@@ -32,7 +32,7 @@ import { formatPracticeTaskSchedule } from '@/ui/features/practice/practice-labe
 import { practiceTaskNewPath, practiceTaskPath } from '@/ui/features/practice/practice-routes';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 
 const UPCOMING_LIMIT = 8;
 const TASKS_LIMIT = 5;
@@ -243,7 +243,7 @@ export function HomePage() {
   const agendaLink = <CardLink to={`/${orgSlug}/agenda`}>Ver agenda</CardLink>;
 
   return (
-    <div className={`${orgPageContentClass} pb-6`}>
+    <div className={`${pageContentClass} pb-6`}>
       <h1 className="text-2xl font-bold text-text">Início</h1>
       <p className="mt-1 text-sm text-muted">{capitalize(formatDayHeader(now))}</p>
 

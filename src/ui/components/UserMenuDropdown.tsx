@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSignOut } from '@/ui/app/auth/AuthProvider';
-import { IconLogOut, IconUser } from '@/ui/components/icons';
-import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
+import { IconLogOut, IconUser } from '@kairos/ui/icons';
+import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
 import { UserAvatar } from '@/ui/components/UserAvatar';
 import { useUserProfile } from '@/ui/hooks/useUserProfile';
 

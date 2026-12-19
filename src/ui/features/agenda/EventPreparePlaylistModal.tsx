@@ -17,8 +17,8 @@ import {
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { Modal } from '@/ui/components/Modal';
-import { IconPencil, IconPlus, IconScoreSheet, IconTrash } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { IconPencil, IconPlus, IconScoreSheet, IconTrash } from '@kairos/ui/icons';
 import { formatEventDateShort } from '@/ui/features/agenda/agenda-date';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
@@ -27,7 +27,7 @@ import {
   readingPlaylistEditPath,
   readingPlaylistReaderPath,
 } from '@/ui/features/repertoire/reading-playlist-routes';
-import { locationPath } from '@/ui/navigation/return-to';
+import { locationPath } from '@kairos/ui/return-to';
 import { isOrgAdminAccess } from '@/ui/layouts/nav-config';
 
 type PrepareRow = {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { IconCheck, IconChevronDown } from '@/ui/components/icons';
+import { IconCheck, IconChevronDown } from '../icons';
 
 export type MultiSelectOption = {
   value: string;

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useBodyScrollLock } from '@/ui/components/useBodyScrollLock';
+import { useBodyScrollLock } from '@kairos/ui/useBodyScrollLock';
 import type { PwaUpdateRect } from '@/ui/features/pwa/PwaUpdateContext';
 
 type PwaUpdateModalProps = {

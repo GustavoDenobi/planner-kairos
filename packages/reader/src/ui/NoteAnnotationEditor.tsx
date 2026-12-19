@@ -3,7 +3,7 @@ import {
   NOTE_BODY_MAX_LENGTH,
   NOTE_TITLE_MAX_LENGTH,
 } from '../format';
-import { IconTrash } from './icons';
+import { IconTrash } from '@kairos/ui/icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,

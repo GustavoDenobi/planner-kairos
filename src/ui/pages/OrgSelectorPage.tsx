@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { IconSettings } from '@/ui/components/icons';
+import { IconSettings } from '@kairos/ui/icons';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
-import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
+import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { withReturnTo } from '@/ui/navigation/return-to';
+import { withReturnTo } from '@kairos/ui/return-to';
 import { readAutoEnterSingleOrg } from '@/ui/navigation/org-selector-state';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 

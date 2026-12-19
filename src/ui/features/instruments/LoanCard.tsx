@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { InstrumentLoan } from '@/domain/instruments';
 import { isLoanOverdue } from '@/domain/instruments';
-import { IconChevronRight } from '@/ui/components/icons';
+import { IconChevronRight } from '@kairos/ui/icons';
 import { LoanStatusBadge } from './InstrumentBadges';
 import { formatLocalDate } from './instrument-labels';
 import { instrumentLoanPath } from './instrument-routes';

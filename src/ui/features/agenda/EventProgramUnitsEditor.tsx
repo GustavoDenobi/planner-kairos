@@ -6,7 +6,7 @@ import type {
   PieceFileTocEntry,
 } from '@/domain/repertoire';
 import type { ProgramItemUnitInput } from '@/domain/agenda';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { ScoreExcerptScopeFields } from '@/ui/features/repertoire/ScoreExcerptScopeFields';
 
 export type ProgramUnitsEditorValue = ProgramItemUnitInput[];

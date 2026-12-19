@@ -12,10 +12,10 @@ import {
   type RepertoireReportPeriod,
 } from '@/domain/repertoire';
 import { useAgenda, useRepertoire } from '@/ui/app/AppServicesContext';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { MultiSelectDropdown } from '@/ui/components/MultiSelectDropdown';
-import { Skeleton } from '@/ui/components/Skeleton';
-import { Tabs } from '@/ui/components/Tabs';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { MultiSelectDropdown } from '@kairos/ui/MultiSelectDropdown';
+import { Skeleton } from '@kairos/ui/Skeleton';
+import { Tabs } from '@kairos/ui/Tabs';
 import { RepertoireReportOverviewTab } from '@/ui/features/repertoire/RepertoireReportOverviewTab';
 import { RepertoireReportPerformancesTab } from '@/ui/features/repertoire/RepertoireReportPerformancesTab';
 import {

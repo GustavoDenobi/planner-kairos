@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { playlistItemObservation, type ReadingPlaylistItemDetail } from '@/domain/repertoire';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { Modal } from '@/ui/components/Modal';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { Modal } from '@kairos/ui/Modal';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { isPlaylistItemAvailable } from '@/ui/features/repertoire/playlist-reader-item-cache';
 

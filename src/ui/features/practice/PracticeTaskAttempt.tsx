@@ -5,7 +5,7 @@ import { isDailyPracticeTask, practiceDailyPeriodFor } from '@/domain/practice';
 import type { StudyRecordingRecord } from '@/infrastructure/pwa/db';
 import { markStudyRecordingSubmitted } from '@/infrastructure/pwa/study-recording-store';
 import { usePractice } from '@/ui/app/AppServicesContext';
-import { IconLoader, IconPause, IconPlay, IconRecord, IconTrash } from '@/ui/components/icons';
+import { IconLoader, IconPause, IconPlay, IconRecord, IconTrash } from '@kairos/ui/icons';
 import { formatPracticeDateTime, practiceErrorMessage } from '@/ui/features/practice/practice-labels';
 import { practiceReaderPath } from '@/ui/features/practice/practice-routes';
 import { PdfViewerRecorderActiveControls } from '@/ui/features/repertoire/PdfViewerRecorderBar';

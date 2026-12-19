@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { UiScaleContext } from '@/ui/app/uiScaleContext';
-import { useUiScaleState } from '@/ui/app/useUiScaleState';
+import { UiScaleContext } from './uiScaleContext';
+import { useUiScaleState } from './useUiScaleState';
 
 type UiScaleProviderProps = {
   children: ReactNode;

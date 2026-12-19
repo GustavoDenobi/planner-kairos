@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { ConfirmModal } from "@/ui/components/ConfirmModal";
-import { Modal } from "@/ui/components/Modal";
+import { ConfirmModal } from "@kairos/ui/ConfirmModal";
+import { Modal } from "@kairos/ui/Modal";
 import {
   IconList,
   IconLoader,
   IconPause,
   IconPlay,
   IconRecord,
-} from "@/ui/components/icons";
+} from "@kairos/ui/icons";
 import {
   usePdfViewerRecorderStart,
   usePdfViewerRecorderSurface,

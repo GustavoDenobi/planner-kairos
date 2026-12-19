@@ -22,7 +22,7 @@ import {
   historyTypeOptions,
   type HistoryTypeOption,
 } from '@/ui/features/ensemble/event-history-filters';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 const PAGE_SIZE = 20;
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getThemeColor, THEME_STORAGE_KEY, type ThemeMode } from '@/ui/theme/tokens';
+import { getThemeColor, THEME_STORAGE_KEY, type ThemeMode } from './tokens';
 
 export type ThemeContextValue = {
   theme: ThemeMode;

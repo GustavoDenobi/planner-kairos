@@ -9,7 +9,7 @@ import { PlatformPlansPage } from '@/ui/pages/admin/PlatformPlansPage';
 import { PlatformUserDetailPage } from '@/ui/pages/admin/PlatformUserDetailPage';
 import { PlatformUsersPage } from '@/ui/pages/admin/PlatformUsersPage';
 import { HomeRedirect } from '@/ui/app/HomeRedirect';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { AppLayout } from '@/ui/layouts/AppLayout';
 import { PublicLayout } from '@/ui/layouts/PublicLayout';
 import { InvitePage } from '@/ui/pages/InvitePage';

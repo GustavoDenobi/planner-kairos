@@ -17,7 +17,7 @@ import {
   requestPersistentStorage,
 } from '@/infrastructure/pwa/study-recording-store';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
-import { Toast } from '@/ui/components/Toast';
+import { Toast } from '@kairos/ui/Toast';
 import {
   buildDefaultStudyRecordingTitle,
   pickStudyRecordingMimeType,

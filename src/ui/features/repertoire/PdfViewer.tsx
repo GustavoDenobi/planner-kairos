@@ -34,8 +34,8 @@ import {
   type UpdatePdfNavigationShortcutInput,
   type UpdatePieceFileTocEntryInput,
 } from "@/domain/repertoire";
-import { useLoadingBar } from "@/ui/app/loading-bar/useLoadingBar";
-import { BackButton } from "@/ui/components/BackButton";
+import { useLoadingBar } from "@kairos/ui/useLoadingBar";
+import { BackButton } from "@kairos/ui/BackButton";
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -46,8 +46,8 @@ import {
   IconMusic,
   IconPlaylist,
   IconReturn,
-} from "@/ui/components/icons";
-import { MarkdownContent } from "@/ui/components/MarkdownContent";
+} from "@kairos/ui/icons";
+import { MarkdownContent } from "@kairos/ui/MarkdownContent";
 import { AnnotationLayerVisibilityDropdown } from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
 import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
 import {

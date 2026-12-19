@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GroupKind } from '@/domain/ensemble';
-import { IconUser } from '@/ui/components/icons';
+import { IconUser } from '@kairos/ui/icons';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
 
 export type AudienceChipGroup = {

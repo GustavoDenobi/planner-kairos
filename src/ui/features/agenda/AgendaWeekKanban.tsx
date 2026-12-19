@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { EventListItem, MusicianBirthdayItem } from '@/domain/agenda';
-import { IconPlus } from '@/ui/components/icons';
+import { IconPlus } from '@kairos/ui/icons';
 import { AgendaWeekKanbanSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
 import { AgendaBirthdayCard } from '@/ui/features/agenda/AgendaBirthdayCard';
 import { AgendaEventCard } from '@/ui/features/agenda/AgendaEventCard';
@@ -13,7 +13,7 @@ import {
   isSameDay,
   startOfDay,
 } from '@/ui/features/agenda/agenda-date';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 type AgendaWeekKanbanProps = {
   orgSlug: string;

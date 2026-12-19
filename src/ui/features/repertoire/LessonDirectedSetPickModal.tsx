@@ -1,4 +1,4 @@
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 
 type LessonDirectedSetPickModalProps = {
   open: boolean;

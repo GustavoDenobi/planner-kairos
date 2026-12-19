@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { IconChevronDown, IconSettings } from '@/ui/components/icons';
+import { IconChevronDown, IconSettings } from '@kairos/ui/icons';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 

@@ -12,11 +12,11 @@ import { DEFAULT_PIECE_LIST_SORT } from '@/domain/repertoire';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { Modal } from '@/ui/components/Modal';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { Modal } from '@kairos/ui/Modal';
 import { OrgListRowsSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
-import { CategoryHuePicker } from '@/ui/components/CategoryHuePicker';
-import { IconChevronLeft, IconPlus } from '@/ui/components/icons';
+import { CategoryHuePicker } from '@kairos/ui/CategoryHuePicker';
+import { IconChevronLeft, IconPlus } from '@kairos/ui/icons';
 import {
   RepertoireAdminMenu,
   type RepertoireAdminSection,
@@ -50,15 +50,15 @@ import {
   repertoireSectionQueryValue,
 } from '@/ui/features/repertoire/repertoire-routes';
 import {
-  orgListPageHeightClass,
-  orgPageContentClass,
+  listPageHeightClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
+} from '@kairos/ui/ListPageLayout';
 import {
   DEFAULT_CATEGORY_HUE,
   formatCategoryHue,
   parseCategoryHue,
-} from '@/ui/features/repertoire/category-color';
+} from '@kairos/ui/category-color';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -590,8 +590,8 @@ export function RepertoirePage() {
     <div
       className={
         useFixedListLayout
-          ? `flex flex-col ${orgPageContentClass} ${orgListPageHeightClass}`
-          : `${orgPageContentClass} space-y-6`
+          ? `flex flex-col ${pageContentClass} ${listPageHeightClass}`
+          : `${pageContentClass} space-y-6`
       }
     >
       <div

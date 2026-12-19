@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { INSTRUMENT_LOAN_TERM_VARIABLES, type InstrumentLoanTerms } from '@/domain/instruments';
 import { useInstruments } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
 import { instrumentErrorMessage } from './instrument-labels';
 
 const inputClass =

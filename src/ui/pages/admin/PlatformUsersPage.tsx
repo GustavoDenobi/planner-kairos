@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlatformUserSummary } from '@/domain/platform/plan';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { InitialsAvatar } from '@/ui/components/InitialsAvatar';
+import { InitialsAvatar } from '@kairos/ui/InitialsAvatar';
 import {
   AdminPageShell,
   adminEmptyStateClass,

@@ -1,4 +1,4 @@
-import { IconPause, IconPlay, IconX } from '@/ui/components/icons';
+import { IconPause, IconPlay, IconX } from '@kairos/ui/icons';
 import {
   METRONOME_BEATS_OPTIONS,
   type MetronomeBeatsPerMeasure,

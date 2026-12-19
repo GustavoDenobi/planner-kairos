@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent, type ReactNode } from 'react';
 import type { NoteGeometry, NormalizedPoint, ScoreAnnotation } from '../format';
 import { ANNOTATION_COLORS } from '../format';
-import { IconNote, IconPencil, IconX } from './icons';
+import { IconNote, IconPencil, IconX } from '@kairos/ui/icons';
 import {
   annotationFocusOpacity,
   filterPageAnnotations,

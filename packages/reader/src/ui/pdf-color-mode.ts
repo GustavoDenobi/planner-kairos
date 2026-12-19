@@ -4,7 +4,7 @@ import {
   IconScroll,
   IconSun,
   IconSunDim,
-} from './icons';
+} from '@kairos/ui/icons';
 
 export type PdfColorMode = "light" | "dim" | "sepia" | "dark";
 

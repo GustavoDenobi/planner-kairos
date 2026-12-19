@@ -1,7 +1,7 @@
 import { compareByName } from '@/domain/ensemble/sort-order';
 import type { PieceTheme } from '@/domain/repertoire';
-import { IconPencil } from '@/ui/components/icons';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { IconPencil } from '@kairos/ui/icons';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 
 type RepertoireThemesSectionProps = {
   themes: PieceTheme[];

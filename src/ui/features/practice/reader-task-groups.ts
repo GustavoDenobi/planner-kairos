@@ -1,5 +1,5 @@
 import type { PracticeTaskStudentStatus } from '@/domain/practice';
-import { matchesSearchText } from '@/ui/utils/normalize-search-text';
+import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 
 /** Rótulo de tarefa marcada por página (sem item do sumário). */
 export function pageLocationLabel(page: number, endPage: number | null = null): string {

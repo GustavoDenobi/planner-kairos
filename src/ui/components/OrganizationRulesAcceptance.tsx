@@ -1,4 +1,4 @@
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
 
 type OrganizationRulesAcceptanceProps = {
   organizationName: string;

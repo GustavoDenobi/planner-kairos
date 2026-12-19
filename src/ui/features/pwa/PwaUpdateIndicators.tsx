@@ -1,4 +1,4 @@
-import { IconDownload } from '@/ui/components/icons';
+import { IconDownload } from '@kairos/ui/icons';
 import { PWA_UPDATE_TARGET_ATTR, usePwaUpdate, usePwaUpdatePending } from '@/ui/features/pwa/PwaUpdateContext';
 
 const LABEL = 'Nova versão disponível';

@@ -6,7 +6,7 @@ import type {
   UpdateAnnotationSetInput,
 } from '@/domain/repertoire';
 import { AudienceFields, type AudienceGroupOption, type AudienceMusicianOption } from '@/ui/features/audience/AudienceFields';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 
 export type DirectedAnnotationSetModalProps = {
   open: boolean;

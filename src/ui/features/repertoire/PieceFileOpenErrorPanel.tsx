@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PieceFileOpenFailure } from '@/domain/repertoire';
 import { useSignOut } from '@/ui/app/auth/AuthProvider';
-import { useGoBack } from '@/ui/hooks/useGoBack';
+import { useGoBack } from '@kairos/ui/useGoBack';
 import { describePieceFileOpenFailure } from './file-open-failure-labels';
 
 const sectionLabelClass = 'text-xs font-semibold uppercase tracking-wide text-muted';

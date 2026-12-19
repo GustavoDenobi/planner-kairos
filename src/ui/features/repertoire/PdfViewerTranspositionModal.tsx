@@ -5,8 +5,8 @@ import {
   MAX_PART_TRANSPOSE_SEMITONES,
   MIN_PART_TRANSPOSE_SEMITONES,
 } from '@/domain/ensemble';
-import { Modal } from '@/ui/components/Modal';
-import { PartSelect } from '@/ui/components/PartSelect';
+import { Modal } from '@kairos/ui/Modal';
+import { PartSelect } from '@kairos/ui/PartSelect';
 
 export type PdfViewerTransposePartOption = {
   id: string;

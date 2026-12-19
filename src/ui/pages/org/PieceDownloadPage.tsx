@@ -3,11 +3,11 @@ import { Navigate, useParams } from 'react-router-dom';
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
 import { repertoireErrorMessage } from '@/ui/features/repertoire/repertoire-labels';
 import { isOrgAdminAccess } from '@/ui/layouts/nav-config';
-import { downloadFromUrl } from '@/ui/utils/download-url';
+import { downloadFromUrl } from '@kairos/ui/download-url';
 
 export function PieceDownloadPage() {
   const { orgSlug, pieceId } = useParams();

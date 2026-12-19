@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { AnnotationSet } from '@/domain/repertoire';
 import { formatAnnotationSetLabel, resolveAnnotationSetAudience } from '@/domain/repertoire';
 import type { AnnotationSetAudienceLookup } from '@/domain/repertoire';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { IconPencil, IconPlus, IconTrash } from '@/ui/components/icons';
-import { Modal } from '@/ui/components/Modal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { IconPencil, IconPlus, IconTrash } from '@kairos/ui/icons';
+import { Modal } from '@kairos/ui/Modal';
 
 export type DirectedAnnotationSetManageModalProps = {
   open: boolean;

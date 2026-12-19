@@ -11,7 +11,7 @@ import type {
 import { PRACTICE_DAILY_ALL_WEEKDAYS, practiceTaskExcerpt } from '@/domain/practice';
 import { useAgenda, usePractice } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { AudienceFields } from '@/ui/features/audience';
 import {
   addDays,

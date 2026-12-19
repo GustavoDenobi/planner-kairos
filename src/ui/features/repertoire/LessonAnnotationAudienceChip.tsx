@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReadingPlaylistSourceEventAudience } from '@/domain/repertoire';
 import { formatSourceEventAudienceLabel } from '@/domain/repertoire';
-import { IconPencil } from '@/ui/components/icons';
+import { IconPencil } from '@kairos/ui/icons';
 
 export type LessonAudiencePreset = {
   id: string;

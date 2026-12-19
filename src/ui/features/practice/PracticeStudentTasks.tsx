@@ -10,8 +10,8 @@ import {
 } from '@/application/practice';
 import type { PracticeTask } from '@/domain/practice';
 import { useAgenda, usePractice } from '@/ui/app/AppServicesContext';
-import { Modal } from '@/ui/components/Modal';
-import { IconChevronDown, IconPlus } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { IconChevronDown, IconPlus } from '@kairos/ui/icons';
 import { PracticeStatusBadge } from '@/ui/features/practice/PracticeStatusBadge';
 import { PracticeSubmissionReview } from '@/ui/features/practice/PracticeSubmissionReview';
 import { PracticeTaskForm } from '@/ui/features/practice/PracticeTaskForm';

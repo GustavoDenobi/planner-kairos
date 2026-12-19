@@ -4,7 +4,7 @@ import {
   PIECE_AUDIO_ACCESS_SCOPE_OPTIONS,
   PIECE_FILE_ACCESS_SCOPE_OPTIONS,
 } from '@/ui/features/repertoire/piece-access-labels';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 
 type AccessScopeFieldsetProps = {
   legend: string;

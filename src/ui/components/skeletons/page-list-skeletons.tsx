@@ -1,4 +1,4 @@
-import { LoadingSkeleton, Skeleton } from '@/ui/components/Skeleton';
+import { LoadingSkeleton, Skeleton } from '@kairos/ui/Skeleton';
 
 const listGapClass = 'flex flex-col gap-2';
 

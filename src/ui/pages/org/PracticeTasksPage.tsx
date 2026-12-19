@@ -8,8 +8,8 @@ import type {
 import { usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { IconPlus } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { IconPlus } from '@kairos/ui/icons';
 import { PracticeStatusBadge } from '@/ui/features/practice/PracticeStatusBadge';
 import {
   formatPracticeTaskSchedule,
@@ -18,10 +18,10 @@ import {
 import { practiceTaskNewPath, practiceTaskPath } from '@/ui/features/practice/practice-routes';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import {
-  orgListPageHeightClass,
-  orgListScrollAreaClass,
-  orgPageContentClass,
-} from '@/ui/layouts/OrgListPageLayout';
+  listPageHeightClass,
+  listScrollAreaClass,
+  pageContentClass,
+} from '@kairos/ui/ListPageLayout';
 
 function audienceSummary(item: ManagedPracticeTaskItem): string {
   const parts = item.task.groups.map((group) => group.name);
@@ -134,7 +134,7 @@ export function PracticeTasksPage() {
   const isEmpty = !isLoading && list !== null && managed.length === 0 && assigned.length === 0;
 
   return (
-    <div className={`flex flex-col ${orgPageContentClass} ${orgListPageHeightClass}`}>
+    <div className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}>
       <div className="flex shrink-0 items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-text">Tarefas</h1>
         {list?.canCreate && online ? (
@@ -149,7 +149,7 @@ export function PracticeTasksPage() {
         ) : null}
       </div>
 
-      <div className={`mt-4 ${orgListScrollAreaClass}`}>
+      <div className={`mt-4 ${listScrollAreaClass}`}>
         {!online ? (
           <p className="mb-3 text-sm text-muted">
             Sem conexão. As tarefas aparecem quando a internet voltar; suas gravações continuam

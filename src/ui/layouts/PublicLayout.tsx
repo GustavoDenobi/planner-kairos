@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
+import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
 import { PublicPrivacyFooter } from '@/ui/components/PublicPrivacyFooter';
 
 export function PublicLayout() {

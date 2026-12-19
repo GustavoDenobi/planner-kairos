@@ -4,10 +4,10 @@ import type { PracticeStudentRow, PracticeTaskDetail } from '@/application/pract
 import { usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackButton } from '@/ui/components/BackButton';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { IconPencil, IconTrash } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { BackButton } from '@kairos/ui/BackButton';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { IconPencil, IconTrash } from '@kairos/ui/icons';
 import { useMarkSubjectNotificationsRead } from '@/ui/features/notifications/useMarkSubjectNotificationsRead';
 import { PracticeDailyStrip } from '@/ui/features/practice/PracticeDailyStrip';
 import { PracticeReferenceSummary } from '@/ui/features/practice/PracticeReferenceSummary';
@@ -25,7 +25,7 @@ import {
   practiceErrorMessage,
 } from '@/ui/features/practice/practice-labels';
 import { practiceTaskEditPath, practiceTasksPath } from '@/ui/features/practice/practice-routes';
-import { orgPageContentClass, scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass, scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 /** Botão secundário sobre o fundo da página: preenchido, não só contorno. */
 const secondaryButtonClass =
@@ -135,7 +135,7 @@ export function PracticeTaskDetailPage() {
 
   if (error || (!isLoading && !detail)) {
     return (
-      <div className={`${orgPageContentClass} space-y-4`}>
+      <div className={`${pageContentClass} space-y-4`}>
         <BackButton fallbackTo={practiceTasksPath(orgSlug)} />
         <p className="text-sm text-muted">{error ?? practiceErrorMessage('not_found')}</p>
       </div>
@@ -196,7 +196,7 @@ export function PracticeTaskDetailPage() {
   const others = students.filter((row) => row.progress.status !== 'submitted');
 
   return (
-    <div className={`${orgPageContentClass} min-h-0 flex-1 overflow-y-auto ${scrollContentEndPaddingClass}`}>
+    <div className={`${pageContentClass} min-h-0 flex-1 overflow-y-auto ${scrollContentEndPaddingClass}`}>
       <div className="space-y-6">
         <div className="flex items-start gap-2">
           <BackButton fallbackTo={practiceTasksPath(orgSlug)} />

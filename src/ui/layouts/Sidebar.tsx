@@ -10,11 +10,11 @@ import {
   IconMoreVertical,
   IconUser,
   IconSettings,
-} from '@/ui/components/icons';
+} from '@kairos/ui/icons';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import { OrgPickerPanel } from '@/ui/components/OrgPickerDropdown';
 import { NotificationBell } from '@/ui/features/notifications/NotificationBell';
-import { DisplayPreferencesControls } from '@/ui/components/DisplayPreferencesControls';
+import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
 import { PwaInstallSidebarButton } from '@/ui/features/pwa/PwaInstallSidebarButton';
 import { PwaUpdateSidebarButton } from '@/ui/features/pwa/PwaUpdateIndicators';
 import { PWA_INSTALL_BANNER_LABEL } from '@/ui/features/pwa/pwa-install-labels';
@@ -24,7 +24,7 @@ import { useUserProfile } from '@/ui/hooks/useUserProfile';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import { getNavItemsForOrg, type NavItem } from '@/ui/layouts/nav-config';
 import { useSidebarCollapsed } from '@/ui/layouts/useSidebarCollapsed';
-import { spacing } from '@/ui/theme/tokens';
+import { spacing } from '@kairos/ui/tokens';
 
 type SidebarProps = {
   orgSlug: string;

@@ -7,9 +7,9 @@ import type {
 } from '@/domain/repertoire';
 import { resolveNavigationShortcutColor } from '@/domain/repertoire';
 
-import { Modal } from '@/ui/components/Modal';
-import { SortableList } from '@/ui/components/SortableList';
-import { IconGripVertical } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { SortableList } from '@kairos/ui/SortableList';
+import { IconGripVertical } from '@kairos/ui/icons';
 
 export type ShortcutPickRequest =
   | { kind: 'target' }

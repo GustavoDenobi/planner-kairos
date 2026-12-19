@@ -12,12 +12,12 @@ import type {
   PieceFileWithLinks,
 } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { IconFilter, IconGripVertical, IconLock, IconPencil, IconPlus, IconPrint, IconScoreSheet, IconPlay, IconShare } from '@/ui/components/icons';
-import { SortableList } from '@/ui/components/SortableList';
+import { IconFilter, IconGripVertical, IconLock, IconPencil, IconPlus, IconPrint, IconScoreSheet, IconPlay, IconShare } from '@kairos/ui/icons';
+import { SortableList } from '@kairos/ui/SortableList';
 import { OfflineDownloadButton } from '@/ui/features/pwa/OfflineDownloadButton';
 import { formatPartLinks, pieceFileKindLabel } from '@/ui/features/repertoire/repertoire-labels';
-import { scrollContentEndPaddingClass } from '@/ui/layouts/OrgListPageLayout';
-import { PartSelect } from '@/ui/components/PartSelect';
+import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
+import { PartSelect } from '@kairos/ui/PartSelect';
 
 type PartFilterOption = {
   partId: string;

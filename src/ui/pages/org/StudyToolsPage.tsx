@@ -10,7 +10,7 @@ import { StudyRecorderCard } from '@/ui/features/study-tools/StudyRecorderCard';
 import { StudyTimerCard } from '@/ui/features/study-tools/StudyTimerCard';
 import { StudyTunerCard } from '@/ui/features/study-tools/StudyTunerCard';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 
 export function StudyToolsPage() {
   const { orgSlug } = useParams();
@@ -45,7 +45,7 @@ export function StudyToolsPage() {
   const partOptions = useMemo(() => mapTransposePartOptions(parts), [parts]);
 
   return (
-    <div className={`${orgPageContentClass} space-y-6`}>
+    <div className={`${pageContentClass} space-y-6`}>
       <header>
         <h1 className="text-2xl font-semibold text-text">Ferramentas</h1>
       </header>

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { TopLoadingBar } from '@/ui/components/TopLoadingBar';
+import { TopLoadingBar } from '../components/TopLoadingBar';
 
 export type LoadingBarPlacement = 'default' | 'belowAppHeader' | 'belowReaderHeader';
 

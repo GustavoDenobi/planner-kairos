@@ -1,4 +1,4 @@
-import { IconDownload } from '@/ui/components/icons';
+import { IconDownload } from '@kairos/ui/icons';
 import {
   getPwaInstallBannerHint,
   PWA_INSTALL_BANNER_LABEL,

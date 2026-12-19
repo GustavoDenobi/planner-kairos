@@ -4,10 +4,10 @@ import type { OrganizationPlanOverview } from '@/domain/platform/plan';
 import type { OrganizationBillingOverview } from '@/domain/platform/billing';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { BackButton } from '@/ui/components/BackButton';
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
+import { BackButton } from '@kairos/ui/BackButton';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
 import { OrgAvatar } from '@/ui/components/OrgAvatar';
-import { Tabs } from '@/ui/components/Tabs';
+import { Tabs } from '@kairos/ui/Tabs';
 import { OrganizationBillingCard } from '@/ui/features/org/OrganizationBillingCard';
 import { LoanTermsEditor } from '@/ui/features/instruments/LoanTermsEditor';
 import { McpConnectorSection } from '@/ui/features/org/McpConnectorSection';
@@ -15,7 +15,7 @@ import { OrganizationPlanOverviewSection } from '@/ui/features/org/OrganizationP
 import { timeZoneOptions } from '@/ui/features/org/time-zone-options';
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from '@/domain/practice';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 import { organizationImageErrorMessage } from '@/ui/utils/organizationImageValidation';
 
 export function OrganizationSettingsPage() {
@@ -206,7 +206,7 @@ export function OrganizationSettingsPage() {
   }
 
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <div className="flex items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/agenda`} />
         <h1 className="text-2xl font-semibold text-text">Editar organização</h1>

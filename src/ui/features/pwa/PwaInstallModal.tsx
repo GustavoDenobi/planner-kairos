@@ -1,4 +1,4 @@
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { getPwaInstallCopy } from '@/ui/features/pwa/pwa-install-labels';
 import { usePwaInstallContext } from '@/ui/features/pwa/PwaInstallContext';
 

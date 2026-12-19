@@ -1,6 +1,6 @@
 import type { PieceFileWithLinks } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 
 type PieceAudioPickerModalProps = {

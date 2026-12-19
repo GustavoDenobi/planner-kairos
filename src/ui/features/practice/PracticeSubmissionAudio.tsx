@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { practiceSubmissionFileExtension } from '@/domain/practice';
 import { usePractice } from '@/ui/app/AppServicesContext';
-import { IconDownload, IconLoader, IconPlay } from '@/ui/components/icons';
+import { IconDownload, IconLoader, IconPlay } from '@kairos/ui/icons';
 import { canBrowserPlayAudio } from '@/ui/features/practice/audio-playback';
 import { practiceErrorMessage } from '@/ui/features/practice/practice-labels';
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EventRecurrence, RecurrenceRule } from '@/domain/agenda';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import { toDatetimeLocalValue } from '@/ui/features/agenda/agenda-date';
 import { RecurrenceFormFields } from '@/ui/features/agenda/RecurrenceFormFields';
 

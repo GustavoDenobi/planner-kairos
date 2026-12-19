@@ -1,8 +1,8 @@
 import type { PieceCategory } from '@/domain/repertoire';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { IconPencil } from '@/ui/components/icons';
-import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { IconPencil } from '@kairos/ui/icons';
+import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 
 type RepertoireCategoriesSectionProps = {
   categories: PieceCategory[];

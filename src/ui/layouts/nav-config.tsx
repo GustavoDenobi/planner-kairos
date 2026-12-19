@@ -10,7 +10,7 @@ import {
   IconTrumpet,
   IconUser,
   IconGroups,
-} from '@/ui/components/icons';
+} from '@kairos/ui/icons';
 import type { ReactNode } from 'react';
 
 export type NavItem = {

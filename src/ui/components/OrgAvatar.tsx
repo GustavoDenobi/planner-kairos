@@ -1,6 +1,6 @@
 import type { Organization } from '@/domain/identity';
 import { useOrgImageUrl } from '@/ui/hooks/useOrgImageUrl';
-import { getInitials } from '@/ui/utils/initials';
+import { getInitials } from '@kairos/ui/initials';
 
 type OrgAvatarProps = {
   organization: Organization;

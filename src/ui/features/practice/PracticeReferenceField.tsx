@@ -9,7 +9,7 @@ import type {
   PieceListItem,
 } from "@/domain/repertoire";
 import { useRepertoire } from "@/ui/app/AppServicesContext";
-import { IconPlus, IconX } from "@/ui/components/icons";
+import { IconPlus, IconX } from "@kairos/ui/icons";
 import { EventProgramPiecePicker } from "@/ui/features/agenda/EventProgramPiecePicker";
 import {
   ScoreExcerptScopeFields,

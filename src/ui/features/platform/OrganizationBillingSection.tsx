@@ -11,8 +11,8 @@ import {
   type OrganizationBilling,
 } from '@/domain/platform/billing';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Modal } from '@/ui/components/Modal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { Modal } from '@kairos/ui/Modal';
 import {
   adminFieldClass,
   adminPrimaryButtonClass,

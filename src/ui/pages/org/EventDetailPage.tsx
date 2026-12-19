@@ -20,10 +20,10 @@ import {
 import { useAgenda, useOffline } from "@/ui/app/AppServicesContext";
 import { useAuth } from "@/ui/app/auth/AuthProvider";
 import { useOrg } from "@/ui/app/OrgProvider";
-import { useLoadingBar } from "@/ui/app/loading-bar/useLoadingBar";
-import { BackButton } from "@/ui/components/BackButton";
-import { ConfirmModal } from "@/ui/components/ConfirmModal";
-import { Tabs } from "@/ui/components/Tabs";
+import { useLoadingBar } from "@kairos/ui/useLoadingBar";
+import { BackButton } from "@kairos/ui/BackButton";
+import { ConfirmModal } from "@kairos/ui/ConfirmModal";
+import { Tabs } from "@kairos/ui/Tabs";
 import {
   fromDatetimeLocalValue,
   formatEventTime,
@@ -47,10 +47,10 @@ import { EventProgramSection } from "@/ui/features/agenda/EventProgramSection";
 import { EventAbsencesSection } from "@/ui/features/agenda/EventAbsencesSection";
 import { EventPracticeTasksSection } from "@/ui/features/practice/PracticeStudentTasks";
 import {
-  orgListPageHeightClass,
-  orgPageContentClass,
+  listPageHeightClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from "@/ui/layouts/OrgListPageLayout";
+} from "@kairos/ui/ListPageLayout";
 import { useOnlineStatus } from "@/ui/features/pwa/useOnlineStatus";
 
 function mergeOptions<T extends { id: string }>(primary: T[], extra: T[]): T[] {
@@ -508,7 +508,7 @@ export function EventDetailPage() {
   if (isLoading) {
     return (
       <div
-        className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}
+        className={`${pageContentClass} px-4 py-6 ${listPageHeightClass}`}
       >
         <p className="text-sm text-muted">Carregando…</p>
       </div>
@@ -518,7 +518,7 @@ export function EventDetailPage() {
   if (!event || error) {
     return (
       <div
-        className={`${orgPageContentClass} px-4 py-6 ${orgListPageHeightClass}`}
+        className={`${pageContentClass} px-4 py-6 ${listPageHeightClass}`}
       >
         <div className="space-y-4">
           <BackButton fallbackTo={agendaPath(orgSlug ?? "")} />
@@ -614,7 +614,7 @@ export function EventDetailPage() {
 
   return (
     <div
-      className={`flex min-h-0 flex-col overflow-y-auto ${scrollContentEndPaddingClass} ${orgPageContentClass} ${orgListPageHeightClass}`}
+      className={`flex min-h-0 flex-col overflow-y-auto ${scrollContentEndPaddingClass} ${pageContentClass} ${listPageHeightClass}`}
     >
       <section className="mb-6 space-y-2">
         <div className="flex items-start gap-2">

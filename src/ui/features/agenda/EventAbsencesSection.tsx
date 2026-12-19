@@ -7,7 +7,7 @@ import type {
   EventParticipant,
 } from '@/domain/agenda';
 import { groupEventParticipants } from '@/domain/agenda';
-import { IconChevronDown } from '@/ui/components/icons';
+import { IconChevronDown } from '@kairos/ui/icons';
 import { useAgenda } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';

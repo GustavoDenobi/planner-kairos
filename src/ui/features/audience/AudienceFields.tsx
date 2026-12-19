@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { GroupKind } from '@/domain/ensemble';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { IconUser, IconX } from '@/ui/components/icons';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { IconUser, IconX } from '@kairos/ui/icons';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
-import { matchesSearchText } from '@/ui/utils/normalize-search-text';
+import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 
 export type AudienceGroupOption = {
   id: string;

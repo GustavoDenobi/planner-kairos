@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PieceListItem } from '@/domain/repertoire';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 
 type EventProgramPiecePickerProps = {
   open: boolean;

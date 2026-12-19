@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { IconMic, IconPause, IconPlay, IconRecord } from '@/ui/components/icons';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { IconMic, IconPause, IconPlay, IconRecord } from '@kairos/ui/icons';
 import {
   useStudyRecordingControlsSurface,
   useStudyRecordingElapsedMs,

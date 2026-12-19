@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useOffline } from '@/ui/app/AppServicesContext';
 
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 
-import { IconAlertTriangle, IconCheck, IconOffline } from '@/ui/components/icons';
+import { IconAlertTriangle, IconCheck, IconOffline } from '@kairos/ui/icons';
 
 import { formatBytes, shouldWarnDownloadSize } from '@/ui/features/repertoire/pdf-load';
 

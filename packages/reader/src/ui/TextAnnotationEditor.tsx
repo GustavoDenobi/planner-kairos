@@ -10,7 +10,7 @@ import {
   normalizeTextFontFamily,
   resolvePresetVisualStroke,
 } from '../format';
-import { IconCopy, IconItalic, IconTrash } from './icons';
+import { IconCopy, IconItalic, IconTrash } from '@kairos/ui/icons';
 import {
   computeViewportClampOffset,
   getContainingClipRect,

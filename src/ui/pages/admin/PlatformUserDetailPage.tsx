@@ -4,7 +4,7 @@ import type { AccessRole } from '@/domain/identity';
 import type { PlatformOrganizationSummary } from '@/domain/platform/plan';
 import type { PlatformUserDetail } from '@/domain/platform/plan';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { BackButton } from '@/ui/components/BackButton';
+import { BackButton } from '@kairos/ui/BackButton';
 import {
   adminEmptyStateClass,
   adminFieldClass,
@@ -14,7 +14,7 @@ import {
   adminSectionClass,
   adminSelectClass,
 } from '@/ui/features/platform/admin-page-shell';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 import { platformErrorMessage } from '@/ui/features/platform/platform-labels';
 
 const ROLES: { value: AccessRole; label: string }[] = [
@@ -157,7 +157,7 @@ export function PlatformUserDetailPage() {
 
   if (isLoading) {
     return (
-      <div className={orgPageContentClass}>
+      <div className={pageContentClass}>
         <p className={adminEmptyStateClass}>Carregando usuário…</p>
       </div>
     );
@@ -165,14 +165,14 @@ export function PlatformUserDetailPage() {
 
   if (!user) {
     return (
-      <div className={orgPageContentClass}>
+      <div className={pageContentClass}>
         <p className="text-sm text-red-600">{error ?? 'Usuário não encontrado.'}</p>
       </div>
     );
   }
 
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <BackButton fallbackTo="/admin/usuarios" />
 
       <div className="mt-4">

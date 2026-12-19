@@ -6,13 +6,13 @@ import { canEditLoanPhotos, isLoanOverdue } from '@/domain/instruments';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { BackButton } from '@/ui/components/BackButton';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { MarkdownContent } from '@/ui/components/MarkdownContent';
-import { Modal } from '@/ui/components/Modal';
-import { IconDownload } from '@/ui/components/icons';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { BackButton } from '@kairos/ui/BackButton';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { MarkdownContent } from '@kairos/ui/MarkdownContent';
+import { Modal } from '@kairos/ui/Modal';
+import { IconDownload } from '@kairos/ui/icons';
 import { InstrumentPhotoGallery } from '@/ui/features/instruments/InstrumentPhotoGallery';
 import { LoanStatusBadge } from '@/ui/features/instruments/InstrumentBadges';
 import { instrumentPath } from '@/ui/features/instruments/instrument-routes';
@@ -26,12 +26,12 @@ import {
 } from '@/ui/features/instruments/instrument-labels';
 import { buildLoanPdf, loanPdfFilename } from '@/ui/features/instruments/loan-pdf-export';
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
-import { downloadBlob } from '@/ui/utils/download-url';
+import { downloadBlob } from '@kairos/ui/download-url';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import {
-  orgPageContentClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
+} from '@kairos/ui/ListPageLayout';
 
 const inputClass =
   'w-full rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary';
@@ -167,7 +167,7 @@ export function InstrumentLoanPage() {
   }
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${orgPageContentClass}`}>
+    <div className={`flex min-h-0 flex-1 flex-col ${pageContentClass}`}>
       <div className="flex shrink-0 items-center gap-2">
         <BackButton fallbackTo={backTo} />
         <h1 className="min-w-0 truncate text-2xl font-semibold text-text">Empréstimo</h1>

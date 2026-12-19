@@ -4,7 +4,7 @@ import {
   categoryBackgroundColor,
   contrastingTextColor,
   parseCategoryHue,
-} from '@/ui/features/repertoire/category-color';
+} from '@kairos/ui/category-color';
 
 export function eventTypeBadgeStyle(type: {
   kind: EventKind;

@@ -2,7 +2,7 @@ import {
   categoryBackgroundColor,
   contrastingTextColor,
   parseCategoryHue,
-} from '@/ui/features/repertoire/category-color';
+} from '../lib/category-color';
 
 type CategoryBadgeProps = {
   label: string;

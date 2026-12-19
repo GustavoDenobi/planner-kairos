@@ -8,13 +8,13 @@ import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { useAgenda, useOffline, usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { CategoryHuePicker } from '@/ui/components/CategoryHuePicker';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Modal } from '@/ui/components/Modal';
-import { Toast } from '@/ui/components/Toast';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { CategoryHuePicker } from '@kairos/ui/CategoryHuePicker';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { Modal } from '@kairos/ui/Modal';
+import { Toast } from '@kairos/ui/Toast';
 import { AgendaEventTypesListSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
-import { IconChevronLeft, IconPlus, IconSettings } from '@/ui/components/icons';
+import { IconChevronLeft, IconPlus, IconSettings } from '@kairos/ui/icons';
 import { AgendaEventTypesSection } from '@/ui/features/agenda/AgendaEventTypesSection';
 import { AgendaEventsSection } from '@/ui/features/agenda/AgendaEventsSection';
 import { AgendaWeekKanban } from '@/ui/features/agenda/AgendaWeekKanban';
@@ -66,11 +66,11 @@ import {
   DEFAULT_CATEGORY_HUE,
   formatCategoryHue,
   parseCategoryHue,
-} from '@/ui/features/repertoire/category-color';
+} from '@kairos/ui/category-color';
 import {
-  orgListPageHeightClass,
+  listPageHeightClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
+} from '@kairos/ui/ListPageLayout';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 const EVENT_KIND_OPTIONS: EventKind[] = ['rehearsal', 'service', 'class', 'special'];
@@ -668,7 +668,7 @@ export function AgendaPage() {
 
   return (
     <>
-      <div className={`flex min-w-0 flex-col overflow-hidden w-full ${orgListPageHeightClass}`}>
+      <div className={`flex min-w-0 flex-col overflow-hidden w-full ${listPageHeightClass}`}>
         <div className="min-w-0 w-full max-w-full shrink-0 space-y-4 overflow-x-hidden pb-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">

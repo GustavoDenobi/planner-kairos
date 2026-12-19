@@ -7,7 +7,7 @@ import {
   type PieceCategory,
   type RepertoireReportPieceRow,
 } from '@/domain/repertoire';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
 import { PERFORMANCE_RANKING_SORT_LABELS } from '@/ui/features/repertoire/repertoire-report-labels';
 

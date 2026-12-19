@@ -1,4 +1,4 @@
-import type { LoadingBarPlacement } from '@/ui/app/loading-bar/LoadingBarProvider';
+import type { LoadingBarPlacement } from '../loading-bar/LoadingBarProvider';
 
 type TopLoadingBarProps = {
   isLoading: boolean;

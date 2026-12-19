@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isPieceFileScore } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { IconChevronLeft, IconChevronRight, IconAlertTriangle, IconSparkles } from '@/ui/components/icons';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { IconChevronLeft, IconChevronRight, IconAlertTriangle, IconSparkles } from '@kairos/ui/icons';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 import {
   PartLinkChecklist,
   type PartLinkSelection,

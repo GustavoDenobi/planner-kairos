@@ -10,8 +10,8 @@ import type {
   SuggestedPieceDetails,
 } from '@/domain/repertoire';
 import type { Result } from '@/domain/shared';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { IconSparkles } from '@/ui/components/icons';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { IconSparkles } from '@kairos/ui/icons';
 import {
   AI_ANALYSIS_COST_NOTE,
   aiSuggestionErrorMessage,

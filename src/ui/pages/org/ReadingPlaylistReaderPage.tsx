@@ -33,9 +33,9 @@ import { useAuth } from '@/ui/app/auth/AuthProvider';
 
 import { useOrg } from '@/ui/app/OrgProvider';
 
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 
-import { BackLink } from '@/ui/components/BackButton';
+import { BackLink } from '@kairos/ui/BackButton';
 
 import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { PdfViewer, PdfViewerPlaylistNav, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
@@ -77,7 +77,7 @@ import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenE
 
 import { useHybridLoadProgress } from '@kairos/reader/ui/load-progress';
 
-import { useGoBack } from '@/ui/hooks/useGoBack';
+import { useGoBack } from '@kairos/ui/useGoBack';
 
 import {
 
@@ -91,7 +91,7 @@ import {
 
 import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
 
-import { readReturnTo } from '@/ui/navigation/return-to';
+import { readReturnTo } from '@kairos/ui/return-to';
 
 import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
 
@@ -104,7 +104,7 @@ import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { ReadingPlaylistItemsModal } from '@/ui/features/repertoire/ReadingPlaylistItemsModal';
-import { IconPlaylist } from '@/ui/components/icons';
+import { IconPlaylist } from '@kairos/ui/icons';
 
 import type { AssignmentWithDetails } from '@/domain/ensemble';
 

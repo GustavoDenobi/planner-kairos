@@ -1,4 +1,4 @@
-import { IconWifiOff } from '@/ui/components/icons';
+import { IconWifiOff } from '@kairos/ui/icons';
 import { useOnlineStatus } from './useOnlineStatus';
 
 type OfflineBannerProps = {

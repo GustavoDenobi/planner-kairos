@@ -11,7 +11,7 @@ import {
 } from '@/application/ports/offline-annotation-store';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { PieceFileOpenErrorPanel } from '@/ui/features/repertoire/PieceFileOpenErrorPanel';
 import { PdfViewer, type DirectedSetOption, type SectionLeadOption } from '@/ui/features/repertoire/PdfViewer';
 import { DirectedAnnotationSetModal } from '@/ui/features/repertoire/DirectedAnnotationSetModal';
@@ -29,7 +29,7 @@ import {
 } from '@/ui/features/pwa/OfflineDownloadButton';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
-import { useGoBack } from '@/ui/hooks/useGoBack';
+import { useGoBack } from '@kairos/ui/useGoBack';
 import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';

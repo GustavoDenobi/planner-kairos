@@ -1,5 +1,5 @@
 import type * as pdfjs from 'pdfjs-dist';
-import { downloadBlob } from '@/ui/utils/download-url';
+import { downloadBlob } from '@kairos/ui/download-url';
 
 export function pdfShareFilename(name?: string | null): string {
   const trimmed = name?.trim();

@@ -1,5 +1,5 @@
-import { IconChevronLeft, IconX } from '@/ui/components/icons';
-import { useGoBack } from '@/ui/hooks/useGoBack';
+import { IconChevronLeft, IconX } from '../icons';
+import { useGoBack } from '../lib/useGoBack';
 
 const defaultClassName =
   'flex shrink-0 items-center justify-center rounded-lg border border-border p-1 text-muted transition-colors hover:bg-surface hover:text-text';

@@ -6,7 +6,7 @@ import {
   IconColumns,
   IconFilter,
   IconList,
-} from '@/ui/components/icons';
+} from '@kairos/ui/icons';
 import { eventKindLabel } from '@/ui/features/agenda/agenda-labels';
 import type { AgendaViewMode } from '@/ui/features/agenda/agenda-view-storage';
 

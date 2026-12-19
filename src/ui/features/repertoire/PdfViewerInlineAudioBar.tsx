@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { IconPause, IconPlay, IconVolume, IconVolumeMuted, IconX } from '@/ui/components/icons';
+import { IconPause, IconPlay, IconVolume, IconVolumeMuted, IconX } from '@kairos/ui/icons';
 import { isIosVolumeControlUnsupported } from '@/ui/features/repertoire/audio-device';
 
 function subscribeToSmallScreen(onStoreChange: () => void): () => void {

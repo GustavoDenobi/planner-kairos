@@ -1,30 +1,30 @@
 import type { ReactNode, Ref } from 'react';
 
-export const orgPageContentClass = 'w-full max-w-6xl';
+export const pageContentClass = 'w-full max-w-6xl';
 
-export const orgListPageHeightClass = 'min-h-0 flex-1';
+export const listPageHeightClass = 'min-h-0 flex-1';
 
 /** ~1/3 da viewport — respiro após o último item em áreas com scroll. */
 export const scrollContentEndPaddingClass = 'scroll-content-end-padding';
 
-export const orgListScrollAreaClass = `min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`;
+export const listScrollAreaClass = `min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`;
 
-type OrgListPageLayoutProps = {
+type ListPageLayoutProps = {
   header: ReactNode;
   toolbar?: ReactNode;
   children: ReactNode;
   scrollRef?: Ref<HTMLDivElement>;
 };
 
-export function OrgListPageLayout({
+export function ListPageLayout({
   header,
   toolbar,
   children,
   scrollRef,
-}: OrgListPageLayoutProps) {
+}: ListPageLayoutProps) {
   return (
     <div
-      className={`flex flex-col ${orgPageContentClass} ${orgListPageHeightClass}`}
+      className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}
     >
       <div className="shrink-0 space-y-4 pb-6">
         {header}
@@ -32,7 +32,7 @@ export function OrgListPageLayout({
       </div>
       <div
         ref={scrollRef}
-        className={orgListScrollAreaClass}
+        className={listScrollAreaClass}
       >
         {children}
       </div>

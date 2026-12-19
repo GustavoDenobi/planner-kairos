@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { UiScaleContext } from '@/ui/app/uiScaleContext';
+import { UiScaleContext } from './uiScaleContext';
 
 export function useUiScale() {
   const context = useContext(UiScaleContext);

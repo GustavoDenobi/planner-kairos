@@ -6,9 +6,9 @@ import { instrumentDisplayStatus, isLoanOverdue } from '@/domain/instruments';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
-import { IconChevronRight, IconTrumpet } from '@/ui/components/icons';
-import { Tabs } from '@/ui/components/Tabs';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { IconChevronRight, IconTrumpet } from '@kairos/ui/icons';
+import { Tabs } from '@kairos/ui/Tabs';
 import { InstrumentStatusBadge, LoanStatusBadge } from '@/ui/features/instruments/InstrumentBadges';
 import { InstrumentFormModal } from '@/ui/features/instruments/InstrumentFormModal';
 import { MyInstrumentLoansSection } from '@/ui/features/instruments/MyInstrumentLoansSection';
@@ -21,10 +21,10 @@ import {
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import {
-  orgPageContentClass,
+  pageContentClass,
   scrollContentEndPaddingClass,
-} from '@/ui/layouts/OrgListPageLayout';
-import { matchesSearchText } from '@/ui/utils/normalize-search-text';
+} from '@kairos/ui/ListPageLayout';
+import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 
 type StatusFilter = 'all' | 'overdue' | InstrumentDisplayStatus;
 
@@ -286,7 +286,7 @@ export function InstrumentsPage() {
   ) : null;
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${orgPageContentClass}`}>
+    <div className={`flex min-h-0 flex-1 flex-col ${pageContentClass}`}>
       <h1 className="shrink-0 text-2xl font-semibold text-text">
         {isAdmin ? 'Instrumentos' : 'Meus instrumentos'}
       </h1>

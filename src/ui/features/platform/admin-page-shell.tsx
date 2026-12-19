@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 
 type AdminPageShellProps = {
   title: string;
@@ -11,7 +11,7 @@ type AdminPageShellProps = {
 
 export function AdminPageShell({ title, subtitle, action, toolbar, children }: AdminPageShellProps) {
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-text">{title}</h1>

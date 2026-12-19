@@ -9,14 +9,14 @@ import {
   type RepertoirePieceMembership,
 } from '@/domain/repertoire/repertoire-picker-counts';
 import type { PieceCategory } from '@/domain/repertoire';
-import { IconChevronLeft } from '@/ui/components/icons';
+import { IconChevronLeft } from '@kairos/ui/icons';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
 import { REPERTOIRE_UNLINKED_LABEL } from '@/ui/features/repertoire/repertoire-filter-ids';
 import {
   categoryBadgeStyle,
   categoryCardStyle,
   neutralCategoryCardStyle,
-} from '@/ui/features/repertoire/category-color';
+} from '@kairos/ui/category-color';
 
 export type RepertoireGroupPickerOption = {
   id: string;

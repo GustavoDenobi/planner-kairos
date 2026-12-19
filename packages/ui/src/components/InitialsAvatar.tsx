@@ -1,4 +1,4 @@
-import { getInitials } from '@/ui/utils/initials';
+import { getInitials } from '../lib/initials';
 
 type InitialsAvatarProps = {
   name: string;

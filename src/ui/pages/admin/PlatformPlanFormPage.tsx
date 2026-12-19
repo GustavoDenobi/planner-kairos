@@ -1,15 +1,15 @@
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { usePlatform } from '@/ui/app/AppServicesContext';
-import { BackButton } from '@/ui/components/BackButton';
+import { BackButton } from '@kairos/ui/BackButton';
 import {
   adminEmptyStateClass,
   adminFieldClass,
   adminPrimaryButtonClass,
   adminSectionClass,
 } from '@/ui/features/platform/admin-page-shell';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
 import { platformErrorMessage, slugify } from '@/ui/features/platform/platform-labels';
 
 function parseOptionalInt(value: string): number | null {
@@ -127,14 +127,14 @@ export function PlatformPlanFormPage() {
 
   if (isLoading) {
     return (
-      <div className={orgPageContentClass}>
+      <div className={pageContentClass}>
         <p className={adminEmptyStateClass}>Carregando plano…</p>
       </div>
     );
   }
 
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <BackButton fallbackTo="/admin/planos" />
 
       <h1 className="mt-4 text-2xl font-bold text-text">

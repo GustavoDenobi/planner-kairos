@@ -9,7 +9,7 @@ import { eventPath } from '@/ui/features/agenda/agenda-routes';
 import { formatEventTime } from '@/ui/features/agenda/agenda-date';
 import { eventTypeBadgeStyle } from '@/ui/features/agenda/event-type-color';
 import { EventAudienceChips } from '@/ui/features/agenda/EventAudienceChips';
-import { IconMusic } from '@/ui/components/icons';
+import { IconMusic } from '@kairos/ui/icons';
 
 type AgendaEventCardProps = {
   orgSlug: string;

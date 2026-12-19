@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import type { InstrumentListItem } from '@/domain/instruments';
 import type { MusicianListItem } from '@/domain/ensemble';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { Modal } from '@/ui/components/Modal';
-import { matchesSearchText } from '@/ui/utils/normalize-search-text';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { Modal } from '@kairos/ui/Modal';
+import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 import { conditionLabel, instrumentDescription, instrumentErrorMessage } from './instrument-labels';
 
 type CreateLoanModalProps = {

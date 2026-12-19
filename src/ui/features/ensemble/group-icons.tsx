@@ -4,7 +4,7 @@ import {
   IconLayers,
   IconMic,
   IconMusic,
-} from '@/ui/components/icons';
+} from '@kairos/ui/icons';
 
 type GroupKindIconProps = {
   kind: GroupKind;

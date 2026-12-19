@@ -1,4 +1,4 @@
-import { BackButton } from '@/ui/components/BackButton';
+import { BackButton } from '@kairos/ui/BackButton';
 import { UserAvatar } from '@/ui/components/UserAvatar';
 import { DeleteAccountSection } from '@/ui/features/identity/DeleteAccountSection';
 import { useUserProfile } from '@/ui/hooks/useUserProfile';

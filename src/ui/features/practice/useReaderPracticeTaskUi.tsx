@@ -6,7 +6,7 @@ import {
 } from '@/ui/features/practice/ReaderPracticeTasks';
 import { useReaderPracticeTasks } from '@/ui/features/practice/useReaderPracticeTasks';
 import { PracticeTaskForm } from '@/ui/features/practice/PracticeTaskForm';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 
 type UseReaderPracticeTaskUiOptions = {
   orgSlug: string | undefined;

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { IconLoader } from '@/ui/components/icons';
+import { IconLoader } from '@kairos/ui/icons';
 import {
   PWA_UPDATE_TARGET_ATTR,
   usePwaUpdate,

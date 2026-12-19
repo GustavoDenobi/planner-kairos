@@ -18,7 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
-import { IconGripVertical } from '@/ui/components/icons';
+import { IconGripVertical } from '../icons';
 
 export type SortableDragHandleProps = {
   attributes: DraggableAttributes;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FieldHelp } from '@/ui/components/FieldHelp';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
 
 type PieceAliasesFieldProps = {
   value: string[];

@@ -5,7 +5,7 @@ import {
   UI_SCALE_LEVELS,
   UI_SCALE_STORAGE_KEY,
   type UiScaleLevel,
-} from '@/ui/theme/tokens';
+} from './tokens';
 
 export type UiScaleContextValue = {
   scale: UiScaleLevel;

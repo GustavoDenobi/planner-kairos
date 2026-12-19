@@ -12,7 +12,7 @@ import {
 import {
   categoryBackgroundColor,
   parseCategoryHue,
-} from '@/ui/features/repertoire/category-color';
+} from '@kairos/ui/category-color';
 import {
   formatMonthsAgo,
   formatPercent,

@@ -18,25 +18,25 @@ import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
-import { useLoadingBar } from '@/ui/app/loading-bar/useLoadingBar';
+import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { InviteLinkCopy } from '@/ui/components/InviteLinkCopy';
 import { usePublicUrl } from '@/ui/utils/public-url';
-import { Modal } from '@/ui/components/Modal';
-import { SortableDragHandle, SortableList } from '@/ui/components/SortableList';
-import { Tabs } from '@/ui/components/Tabs';
-import { BackButton, BackLink } from '@/ui/components/BackButton';
-import { IconExternalLink, IconPencil, IconUsers, IconWhatsApp } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
+import { Tabs } from '@kairos/ui/Tabs';
+import { BackButton, BackLink } from '@kairos/ui/BackButton';
+import { IconExternalLink, IconPencil, IconUsers, IconWhatsApp } from '@kairos/ui/icons';
 import { ENSEMBLE_ROLE_OPTIONS, ensembleRoleLabel } from '@/ui/features/ensemble/ensemble-labels';
 import { GROUP_KIND_OPTIONS } from '@/ui/features/ensemble/group-labels';
 import { GroupHistorySection } from '@/ui/features/ensemble/GroupHistorySection';
 import { GroupFileAccessSettingsForm } from '@/ui/features/repertoire/PieceAccessSettingsFields';
 import type { PieceFileAccessScope } from '@/domain/repertoire';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
-import { orgPageContentClass } from '@/ui/layouts/OrgListPageLayout';
-import { PartSelect } from '@/ui/components/PartSelect';
-import { PartFilterInput } from '@/ui/components/PartFilterInput';
-import { filterPartsByName, shouldShowPartFilter } from '@/ui/utils/filter-parts';
-import { clickableRowClass, rowClick } from '@/ui/components/row-click';
+import { pageContentClass } from '@kairos/ui/ListPageLayout';
+import { PartSelect } from '@kairos/ui/PartSelect';
+import { PartFilterInput } from '@kairos/ui/PartFilterInput';
+import { filterPartsByName, shouldShowPartFilter } from '@kairos/ui/filter-parts';
+import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 function toDateInputValue(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -802,7 +802,7 @@ export function GroupDetailPage() {
       : orgParts;
 
   return (
-    <div className={orgPageContentClass}>
+    <div className={pageContentClass}>
       <div className="flex items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/grupos`} />
         <div>

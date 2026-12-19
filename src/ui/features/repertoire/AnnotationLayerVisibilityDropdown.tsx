@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { IconCheck, IconLaser, IconPencil } from '@/ui/components/icons';
+import { IconCheck, IconLaser, IconPencil } from '@kairos/ui/icons';
 
 const VIEWPORT_MARGIN_PX = 8;
 

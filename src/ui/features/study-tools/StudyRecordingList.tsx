@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { StudyRecordingRecord } from '@/infrastructure/pwa/db';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { computeFloatingPanelPosition } from '@kairos/reader/ui/floating-panel-position';
 import {
   IconDownload,
@@ -11,8 +11,8 @@ import {
   IconShare,
   IconPencil,
   IconTrash,
-} from '@/ui/components/icons';
-import { Modal } from '@/ui/components/Modal';
+} from '@kairos/ui/icons';
+import { Modal } from '@kairos/ui/Modal';
 import { STUDY_RECORDING_TITLE_MAX_LENGTH } from '@/infrastructure/pwa/study-recording-store';
 import { useStudyRecordingSession } from '@/ui/features/study-tools/recording-session/recording-session-context';
 import { formatTimerMs } from '@/ui/features/study-tools/study-timer-format';

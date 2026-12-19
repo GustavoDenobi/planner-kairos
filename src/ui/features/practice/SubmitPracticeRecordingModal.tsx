@@ -1,5 +1,5 @@
 import type { PracticeSubmission, PracticeTask } from '@/domain/practice';
-import { Modal } from '@/ui/components/Modal';
+import { Modal } from '@kairos/ui/Modal';
 import {
   PracticeTakeSender,
   usePracticeTaskTakes,

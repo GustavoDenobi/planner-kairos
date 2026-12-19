@@ -18,9 +18,9 @@ import type {
 } from '@/domain/repertoire';
 import type { AssociableAudience } from '@/application/agenda';
 import { useAgenda, useRepertoire } from '@/ui/app/AppServicesContext';
-import { Modal } from '@/ui/components/Modal';
-import { MultiSelectDropdown } from '@/ui/components/MultiSelectDropdown';
-import { IconAlertTriangle, IconCheck } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { MultiSelectDropdown } from '@kairos/ui/MultiSelectDropdown';
+import { IconAlertTriangle, IconCheck } from '@kairos/ui/icons';
 import { EventProgramUnitsEditor } from '@/ui/features/agenda/EventProgramUnitsEditor';
 import { agendaErrorMessage } from '@/ui/features/agenda/agenda-labels';
 import { formatEventScheduleLabel } from '@/ui/features/agenda/agenda-date';

@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import type { PreviousEventProgram } from '@/application/agenda';
 import type { ProgramItemDetail, ProgramItemStatus } from '@/domain/agenda';
 import type { Result } from '@/domain/shared';
-import { CategoryBadge } from '@/ui/components/CategoryBadge';
-import { IconCheck, IconPlus } from '@/ui/components/icons';
+import { CategoryBadge } from '@kairos/ui/CategoryBadge';
+import { IconCheck, IconPlus } from '@kairos/ui/icons';
 import { repertoirePiecePath } from '@/ui/features/agenda/agenda-routes';
 import {
   agendaErrorMessage,

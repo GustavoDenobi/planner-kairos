@@ -7,7 +7,7 @@ import {
   IconNote,
   IconPen,
   IconTextSize,
-} from './icons';
+} from '@kairos/ui/icons';
 
 type AnnotationDrawMode = AnnotationEditTool;
 

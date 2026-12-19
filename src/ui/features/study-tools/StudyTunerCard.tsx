@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { IconGauge } from '@/ui/components/icons';
+import { IconGauge } from '@kairos/ui/icons';
 import { PdfViewerTunerDisplay } from '@/ui/features/repertoire/PdfViewerTunerDisplay';
 import {
   PdfViewerTranspositionModal,

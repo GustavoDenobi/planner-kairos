@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IconCheck, IconChevronDown } from '@/ui/components/icons';
-import { PartFilterInput } from '@/ui/components/PartFilterInput';
-import { filterPartsByName, shouldShowPartFilter } from '@/ui/utils/filter-parts';
+import { IconCheck, IconChevronDown } from '../icons';
+import { PartFilterInput } from './PartFilterInput';
+import { filterPartsByName, shouldShowPartFilter } from '../lib/filter-parts';
 
 export type PartSelectOption = {
   id: string;

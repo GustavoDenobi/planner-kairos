@@ -7,9 +7,9 @@ import type {
 } from '@/domain/instruments';
 import { parseBrazilianMoney } from '@/domain/instruments';
 import { useInstruments } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { Modal } from '@/ui/components/Modal';
-import { PartSelect } from '@/ui/components/PartSelect';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { Modal } from '@kairos/ui/Modal';
+import { PartSelect } from '@kairos/ui/PartSelect';
 import {
   INSTRUMENT_CONDITION_OPTIONS,
   INSTRUMENT_STORED_STATUS_OPTIONS,

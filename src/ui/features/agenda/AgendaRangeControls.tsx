@@ -1,4 +1,4 @@
-import { IconChevronLeft, IconChevronRight } from '@/ui/components/icons';
+import { IconChevronLeft, IconChevronRight } from '@kairos/ui/icons';
 import { formatRangeLabel } from '@/ui/features/agenda/agenda-date';
 
 type AgendaRangeControlsProps = {

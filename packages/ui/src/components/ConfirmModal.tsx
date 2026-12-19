@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useBodyScrollLock } from '@/ui/components/useBodyScrollLock';
+import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 
 type ConfirmModalProps = {
   open: boolean;

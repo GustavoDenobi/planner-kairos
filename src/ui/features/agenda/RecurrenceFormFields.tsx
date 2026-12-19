@@ -1,6 +1,6 @@
 import type { RecurrenceRule } from '@/domain/agenda';
 import { formatRecurrencePreview, maxRecurrenceEndDateInputValue } from '@/domain/agenda';
-import { IntegerInput } from '@/ui/components/IntegerInput';
+import { IntegerInput } from '@kairos/ui/IntegerInput';
 import { toDateInputValue } from '@/ui/features/agenda/agenda-date';
 
 const WEEKDAY_LABELS = [

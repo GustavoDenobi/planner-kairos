@@ -1,4 +1,4 @@
-import { IconLoader, IconPause, IconPlay } from '@/ui/components/icons';
+import { IconLoader, IconPause, IconPlay } from '@kairos/ui/icons';
 import {
   useStudyRecordingElapsedMs,
   useStudyRecordingSession,

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Modal } from '@/ui/components/Modal';
-import { IconArrowDown } from '@/ui/components/icons';
-import { downloadFromUrl } from '@/ui/utils/download-url';
+import { Modal } from '@kairos/ui/Modal';
+import { IconArrowDown } from '@kairos/ui/icons';
+import { downloadFromUrl } from '@kairos/ui/download-url';
 
 type AudioPlayerModalProps = {
   open: boolean;

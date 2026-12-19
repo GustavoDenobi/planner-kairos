@@ -14,11 +14,11 @@ import type {
 } from '@/domain/repertoire';
 import type { AudienceGroupOption, AudienceMusicianOption } from '@/ui/features/audience';
 import { AudienceFields } from '@/ui/features/audience';
-import { Modal } from '@/ui/components/Modal';
-import { ConfirmModal } from '@/ui/components/ConfirmModal';
-import { Tabs } from '@/ui/components/Tabs';
-import { FieldHelp } from '@/ui/components/FieldHelp';
-import { IconTrash } from '@/ui/components/icons';
+import { Modal } from '@kairos/ui/Modal';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { Tabs } from '@kairos/ui/Tabs';
+import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { IconTrash } from '@kairos/ui/icons';
 import {
   PieceFileAccessOverrideForm,
   toPieceAccessSettingsInput,

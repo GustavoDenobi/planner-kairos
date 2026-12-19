@@ -1,4 +1,4 @@
-import { IconMetronome } from '@/ui/components/icons';
+import { IconMetronome } from '@kairos/ui/icons';
 import { PdfViewerMetronomeBar } from '@/ui/features/repertoire/PdfViewerMetronomeBar';
 
 type StudyMetronomeCardProps = {

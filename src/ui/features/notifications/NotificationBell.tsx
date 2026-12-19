@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { IconBell } from '@/ui/components/icons';
+import { IconBell } from '@kairos/ui/icons';
 import { notificationsPath } from './notification-routes';
 import { useNotificationInbox } from './NotificationsContext';
 

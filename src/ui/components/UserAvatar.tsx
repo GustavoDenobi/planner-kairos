@@ -1,5 +1,5 @@
 import { useUserProfile } from '@/ui/hooks/useUserProfile';
-import { InitialsAvatar } from '@/ui/components/InitialsAvatar';
+import { InitialsAvatar } from '@kairos/ui/InitialsAvatar';
 
 type UserAvatarProps = {
   size?: 'sm' | 'md' | 'lg';
