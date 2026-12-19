@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Modal } from '@kairos/ui/Modal';
-import { IconArrowDown } from '@kairos/ui/icons';
-import { downloadFromUrl } from '@kairos/ui/download-url';
+import { Modal } from './Modal';
+import { IconArrowDown } from '../icons';
+import { downloadFromUrl } from '../lib/download-url';
 
 type AudioPlayerModalProps = {
   open: boolean;
@@ -9,6 +9,7 @@ type AudioPlayerModalProps = {
   title: string;
   url: string | null;
   downloadName?: string;
+  canDownload?: boolean;
   isLoading?: boolean;
   error?: string | null;
 };
@@ -19,6 +20,7 @@ export function AudioPlayerModal({
   title,
   url,
   downloadName,
+  canDownload = true,
   isLoading = false,
   error = null,
 }: AudioPlayerModalProps) {
@@ -42,7 +44,7 @@ export function AudioPlayerModal({
             Seu navegador não suporta reprodução de áudio.
           </audio>
         )}
-        {url && (
+        {canDownload && url && (
           <div className="flex justify-center border-t border-border pt-4">
             <button
               type="button"

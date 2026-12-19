@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Visual compartilhado entre os apps: tema, ícones, componentes genéricos e navegação.",
   "exports": {
+    "./AudioPlayerModal": "./src/components/AudioPlayerModal.tsx",
     "./BackButton": "./src/components/BackButton.tsx",
     "./BottomNavBar": "./src/layout/BottomNavBar.tsx",
     "./CategoryBadge": "./src/components/CategoryBadge.tsx",
@@ -52,6 +53,7 @@
     "./useBodyScrollLock": "./src/lib/useBodyScrollLock.ts",
     "./useGoBack": "./src/lib/useGoBack.ts",
     "./useLoadingBar": "./src/loading-bar/useLoadingBar.ts",
+    "./useScrollRestoration": "./src/lib/useScrollRestoration.ts",
     "./useTheme": "./src/theme/useTheme.ts",
     "./useThemeState": "./src/theme/useThemeState.ts",
     "./useUiScale": "./src/theme/useUiScale.ts",

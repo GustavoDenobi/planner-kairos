@@ -27,7 +27,7 @@ import {
 import { DEFAULT_PIECE_LIST_SORT, type PieceListSort } from '@/domain/repertoire';
 import { IconFilter } from '@kairos/ui/icons';
 import { PIECE_LIST_SORT_OPTIONS } from '@/ui/features/repertoire/repertoire-labels';
-import { useScrollRestoration } from '@/ui/hooks/useScrollRestoration';
+import { useScrollRestoration } from '@kairos/ui/useScrollRestoration';
 import { scrollContentEndPaddingClass } from '@kairos/ui/ListPageLayout';
 
 type RepertoirePiecesSectionProps = {

@@ -34,7 +34,7 @@ import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-p
 import { isGroupWriterRole, type AssignmentWithDetails } from '@/domain/ensemble';
 import type { GroupFileAccessSettings } from '@/domain/ensemble';
 import type { AudienceGroupOption, AudienceMusicianOption } from '@/ui/features/audience';
-import { AudioPlayerModal } from '@/ui/features/repertoire/AudioPlayerModal';
+import { AudioPlayerModal } from '@kairos/ui/AudioPlayerModal';
 import { PieceFilesSection } from '@/ui/features/repertoire/PieceFilesSection';
 import { PieceHistorySection } from '@/ui/features/repertoire/PieceHistorySection';
 import { PieceLessonReleaseSection } from '@/ui/features/repertoire/PieceLessonReleaseSection';
