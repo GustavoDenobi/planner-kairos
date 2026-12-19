@@ -87,6 +87,39 @@ const MIGRATIONS: string[][] = [
     'ALTER TABLE pieces ADD COLUMN category_id TEXT',
     'ALTER TABLE piece_files ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0',
   ],
+  [
+    `CREATE TABLE toc_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      piece_file_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      target_page_number INTEGER NOT NULL,
+      target_x REAL,
+      target_y REAL,
+      end_page_number INTEGER,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+    'CREATE INDEX toc_entries_file ON toc_entries (piece_file_id)',
+    `CREATE TABLE navigation_shortcuts (
+      id TEXT PRIMARY KEY NOT NULL,
+      piece_file_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      color TEXT NOT NULL,
+      target_page_number INTEGER NOT NULL,
+      target_x REAL,
+      target_y REAL,
+      anchor_page_number INTEGER,
+      anchor_x REAL,
+      anchor_y REAL,
+      sort_order INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+    'CREATE INDEX navigation_shortcuts_file ON navigation_shortcuts (piece_file_id)',
+  ],
 ];
 
 export async function migrate(

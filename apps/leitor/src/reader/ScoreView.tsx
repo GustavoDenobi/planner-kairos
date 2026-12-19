@@ -2,8 +2,14 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { ScoreDraftBase } from '@kairos/reader/annotations';
 import type { ScoreAnnotation } from '@kairos/reader/format';
 import {
+  ScoreNavigationOverlay,
+  ScoreNavigationPanels,
+  ScoreShortcutsButton,
+} from '@kairos/reader/navigation';
+import {
   AnnotationLayerVisibilityDropdown,
   readerIconButtonClass,
+  readerMoreOptionClass,
   ScoreReader,
   useScoreReader,
 } from '@kairos/reader/ui';
@@ -16,17 +22,20 @@ import { TranspositionModal, type TransposePartOption } from '@kairos/tools/Tran
 import { TunerBar } from '@kairos/tools/TunerBar';
 import { useTunerTransposeControls } from '@kairos/tools/useTunerTransposeControls';
 import { BackButton } from '@kairos/ui/BackButton';
-import { IconShare } from '@kairos/ui/icons';
+import { IconMusic, IconShare } from '@kairos/ui/icons';
 import { MarkdownContent } from '@kairos/ui/MarkdownContent';
 import { ReaderCloseContext } from '@kairos/ui/reader-close-context';
 import { Toast } from '@kairos/ui/Toast';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { useLibrary } from '../app/library-context';
 import { annotationToolPreferences, readerPreferences } from '../app/preferences';
+import { useFileShare } from '../app/useFileShare';
 import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
-import type { AnnotationInput, Score } from '../data/repertoire';
-import { deliverFile } from '../platform/file-delivery';
+import type { AnnotationInput } from '../data/repertoire';
+import type { ScoreContent } from './ScorePage';
 import { useScoreAnnotations } from './useScoreAnnotations';
+import { useScoreAudio } from './useScoreAudio';
+import { useStoredNavigation } from './useStoredNavigation';
 
 const NO_PARTS: TransposePartOption[] = [];
 const PERSONAL_LAYER = 'personal';
@@ -45,24 +54,30 @@ const canErase = () => true;
 const AUTO_SAVE_DELAY_MS = 800;
 
 type ScoreViewProps = {
-  score: Score;
   url: string;
-  initialAnnotations: ScoreAnnotation[];
+  content: ScoreContent;
 };
 
 /** Leitor do app: o `ScoreReader` compartilhado com as ferramentas de estudo em volta. */
-export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
+export function ScoreView({ url, content }: ScoreViewProps) {
+  const { score } = content;
   const { repertoire } = useLibrary();
   const closeTo = useContext(ReaderCloseContext);
   const { annotations, store } = useScoreAnnotations(
     repertoire,
     score.fileId,
-    initialAnnotations,
+    content.annotations,
   );
   const [annotationsVisible, setAnnotationsVisible] = useState(true);
   const isVisible = useCallback(() => annotationsVisible, [annotationsVisible]);
-  const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const { share, sharing, shareModal } = useFileShare(setMessage);
+  const audio = useScoreAudio(score.pieceId, content.audios, setMessage);
+  const navigation = useStoredNavigation(
+    score.fileId,
+    content,
+    useCallback(() => setMessage('Não foi possível salvar a nova ordem.'), []),
+  );
 
   const recording = useStudyRecordingSession();
   const closeToolbarPanelRef = useRef<() => void>(() => {});
@@ -85,9 +100,11 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
     isVisible,
     preferences: readerPreferences,
     toolPreferences: annotationToolPreferences,
+    interactionLocked: navigation.isPicking,
     onBeforeAnnotating: toolPanels.closePracticePanels,
+    onKeyDown: (event): boolean => navigation.handleKey(event, reader),
   });
-  const { currentPage, isAnnotating, pdf, flush, getAnnotatedPdf, enterAnnotationMode } = reader;
+  const { currentPage, isAnnotating, pdf, flush, enterAnnotationMode } = reader;
   const { currentPageRef } = reader.viewport;
   closeToolbarPanelRef.current = () => reader.setToolbarPanel(null);
   useLoadingBar('pdf', reader.loading || sharing);
@@ -121,23 +138,12 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
   );
   const getCurrentPage = useCallback(() => currentPageRef.current, [currentPageRef]);
 
-  async function share() {
-    const bytes = getAnnotatedPdf();
-    if (!bytes || sharing) {
-      return;
-    }
-    setSharing(true);
-    try {
-      await deliverFile(
-        new File([new Uint8Array(await bytes)], `${score.fileTitle}.pdf`, { type: 'application/pdf' }),
-      );
-    } catch (error) {
-      console.error('Falha ao compartilhar a partitura', error);
-      setMessage('Não foi possível compartilhar a partitura.');
-    } finally {
-      setSharing(false);
-    }
-  }
+  const scoreFile = {
+    id: score.fileId,
+    title: score.fileTitle,
+    mimeType: score.mimeType,
+    storagePath: score.storagePath,
+  };
 
   const { metronomeOpen, tunerOpen, recorderBarVisible } = toolPanels;
 
@@ -146,7 +152,39 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
       <ScoreReader
         reader={reader}
         renderNoteBody={renderNoteBody}
+        onOpenToc={navigation.openToc}
         slots={{
+          viewTools: (
+            <button
+              type="button"
+              onClick={audio.open}
+              aria-label="Áudios da obra"
+              title="Áudios da obra"
+              className={readerIconButtonClass(audio.active)}
+            >
+              <IconMusic className="h-4 w-4" />
+            </button>
+          ),
+          moreOptions: (
+            <button
+              type="button"
+              onClick={() => {
+                reader.setToolbarPanel(null);
+                audio.open();
+              }}
+              className={readerMoreOptionClass}
+            >
+              <IconMusic className="h-4 w-4" />
+              Áudios da obra
+            </button>
+          ),
+          pageOverlay: (pageNumber) => (
+            <ScoreNavigationOverlay
+              navigation={navigation}
+              reader={reader}
+              pageNumber={pageNumber}
+            />
+          ),
           header:
             reader.isFullscreen && closeTo ? (
               <div className="flex w-full items-center gap-2 border-b border-border bg-surface/95 px-3 py-2">
@@ -181,16 +219,22 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
             />
           ),
           toolbarEnd: (
-            <button
-              type="button"
-              onClick={() => void share()}
-              disabled={sharing}
-              aria-label="Compartilhar partitura"
-              title="Compartilhar"
-              className={readerIconButtonClass(sharing)}
-            >
-              <IconShare className="h-4 w-4" />
-            </button>
+            <>
+              <ScoreShortcutsButton navigation={navigation} />
+              <button
+                type="button"
+                onClick={() => {
+                  flush();
+                  void share(scoreFile);
+                }}
+                disabled={sharing}
+                aria-label="Compartilhar partitura"
+                title="Compartilhar"
+                className={readerIconButtonClass(sharing)}
+              >
+                <IconShare className="h-4 w-4" />
+              </button>
+            </>
           ),
           controlsFooter: recorderBarVisible ? (
             <RecorderBar
@@ -200,7 +244,7 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
             />
           ) : null,
           belowControls:
-            metronomeOpen || tunerOpen ? (
+            metronomeOpen || tunerOpen || audio.bar ? (
               <>
                 {metronomeOpen ? (
                   <MetronomeBar userId={LOCAL_USER_ID} onClose={toolPanels.closeMetronome} />
@@ -218,10 +262,14 @@ export function ScoreView({ score, url, initialAnnotations }: ScoreViewProps) {
                     microphoneBlocked={recording.isMicrophoneClaimed}
                   />
                 ) : null}
+                {audio.bar}
               </>
             ) : null,
         }}
       >
+        <ScoreNavigationPanels navigation={navigation} reader={reader} />
+        {audio.picker}
+        {shareModal}
         <TranspositionModal
           open={tuner.transposeModalOpen}
           onClose={() => tuner.setTransposeModalOpen(false)}

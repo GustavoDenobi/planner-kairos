@@ -4,11 +4,13 @@ import type { FileStorage } from './file-storage';
 import { migrate } from './migrations';
 import { createRecordingStore } from './recordings';
 import { createRepertoire } from './repertoire';
+import { createScoreNavigation } from './score-navigation';
 import type { SqlDatabase } from './sql-database';
 
 export function createLibrary(db: SqlDatabase, files: FileStorage) {
   return {
     repertoire: createRepertoire(db, files),
+    navigation: createScoreNavigation(db),
     categories: createCategories(db),
     recordings: createRecordingStore(db, files),
   };

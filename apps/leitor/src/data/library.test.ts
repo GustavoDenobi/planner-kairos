@@ -81,7 +81,7 @@ describe('repertório', () => {
     expect(score).toMatchObject({
       title: 'Ária da capo',
       fileTitle: 'Ária da capo',
-      fileCount: 1,
+      scoreCount: 1,
       pieceId: aria.pieceId,
     });
     expect(await (await library.repertoire.readFile(score!)).text()).toBe('%PDF-1.7 conteúdo');
@@ -139,6 +139,8 @@ describe('arquivos da obra', () => {
 
     await repertoire.reorderFiles([audio.fileId, second, first]);
     await repertoire.renameFile(second, ' Violino II ');
+    // O áudio não conta como outra partitura.
+    expect(await repertoire.getScore(first)).toMatchObject({ scoreCount: 2 });
     // O atalho da lista abre a primeira partitura, não o áudio.
     expect((await repertoire.listPieces())[0]).toMatchObject({ scoreFileId: second });
 
@@ -150,6 +152,51 @@ describe('arquivos da obra', () => {
     ]);
     expect(await repertoire.listAnnotations(first)).toEqual([]);
     expect(stored.size).toBe(2);
+  });
+});
+
+describe('sumário e atalhos', () => {
+  it('guarda, altera, reordena e apaga junto com o arquivo', async () => {
+    const { navigation, repertoire } = library;
+    const { pieceId, fileId } = await importOne();
+    const { fileId: otherFile } = await importOne('Outra.pdf');
+    const coda = await navigation.toc.create(fileId, {
+      label: 'Coda',
+      targetPageNumber: 4,
+      targetX: 0.2,
+      targetY: 0.5,
+      endPageNumber: 5,
+    });
+    const intro = await navigation.toc.create(fileId, { label: 'Introdução', targetPageNumber: 1 });
+    expect([coda.sortOrder, intro.sortOrder, intro.targetY]).toEqual([0, 1, null]);
+
+    // Só muda o que foi informado; null limpa a posição.
+    await navigation.toc.update(coda.id, { targetX: null, targetY: null });
+    await navigation.toc.reorder([intro.id, coda.id]);
+    expect(await navigation.toc.list(fileId)).toMatchObject([
+      { label: 'Introdução' },
+      { label: 'Coda', targetPageNumber: 4, targetY: null, endPageNumber: 5 },
+    ]);
+
+    const shortcut = {
+      targetPageNumber: 2,
+      targetX: 0.5,
+      targetY: 0.5,
+      anchorPageNumber: 3,
+      anchorX: 0.9,
+      anchorY: 0.9,
+    };
+    const segno = await navigation.shortcuts.create(fileId, { label: 'Segno', ...shortcut });
+    const fine = await navigation.shortcuts.create(fileId, { label: 'Fine', ...shortcut });
+    expect(segno).toMatchObject({ label: 'Segno', ...shortcut });
+    expect(fine.color).not.toBe(segno.color);
+    await navigation.shortcuts.remove(segno.id);
+    expect((await navigation.shortcuts.list(fileId)).map(({ label }) => label)).toEqual(['Fine']);
+    expect(await navigation.shortcuts.list(otherFile)).toEqual([]);
+
+    await repertoire.removePiece(pieceId);
+    expect(await navigation.toc.list(fileId)).toEqual([]);
+    expect(await navigation.shortcuts.list(fileId)).toEqual([]);
   });
 });
 

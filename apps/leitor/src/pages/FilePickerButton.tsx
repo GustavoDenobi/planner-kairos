@@ -5,11 +5,17 @@ import { FILE_ACCEPT, primaryButtonClass } from './form-classes';
 type FilePickerButtonProps = {
   label: string;
   onFiles: (files: File[]) => void;
+  accept?: string;
   disabled?: boolean;
 };
 
 /** Botão que abre o seletor de arquivos do sistema. */
-export function FilePickerButton({ label, onFiles, disabled }: FilePickerButtonProps) {
+export function FilePickerButton({
+  label,
+  onFiles,
+  accept = FILE_ACCEPT,
+  disabled,
+}: FilePickerButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -25,10 +31,10 @@ export function FilePickerButton({ label, onFiles, disabled }: FilePickerButtonP
       <input
         ref={inputRef}
         type="file"
-        accept={FILE_ACCEPT}
+        accept={accept}
         multiple
         hidden
-        aria-label="Arquivos PDF ou áudio"
+        aria-label="Escolher arquivos"
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           // Permite escolher o mesmo arquivo de novo.

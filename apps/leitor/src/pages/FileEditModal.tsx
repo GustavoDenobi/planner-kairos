@@ -82,7 +82,7 @@ export function FileEditModal({ file, onClose, onChanged }: FileEditModalProps) 
         message={
           <span>
             Excluir <strong>{file.title}</strong>
-            {isScoreFile(file) ? ' e suas anotações' : ''}? O arquivo original, fora do app, não é
+            {isScoreFile(file) ? ' com suas anotações, sumário e atalhos' : ''}? O arquivo original, fora do app, não é
             apagado.
           </span>
         }

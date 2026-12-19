@@ -15,6 +15,13 @@ function closeTopModal(): boolean {
   return top !== undefined;
 }
 
+/** Desiste de marcar uma posição na partitura (sumário e atalhos). */
+function cancelScorePick(): boolean {
+  const button = document.querySelector<HTMLButtonElement>('[data-score-pick-cancel]');
+  button?.click();
+  return button !== null;
+}
+
 /** Botão voltar do Android: fecha a janela aberta, volta à tela anterior ou à primeira aba e, nela, minimiza o app. */
 export function useAndroidBackButton(): void {
   const navigate = useNavigate();
@@ -26,7 +33,7 @@ export function useAndroidBackButton(): void {
       return;
     }
     const listener = CapacitorApp.addListener('backButton', () => {
-      if (closeTopModal()) {
+      if (closeTopModal() || cancelScorePick()) {
         return;
       }
       if (pathname === HOME) {

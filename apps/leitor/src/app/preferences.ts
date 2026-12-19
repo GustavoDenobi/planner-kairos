@@ -52,6 +52,8 @@ const tuner = preferenceSection<TunerPreferences>('afinador', {
   tunerReferenceA4Hz: DEFAULT_TUNER_REFERENCE_A4_HZ,
 });
 
+export const shortcutPreferences = preferenceSection('atalhos', { visible: true });
+
 export const readerPreferences: ScoreReaderPreferencesAdapter = {
   load: reader.load,
   save: (patch) => void reader.save(patch),

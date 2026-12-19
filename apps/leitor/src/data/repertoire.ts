@@ -29,8 +29,8 @@ export type Piece = PieceInfo & { id: string; files: PieceFile[] };
 export type Score = {
   fileId: string;
   fileTitle: string;
-  /** Arquivos da obra, para só mostrar o nome do arquivo quando há mais de um. */
-  fileCount: number;
+  /** Partituras da obra, para só mostrar o nome do arquivo quando há mais de uma. */
+  scoreCount: number;
   pieceId: string;
   title: string;
   composer: string | null;
@@ -110,6 +110,9 @@ function cleanInfo(info: PieceInfo): PieceInfo {
     categoryId: info.categoryId,
   };
 }
+
+/** O que pertence a um arquivo e sai junto com ele. */
+const FILE_CONTENT_TABLES = ['annotations', 'toc_entries', 'navigation_shortcuts'];
 
 const PIECE_FILE_COLUMNS =
   'id, title, mime_type AS mimeType, byte_size AS byteSize, storage_path AS storagePath';
@@ -245,11 +248,11 @@ export function createRepertoire(db: SqlDatabase, files: FileStorage) {
     async removeFile(file: Pick<PieceFile, 'id' | 'storagePath'>): Promise<void> {
       const at = now();
       await db.run([
-        {
-          sql: `UPDATE annotations SET deleted_at = ?, updated_at = ?
+        ...FILE_CONTENT_TABLES.map((table) => ({
+          sql: `UPDATE ${table} SET deleted_at = ?, updated_at = ?
             WHERE piece_file_id = ? AND deleted_at IS NULL`,
           params: [at, at, file.id],
-        },
+        })),
         {
           sql: 'UPDATE piece_files SET deleted_at = ?, updated_at = ? WHERE id = ?',
           params: [at, at, file.id],
@@ -265,12 +268,12 @@ export function createRepertoire(db: SqlDatabase, files: FileStorage) {
       );
       const at = now();
       await db.run([
-        {
-          sql: `UPDATE annotations SET deleted_at = ?, updated_at = ?
+        ...FILE_CONTENT_TABLES.map((table) => ({
+          sql: `UPDATE ${table} SET deleted_at = ?, updated_at = ?
             WHERE deleted_at IS NULL
               AND piece_file_id IN (SELECT id FROM piece_files WHERE piece_id = ?)`,
           params: [at, at, pieceId],
-        },
+        })),
         {
           sql: `UPDATE piece_files SET deleted_at = ?, updated_at = ?
             WHERE piece_id = ? AND deleted_at IS NULL`,
@@ -290,7 +293,8 @@ export function createRepertoire(db: SqlDatabase, files: FileStorage) {
       const [row] = await db.query<Score>(
         `SELECT f.id AS fileId, f.title AS fileTitle, p.id AS pieceId, p.title, p.composer,
                 (SELECT COUNT(*) FROM piece_files o
-                  WHERE o.piece_id = p.id AND o.deleted_at IS NULL) AS fileCount,
+                  WHERE o.piece_id = p.id AND o.deleted_at IS NULL
+                    AND o.mime_type = f.mime_type) AS scoreCount,
                 f.mime_type AS mimeType, f.storage_path AS storagePath
            FROM piece_files f
            JOIN pieces p ON p.id = f.piece_id

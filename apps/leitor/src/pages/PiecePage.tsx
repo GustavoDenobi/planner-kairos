@@ -11,8 +11,8 @@ import { useGoBack } from '@kairos/ui/useGoBack';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { useImport } from '../app/import-context';
 import { useLibrary } from '../app/library-context';
+import { useFileShare } from '../app/useFileShare';
 import { isScoreFile, type ImportResult, type Piece, type PieceFile } from '../data/repertoire';
-import { deliverFile } from '../platform/file-delivery';
 import { AudioFilePlayer } from './AudioFilePlayer';
 import { FileEditModal } from './FileEditModal';
 import { FilePickerButton } from './FilePickerButton';
@@ -22,10 +22,6 @@ import { PieceEditModal } from './PieceEditModal';
 import { useCategories } from './useCategories';
 
 const REPERTOIRE = '/repertorio';
-
-function shareName(file: PieceFile): string {
-  return `${file.title}.${file.storagePath.split('.').pop()}`;
-}
 
 export function PiecePage() {
   const { pieceId = '' } = useParams();
@@ -41,7 +37,8 @@ export function PiecePage() {
   const [editingFile, setEditingFile] = useState<PieceFile | null>(null);
   const [playing, setPlaying] = useState<PieceFile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  useLoadingBar('obra', status === 'loading' || busy);
+  const { share, sharing, shareModal } = useFileShare(setMessage);
+  useLoadingBar('obra', status === 'loading' || busy || sharing);
 
   const reload = useCallback(async () => {
     try {
@@ -76,19 +73,6 @@ export function PiecePage() {
       console.error('Falha ao reordenar os arquivos', error);
       setMessage('Não foi possível salvar a nova ordem.');
       await reload();
-    }
-  }
-
-  async function share(file: PieceFile) {
-    setBusy(true);
-    try {
-      const data = await repertoire.readFile(file);
-      await deliverFile(new File([data], shareName(file), { type: file.mimeType }));
-    } catch (error) {
-      console.error('Falha ao compartilhar o arquivo', error);
-      setMessage('Não foi possível compartilhar o arquivo.');
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -184,7 +168,7 @@ export function PiecePage() {
                   <button
                     type="button"
                     onClick={() => void share(file)}
-                    disabled={busy}
+                    disabled={busy || sharing}
                     aria-label={`Compartilhar ${file.title}`}
                     title="Compartilhar"
                     className={rowButtonClass}
@@ -229,6 +213,7 @@ export function PiecePage() {
           }}
         />
       ) : null}
+      {shareModal}
       {playing ? <AudioFilePlayer file={playing} onClose={() => setPlaying(null)} /> : null}
       <Toast message={message} onDismiss={() => setMessage(null)} />
     </>

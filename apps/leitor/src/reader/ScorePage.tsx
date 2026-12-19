@@ -1,18 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import type { ScoreAnnotation } from '@kairos/reader/format';
+import type { ScoreAnnotation, ScoreShortcut, ScoreTocEntry } from '@kairos/reader/format';
 import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 import { useLibrary } from '../app/library-context';
-import type { Score } from '../data/repertoire';
+import { isScoreFile, type PieceFile, type Score } from '../data/repertoire';
 import { ScoreView } from './ScoreView';
+
+/** Tudo o que o leitor precisa para abrir uma partitura. */
+export type ScoreContent = {
+  score: Score;
+  annotations: ScoreAnnotation[];
+  tocEntries: ScoreTocEntry[];
+  shortcuts: ScoreShortcut[];
+  audios: PieceFile[];
+};
 
 type LoadState =
   | { status: 'loading' | 'failed' }
-  | { status: 'ready'; score: Score; url: string; annotations: ScoreAnnotation[] };
+  | { status: 'ready'; url: string; content: ScoreContent };
 
 export function ScorePage() {
   const { fileId = '' } = useParams();
-  const { repertoire } = useLibrary();
+  const { repertoire, navigation } = useLibrary();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -25,13 +34,21 @@ export function ScorePage() {
       if (!score) {
         throw new Error('score_not_found');
       }
-      const [pdf, annotations] = await Promise.all([
+      const [pdf, annotations, tocEntries, shortcuts, piece] = await Promise.all([
         repertoire.readFile(score),
         repertoire.listAnnotations(fileId),
+        navigation.toc.list(fileId),
+        navigation.shortcuts.list(fileId),
+        repertoire.getPiece(score.pieceId),
       ]);
+      const audios = piece?.files.filter((file) => !isScoreFile(file)) ?? [];
       if (!cancelled) {
         url = URL.createObjectURL(pdf);
-        setState({ status: 'ready', score, url, annotations });
+        setState({
+          status: 'ready',
+          url,
+          content: { score, annotations, tocEntries, shortcuts, audios },
+        });
       }
     }
 
@@ -48,23 +65,18 @@ export function ScorePage() {
         URL.revokeObjectURL(url);
       }
     };
-  }, [fileId, repertoire]);
+  }, [fileId, navigation, repertoire]);
 
-  const score = state.status === 'ready' ? state.score : null;
+  const score = state.status === 'ready' ? state.content.score : null;
 
   return (
     <ReaderLayout
       title={score?.title}
-      subtitle={(score && score.fileCount > 1 ? score.fileTitle : score?.composer) ?? undefined}
+      subtitle={(score && score.scoreCount > 1 ? score.fileTitle : score?.composer) ?? undefined}
       backTo={score ? `/repertorio/${score.pieceId}` : '/repertorio'}
     >
       {state.status === 'ready' ? (
-        <ScoreView
-          key={state.url}
-          score={state.score}
-          url={state.url}
-          initialAnnotations={state.annotations}
-        />
+        <ScoreView key={state.url} url={state.url} content={state.content} />
       ) : state.status === 'failed' ? (
         <p className="p-4 text-sm text-red-600">Não foi possível abrir esta partitura.</p>
       ) : null}
