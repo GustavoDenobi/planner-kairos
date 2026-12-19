@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useSignOut } from '@/ui/app/auth/AuthProvider';
 import {
-  IconChevronLeft,
-  IconChevronRight,
   IconDownload,
   IconLogOut,
   IconMoreVertical,
@@ -22,9 +20,8 @@ import { usePwaInstallContext } from '@/ui/features/pwa/PwaInstallContext';
 import { UserAvatar } from '@/ui/components/UserAvatar';
 import { useUserProfile } from '@/ui/hooks/useUserProfile';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
-import { getNavItemsForOrg, type NavItem } from '@/ui/layouts/nav-config';
-import { useSidebarCollapsed } from '@/ui/layouts/useSidebarCollapsed';
-import { spacing } from '@kairos/ui/tokens';
+import { getNavItemsForOrg } from '@/ui/layouts/nav-config';
+import { SideNav, sideNavIconButtonClass } from '@kairos/ui/SideNav';
 
 type SidebarProps = {
   orgSlug: string;
@@ -34,39 +31,80 @@ export function Sidebar({ orgSlug }: SidebarProps) {
   const { organizations, isPlatformAdmin } = useOrg();
   const org = organizations.find((o) => o.slug === orgSlug);
   const navItems = getNavItemsForOrg(org, isPlatformAdmin);
-  const { collapsed, toggle } = useSidebarCollapsed();
-  // Animações do conteúdo só depois que o usuário alterna (não ao carregar a página).
-  const [animate, setAnimate] = useState(false);
-
-  function handleToggle() {
-    setAnimate(true);
-    toggle();
-  }
+  const { installable, openModal } = usePwaInstallContext();
 
   return (
-    <aside
-      className={[
-        'app-sidebar relative z-30 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface md:flex',
-        // Expandida: recorta o conteúdo (largura fixa) enquanto a barra cresce.
-        // Recolhida: sem recorte, para os pop-ups saírem pela lateral.
-        collapsed ? '' : 'overflow-hidden',
-      ].join(' ')}
-      data-animate={animate ? '' : undefined}
-      style={{ width: collapsed ? spacing.sidebarCollapsedWidth : spacing.sidebarWidth }}
-    >
-      {collapsed ? (
-        <CollapsedSidebar orgSlug={orgSlug} navItems={navItems} onExpand={handleToggle} />
-      ) : (
-        <ExpandedSidebar orgSlug={orgSlug} navItems={navItems} onCollapse={handleToggle} />
+    <SideNav
+      items={navItems.map((item) => ({ ...item, to: `/${orgSlug}/${item.to}` }))}
+      header={(collapsed) =>
+        collapsed ? <CollapsedOrgButton orgSlug={orgSlug} /> : <OrgHeader orgSlug={orgSlug} />
+      }
+      afterItems={(collapsed) =>
+        collapsed ? (
+          <NotificationBell orgSlug={orgSlug} variant="icon" className="app-sidebar-pop" />
+        ) : (
+          <NotificationBell orgSlug={orgSlug} variant="row" className="app-sidebar-slide" />
+        )
+      }
+      footer={(collapsed) => (
+        <>
+          <UserMenuButton variant={collapsed ? 'collapsed' : 'expanded'} />
+          <PwaUpdateSidebarButton variant={collapsed ? 'collapsed' : 'expanded'} />
+          {!collapsed ? <PwaInstallSidebarButton /> : null}
+          {collapsed && installable ? (
+            <button
+              type="button"
+              onClick={openModal}
+              className={sideNavIconButtonClass}
+              title={PWA_INSTALL_BANNER_LABEL}
+              aria-label={PWA_INSTALL_BANNER_LABEL}
+            >
+              <IconDownload className="h-5 w-5" />
+            </button>
+          ) : null}
+        </>
       )}
-    </aside>
+    />
   );
 }
 
-type SidebarContentProps = {
-  orgSlug: string;
-  navItems: NavItem[];
-};
+function OrgHeader({ orgSlug }: SidebarProps) {
+  const { organizations, isPlatformAdmin } = useOrg();
+  const org = organizations.find((o) => o.slug === orgSlug);
+  const isAdmin = useIsOrgAdmin(org);
+
+  if (!org) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-start gap-3">
+      <OrgAvatar organization={org} size="lg" variant="square" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1">
+          <p className="truncate font-semibold text-text">{org.name}</p>
+          {isAdmin && (
+            <Link
+              to={`/${orgSlug}/configuracao`}
+              className="shrink-0 rounded-lg p-1 text-muted hover:bg-bg hover:text-text"
+              aria-label="Editar organização"
+            >
+              <IconSettings className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
+        {(organizations.length > 1 || isPlatformAdmin) && (
+          <Link
+            to="/orgs"
+            className="mt-1 text-xs text-muted hover:text-primary hover:underline"
+          >
+            Trocar organização
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function useSignOutAndRedirect() {
   const signOut = useSignOut();
@@ -104,174 +142,6 @@ function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, onClose: 
       document.removeEventListener('keydown', handleKey);
     };
   }, [open, ref, onClose]);
-}
-
-function ExpandedSidebar({
-  orgSlug,
-  navItems,
-  onCollapse,
-}: SidebarContentProps & { onCollapse: () => void }) {
-  const { organizations, isPlatformAdmin } = useOrg();
-  const org = organizations.find((o) => o.slug === orgSlug);
-  const isAdmin = useIsOrgAdmin(org);
-
-  return (
-    <div
-      className="app-sidebar-fade flex h-full shrink-0 flex-col"
-      style={{ width: spacing.sidebarWidth }}
-    >
-      <div className="border-b border-border px-4 py-4">
-        {org && (
-          <div className="flex items-start gap-3">
-            <OrgAvatar organization={org} size="lg" variant="square" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1">
-                <p className="truncate font-semibold text-text">{org.name}</p>
-                {isAdmin && (
-                  <Link
-                    to={`/${orgSlug}/configuracao`}
-                    className="shrink-0 rounded-lg p-1 text-muted hover:bg-bg hover:text-text"
-                    aria-label="Editar organização"
-                  >
-                    <IconSettings className="h-4 w-4" />
-                  </Link>
-                )}
-              </div>
-              {(organizations.length > 1 || isPlatformAdmin) && (
-                <Link
-                  to="/orgs"
-                  className="mt-1 text-xs text-muted hover:text-primary hover:underline"
-                >
-                  Trocar organização
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <nav className="flex flex-1 flex-col gap-1 p-3">
-        {navItems.map((item, index) => (
-          <NavLink
-            key={item.to}
-            to={`/${orgSlug}/${item.to}`}
-            style={sidebarIndexStyle(index)}
-            className={({ isActive }) =>
-              [
-                'app-sidebar-slide flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted hover:bg-bg hover:text-text',
-              ].join(' ')
-            }
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-        <NotificationBell
-          orgSlug={orgSlug}
-          variant="row"
-          className="app-sidebar-slide"
-        />
-        <button
-          type="button"
-          onClick={onCollapse}
-          style={sidebarIndexStyle(navItems.length)}
-          className="app-sidebar-slide mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted transition-colors hover:bg-bg hover:text-text"
-        >
-          <IconChevronLeft className="h-5 w-5 shrink-0" />
-          <span>Recolher menu</span>
-        </button>
-      </nav>
-
-      <div className="border-t border-border p-3">
-        <UserMenuButton variant="expanded" />
-        <PwaUpdateSidebarButton variant="expanded" />
-        <PwaInstallSidebarButton />
-      </div>
-    </div>
-  );
-}
-
-/** Índice para escalonar a animação de entrada dos itens (CSS --sidebar-i). */
-function sidebarIndexStyle(index: number): CSSProperties {
-  return { '--sidebar-i': index } as CSSProperties;
-}
-
-const iconButtonClass =
-  'flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-bg hover:text-text';
-
-function CollapsedSidebar({
-  orgSlug,
-  navItems,
-  onExpand,
-}: SidebarContentProps & { onExpand: () => void }) {
-  const { installable, openModal } = usePwaInstallContext();
-
-  return (
-    <div className="flex h-full flex-col items-center py-3">
-      <div className="app-sidebar-pop">
-        <CollapsedOrgButton orgSlug={orgSlug} />
-      </div>
-
-      <div className="app-sidebar-fade my-3 h-px w-8 bg-border" aria-hidden />
-
-      <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Navegação principal">
-        {navItems.map((item, index) => (
-          <NavLink
-            key={item.to}
-            to={`/${orgSlug}/${item.to}`}
-            title={item.label}
-            aria-label={item.label}
-            style={sidebarIndexStyle(index + 1)}
-            className={({ isActive }) =>
-              [
-                'app-sidebar-pop flex h-10 w-10 items-center justify-center rounded-lg transition-colors',
-                isActive
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted hover:bg-bg hover:text-text',
-              ].join(' ')
-            }
-          >
-            {item.icon}
-          </NavLink>
-        ))}
-        <NotificationBell orgSlug={orgSlug} variant="icon" className="app-sidebar-pop" />
-        <button
-          type="button"
-          onClick={onExpand}
-          style={sidebarIndexStyle(navItems.length + 1)}
-          className={`app-sidebar-pop mt-auto ${iconButtonClass}`}
-          title="Expandir menu"
-          aria-label="Expandir menu"
-        >
-          <IconChevronRight className="h-5 w-5" />
-        </button>
-      </nav>
-
-      <div className="app-sidebar-fade my-3 h-px w-8 bg-border" aria-hidden />
-
-      <div
-        className="app-sidebar-pop flex flex-col items-center gap-2"
-        style={sidebarIndexStyle(navItems.length + 2)}
-      >
-        <UserMenuButton variant="collapsed" />
-        <PwaUpdateSidebarButton variant="collapsed" />
-        {installable ? (
-          <button
-            type="button"
-            onClick={openModal}
-            className={iconButtonClass}
-            title={PWA_INSTALL_BANNER_LABEL}
-            aria-label={PWA_INSTALL_BANNER_LABEL}
-          >
-            <IconDownload className="h-5 w-5" />
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
 }
 
 function CollapsedOrgButton({ orgSlug }: { orgSlug: string }) {

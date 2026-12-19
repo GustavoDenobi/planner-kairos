@@ -9,7 +9,7 @@ import {
 } from "@/domain/repertoire";
 import type { ScoreDraftBase } from "@kairos/reader/annotations";
 import { isDraftAnnotationId } from "@kairos/reader/geometry";
-import type { LayerVisibilityOption } from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
+import type { LayerVisibilityOption } from "@kairos/reader/ui";
 
 export type SectionLeadOption = {
   id: string;

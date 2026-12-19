@@ -30,7 +30,7 @@ import {
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { usePieceLessonGate } from '@/ui/features/repertoire/usePieceLessonGate';
 import { useGoBack } from '@kairos/ui/useGoBack';
-import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
+import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
 import { PieceAudioPickerModal } from '@/ui/features/repertoire/PieceAudioPickerModal';

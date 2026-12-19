@@ -89,7 +89,7 @@ import {
 
 } from '@/ui/features/repertoire/reading-playlist-routes';
 
-import { ReaderLayout } from '@/ui/layouts/ReaderLayout';
+import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 
 import { readReturnTo } from '@kairos/ui/return-to';
 

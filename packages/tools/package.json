@@ -6,6 +6,7 @@
   "description": "Ferramentas de estudo compartilhadas entre os apps: metrônomo, afinador, gravador e cronômetro.",
   "exports": {
     "./MetronomeBar": "./src/metronome/MetronomeBar.tsx",
+    "./ReaderToolButtons": "./src/reader/ReaderToolButtons.tsx",
     "./RecorderBar": "./src/recorder/RecorderBar.tsx",
     "./StudyCountdownDurationModal": "./src/timer/StudyCountdownDurationModal.tsx",
     "./StudyMetronomeCard": "./src/metronome/StudyMetronomeCard.tsx",
@@ -18,6 +19,7 @@
     "./TranspositionModal": "./src/tuner/TranspositionModal.tsx",
     "./TunerBar": "./src/tuner/TunerBar.tsx",
     "./TunerDisplay": "./src/tuner/TunerDisplay.tsx",
+    "./file-delivery": "./src/recorder/file-delivery.ts",
     "./metronome-engine": "./src/metronome/metronome-engine.ts",
     "./page-marks": "./src/recorder/page-marks.ts",
     "./play-study-timer-complete-sound": "./src/timer/play-study-timer-complete-sound.ts",

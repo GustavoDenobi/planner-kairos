@@ -1,3 +1,25 @@
+@font-face {
+  font-family: 'Planner Music Symbols';
+  src:
+    url('../fonts/BravuraText.woff2') format('woff2'),
+    url('../fonts/BravuraText.woff') format('woff'),
+    url('/fonts/BravuraText-smufl.woff2') format('woff2'),
+    url('/fonts/BravuraText-smufl.woff') format('woff');
+  font-display: block;
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+E000-F8FF;
+}
+
+.musical-symbol-glyph,
+.musical-symbol-glyph button {
+  font-family: 'Planner Music Symbols', sans-serif;
+  font-size: 1.25rem;
+  line-height: 1;
+  font-feature-settings: normal;
+  font-variant: normal;
+}
+
 /* Animações do leitor. O app importa este arquivo e define os tokens de cor do tema. */
 @keyframes annotation-laser-fade-out {
   from {

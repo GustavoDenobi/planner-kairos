@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { BackButton } from '@kairos/ui/BackButton';
-import { ReaderCloseContext } from '@/ui/layouts/reader-close-context';
-import { useLoadingBarPlacement } from '@kairos/ui/useLoadingBar';
+import { BackButton } from '../components/BackButton';
+import { ReaderCloseContext } from './reader-close-context';
+import { useLoadingBarPlacement } from '../loading-bar/useLoadingBar';
 
 type ReaderLayoutProps = {
   title?: string;

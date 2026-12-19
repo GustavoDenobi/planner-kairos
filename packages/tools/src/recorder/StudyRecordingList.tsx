@@ -15,12 +15,8 @@ import { Modal } from '@kairos/ui/Modal';
 import { STUDY_RECORDING_TITLE_MAX_LENGTH, type StudyRecordingRecord } from './recording-types';
 import { useStudyRecordingSession } from './recording-session-context';
 import { formatTimerMs } from '../timer/study-timer-format';
-import {
-  canShareStudyRecording,
-  downloadStudyRecording,
-  isShareCancellation,
-  shareStudyRecording,
-} from './study-recording-delivery';
+import { useFileDelivery } from './file-delivery';
+import { isShareCancellation, studyRecordingFile } from './study-recording-delivery';
 import { studyRecordingFileExtension } from './study-recording-format';
 
 export const studyRecordingIconButtonClass =
@@ -33,7 +29,7 @@ type RecordingRowProps = {
   record: StudyRecordingRecord;
   isPlaying: boolean;
   onTogglePlay: () => void;
-  onDownload: () => void;
+  onDownload?: () => void;
   onShare: () => void;
   onRename: () => void;
   onDelete: () => void;
@@ -154,15 +150,17 @@ function RecordingRow({
           <IconPencil className="h-4 w-4 shrink-0" aria-hidden />
           Renomear
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => runMenuAction(onDownload)}
-          className={contextMenuItemClass}
-        >
-          <IconDownload className="h-4 w-4 shrink-0" aria-hidden />
-          Baixar
-        </button>
+        {onDownload ? (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => runMenuAction(onDownload)}
+            className={contextMenuItemClass}
+          >
+            <IconDownload className="h-4 w-4 shrink-0" aria-hidden />
+            Baixar
+          </button>
+        ) : null}
         {canShare ? (
           <button
             type="button"
@@ -321,6 +319,8 @@ export function StudyRecordingList({
   emptyMessage,
 }: StudyRecordingListProps) {
   const { isMicrophoneClaimed } = useStudyRecordingSession();
+  const delivery = useFileDelivery();
+  const { download } = delivery;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -374,10 +374,10 @@ export function StudyRecordingList({
 
   async function handleShare(record: StudyRecordingRecord) {
     try {
-      await shareStudyRecording(record);
+      await delivery.share(studyRecordingFile(record));
     } catch (error) {
       if (!isShareCancellation(error)) {
-        downloadStudyRecording(record);
+        download?.(studyRecordingFile(record));
       }
     }
   }
@@ -408,11 +408,11 @@ export function StudyRecordingList({
               record={record}
               isPlaying={playingId === record.id}
               onTogglePlay={() => togglePlay(record)}
-              onDownload={() => downloadStudyRecording(record)}
+              onDownload={download ? () => download(studyRecordingFile(record)) : undefined}
               onShare={() => void handleShare(record)}
               onRename={() => setRenameTarget(record)}
               onDelete={() => setDeleteTarget(record)}
-              canShare={canShareStudyRecording(record)}
+              canShare={delivery.canShare(studyRecordingFile(record))}
             />
           ))}
         </ul>

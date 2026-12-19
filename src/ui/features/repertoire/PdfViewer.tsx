@@ -39,16 +39,13 @@ import { BackButton } from "@kairos/ui/BackButton";
 import {
   IconChevronLeft,
   IconChevronRight,
-  IconGauge,
   IconLock,
-  IconMetronome,
-  IconMic,
   IconMusic,
   IconPlaylist,
   IconReturn,
 } from "@kairos/ui/icons";
 import { MarkdownContent } from "@kairos/ui/MarkdownContent";
-import { AnnotationLayerVisibilityDropdown } from "@/ui/features/repertoire/AnnotationLayerVisibilityDropdown";
+import { AnnotationLayerVisibilityDropdown } from "@kairos/reader/ui";
 import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
 import {
   downloadPdfBytes,
@@ -71,6 +68,10 @@ import {
   type PdfReaderPartInfo,
   type PdfReaderPieceInfo,
 } from "@/ui/features/repertoire/PdfReaderInfoModal";
+import {
+  ReaderToolButtons,
+  useReaderToolPanels,
+} from "@kairos/tools/ReaderToolButtons";
 import { MetronomeBar } from "@kairos/tools/MetronomeBar";
 import {
   RecorderBar,
@@ -96,7 +97,7 @@ import {
 import { useReaderPreferenceAdapters } from "@/ui/features/repertoire/useReaderPreferenceAdapters";
 import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransposition";
 import { useStudyRecordingSession } from "@kairos/tools/recording-session-context";
-import { ReaderCloseContext } from "@/ui/layouts/reader-close-context";
+import { ReaderCloseContext } from "@kairos/ui/reader-close-context";
 
 const SHORTCUT_TARGET_PULSE_MS = 2100;
 const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
@@ -349,10 +350,13 @@ export function PdfViewer({
     setTocPickActive(false);
   };
   const readerCloseTo = useContext(ReaderCloseContext);
-  const [metronomeOpen, setMetronomeOpen] = useState(false);
-  const [tunerOpen, setTunerOpen] = useState(false);
-  const [recorderOpen, setRecorderOpen] = useState(false);
   const recordingSession = useStudyRecordingSession();
+  const closeToolbarPanelRef = useRef<() => void>(() => {});
+  const toolPanels = useReaderToolPanels({
+    canRecord: Boolean(recordingContext && userId) && !recorderEmbedded,
+    onOpen: () => closeToolbarPanelRef.current(),
+  });
+  const { metronomeOpen, tunerOpen, recorderBarVisible } = toolPanels;
   const [transposeModalOpen, setTransposeModalOpen] = useState(false);
   const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
   const [shortcutPickRequest, setShortcutPickRequest] =
@@ -428,10 +432,7 @@ export function PdfViewer({
     onPageChange,
     onFullscreenChange,
     onAnnotatingChange,
-    onBeforeAnnotating: () => {
-      setMetronomeOpen(false);
-      setTunerOpen(false);
-    },
+    onBeforeAnnotating: toolPanels.closePracticePanels,
     onPastEdge: (direction) => {
       if (direction === "next" && playlist?.canGoNext) {
         playlist.onContinueToNextItem();
@@ -454,6 +455,7 @@ export function PdfViewer({
     getAnnotatedPdf,
     setToolbarPanel,
   } = reader;
+  closeToolbarPanelRef.current = () => setToolbarPanel(null);
   const { goToPoint, currentPageRef } = reader.viewport;
   useLoadingBar("pdf", reader.loading);
 
@@ -487,31 +489,6 @@ export function PdfViewer({
     [lessonLock],
   );
 
-  const toggleMetronome = () => {
-    if (!metronomeOpen) {
-      setToolbarPanel(null);
-      setTunerOpen(false);
-    }
-    setMetronomeOpen(!metronomeOpen);
-  };
-  const toggleTuner = () => {
-    if (!tunerOpen) {
-      setToolbarPanel(null);
-      setMetronomeOpen(false);
-    }
-    setTunerOpen(!tunerOpen);
-  };
-  const toggleRecorder = () => {
-    if (!recorderOpen) {
-      setToolbarPanel(null);
-    }
-    setRecorderOpen(!recorderOpen);
-  };
-
-  const canRecord = Boolean(recordingContext && userId) && !recorderEmbedded;
-  // Com uma gravação em andamento a barra fica sempre visível, mesmo que tenha começado em outra tela.
-  const recorderBarVisible =
-    canRecord && (recorderOpen || recordingSession.isMicrophoneClaimed);
   const getCurrentRecordingPage = useCallback(
     () => currentPageRef.current,
     [currentPageRef],
@@ -758,48 +735,7 @@ export function PdfViewer({
 
   const studyTools = (
     <>
-      <button
-        type="button"
-        onClick={toggleMetronome}
-        aria-label={
-          metronomeOpen ? "Fechar metrônomo" : "Abrir metrônomo"
-        }
-        aria-pressed={metronomeOpen}
-        title={metronomeOpen ? "Fechar metrônomo" : "Metrônomo"}
-        className={readerIconButtonClass(metronomeOpen)}
-      >
-        <IconMetronome className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={toggleTuner}
-        aria-label={tunerOpen ? "Fechar afinador" : "Abrir afinador"}
-        aria-pressed={tunerOpen}
-        title={tunerOpen ? "Fechar afinador" : "Afinador"}
-        className={readerIconButtonClass(tunerOpen)}
-      >
-        <IconGauge className="h-4 w-4" />
-      </button>
-      {canRecord ? (
-        <button
-          type="button"
-          onClick={toggleRecorder}
-          aria-label={
-            recorderOpen ? "Fechar gravador" : "Abrir gravador"
-          }
-          aria-pressed={recorderBarVisible}
-          title={recorderOpen ? "Fechar gravador" : "Gravador"}
-          className={`${readerIconButtonClass(recorderBarVisible)} relative`}
-        >
-          <IconMic className="h-4 w-4" />
-          {recordingSession.isSessionActive ? (
-            <span
-              aria-hidden
-              className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-600"
-            />
-          ) : null}
-        </button>
-      ) : null}
+      <ReaderToolButtons panels={toolPanels} buttonClassName={readerIconButtonClass} />
       {toolbarExtraActions}
     </>
   );
@@ -947,7 +883,7 @@ export function PdfViewer({
                 {metronomeOpen ? (
                   <MetronomeBar
                     userId={userId}
-                    onClose={() => setMetronomeOpen(false)}
+                    onClose={toolPanels.closeMetronome}
                   />
                 ) : null}
                 {tunerOpen ? (
