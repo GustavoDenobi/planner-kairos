@@ -1,10 +1,9 @@
-import type { PdfNavigationShortcut } from '@/domain/repertoire';
-import { resolveNavigationShortcutColor } from '@/domain/repertoire';
+import { resolveNavigationShortcutColor, type ScoreShortcut } from '../format';
 
-type NavigationShortcutOverlayProps = {
-  shortcuts: PdfNavigationShortcut[];
+type ScoreShortcutOverlayProps = {
+  shortcuts: ScoreShortcut[];
   pageNumber: number;
-  onShortcutPress: (shortcut: PdfNavigationShortcut) => void;
+  onShortcutPress: (shortcut: ScoreShortcut) => void;
   inverted?: boolean;
   disabled?: boolean;
   visible?: boolean;
@@ -14,11 +13,11 @@ type NavigationShortcutOverlayProps = {
 
 const SHORTCUT_OVERLAY_OPACITY_CLASS = 'opacity-[0.66]';
 
-function shortcutColor(shortcut: PdfNavigationShortcut): string {
+function shortcutColor(shortcut: ScoreShortcut): string {
   return resolveNavigationShortcutColor(shortcut.color, shortcut.sortOrder);
 }
 
-function targetPosition(shortcut: PdfNavigationShortcut): { x: number; y: number } {
+function targetPosition(shortcut: ScoreShortcut): { x: number; y: number } {
   return {
     x: shortcut.targetX ?? 0.5,
     y: shortcut.targetY ?? 0.5,
@@ -30,7 +29,7 @@ function ShortcutTargetMarker({
   pulsing,
   pulseToken,
 }: {
-  shortcut: PdfNavigationShortcut;
+  shortcut: ScoreShortcut;
   pulsing: boolean;
   pulseToken: number;
 }) {
@@ -70,7 +69,7 @@ function ShortcutTargetMarker({
   );
 }
 
-export function NavigationShortcutOverlay({
+export function ScoreShortcutOverlay({
   shortcuts,
   pageNumber,
   onShortcutPress,
@@ -79,7 +78,7 @@ export function NavigationShortcutOverlay({
   visible = true,
   pulsingShortcutId = null,
   pulseToken = 0,
-}: NavigationShortcutOverlayProps) {
+}: ScoreShortcutOverlayProps) {
   const showAnchors = visible;
   const anchorBgClass = inverted ? 'bg-black/95' : 'bg-white/95';
   const anchorShortcuts = showAnchors

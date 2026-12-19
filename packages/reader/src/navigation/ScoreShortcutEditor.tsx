@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type {
-  CreatePdfNavigationShortcutInput,
-  PdfNavigationShortcut,
-  UpdatePdfNavigationShortcutInput,
-} from '@/domain/repertoire';
-import { resolveNavigationShortcutColor } from '@/domain/repertoire';
+import {
+  resolveNavigationShortcutColor,
+  type ScoreShortcut,
+  type ScoreShortcutInput,
+} from '../format';
 
 import { Modal } from '@kairos/ui/Modal';
 import { SortableList } from '@kairos/ui/SortableList';
@@ -32,9 +31,9 @@ type DraftShortcut = {
   anchorY: number | null;
 };
 
-type PdfNavigationShortcutEditorProps = {
+type ScoreShortcutEditorProps = {
   open: boolean;
-  shortcuts: PdfNavigationShortcut[];
+  shortcuts: ScoreShortcut[];
   numPages: number;
   buttonsVisible: boolean;
   onButtonsVisibleChange: (visible: boolean) => void;
@@ -43,8 +42,8 @@ type PdfNavigationShortcutEditorProps = {
   onPickConsumed: () => void;
   onClose: () => void;
   onRequestPick: (request: ShortcutPickRequest) => void;
-  onCreate: (input: Omit<CreatePdfNavigationShortcutInput, 'pieceFileId'>) => Promise<void>;
-  onUpdate: (id: string, input: UpdatePdfNavigationShortcutInput) => Promise<void>;
+  onCreate: (input: ScoreShortcutInput) => Promise<void>;
+  onUpdate: (id: string, input: Partial<ScoreShortcutInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onReorder: (orderedIds: string[]) => Promise<void>;
 };
@@ -65,7 +64,7 @@ function hasButtonPosition(draft: DraftShortcut): boolean {
   return draft.anchorPageNumber != null && draft.anchorX != null && draft.anchorY != null;
 }
 
-export function PdfNavigationShortcutEditor({
+export function ScoreShortcutEditor({
   open,
   shortcuts,
   numPages,
@@ -80,7 +79,7 @@ export function PdfNavigationShortcutEditor({
   onUpdate,
   onDelete,
   onReorder,
-}: PdfNavigationShortcutEditorProps) {
+}: ScoreShortcutEditorProps) {
   const [mode, setMode] = useState<'list' | 'add' | 'edit'>('list');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftShortcut>(() => emptyDraft());
@@ -116,7 +115,7 @@ export function PdfNavigationShortcutEditor({
     setError(null);
   };
 
-  const startEdit = (shortcut: PdfNavigationShortcut) => {
+  const startEdit = (shortcut: ScoreShortcut) => {
     setDraft({
       label: shortcut.label,
       targetPageNumber: shortcut.targetPageNumber,
@@ -198,7 +197,7 @@ export function PdfNavigationShortcutEditor({
   };
 
   const handleReorder = useCallback(
-    async (items: PdfNavigationShortcut[]) => {
+    async (items: ScoreShortcut[]) => {
       await onReorder(items.map((item) => item.id));
     },
     [onReorder],

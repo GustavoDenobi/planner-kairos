@@ -10,6 +10,7 @@
     "./fonts": "./src/fonts/index.ts",
     "./format": "./src/format/index.ts",
     "./geometry": "./src/geometry/index.ts",
+    "./navigation": "./src/navigation/index.ts",
     "./render": "./src/render/index.ts",
     "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts",
     "./ui": "./src/ui/index.ts",

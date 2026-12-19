@@ -1,20 +1,20 @@
-import type { PieceFileTocEntry } from '@/domain/repertoire';
+import type { ScoreTocEntry } from '../format';
 
-type TocEntryOverlayProps = {
-  entries: PieceFileTocEntry[];
+type ScoreTocOverlayProps = {
+  entries: ScoreTocEntry[];
   pageNumber: number;
-  onEntryPress?: (entry: PieceFileTocEntry) => void;
+  onEntryPress?: (entry: ScoreTocEntry) => void;
   inverted?: boolean;
   disabled?: boolean;
 };
 
-export function TocEntryOverlay({
+export function ScoreTocOverlay({
   entries,
   pageNumber,
   onEntryPress,
   inverted = false,
   disabled = false,
-}: TocEntryOverlayProps) {
+}: ScoreTocOverlayProps) {
   const pageEntries = entries.filter((entry) => entry.targetPageNumber === pageNumber);
 
   if (pageEntries.length === 0) {

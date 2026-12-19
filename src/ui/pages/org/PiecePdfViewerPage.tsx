@@ -34,7 +34,7 @@ import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { mapTransposePartOptions } from '@/ui/features/repertoire/transpose-part-options';
 import { PieceAudioPickerModal } from '@/ui/features/repertoire/PieceAudioPickerModal';
-import { PdfViewerInlineAudioBar } from '@/ui/features/repertoire/PdfViewerInlineAudioBar';
+import { InlineAudioBar } from '@kairos/ui/InlineAudioBar';
 import { loadPieceViewerAudioContext } from '@/ui/features/repertoire/piece-viewer-audio';
 import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-piece-access-for-viewer';
 import type { PieceDetail, PieceFileOpenFailure } from '@/domain/repertoire';
@@ -1216,7 +1216,7 @@ export function PiecePdfViewerPage() {
         }}
         inlineAudioBar={
           activeAudio && audioUrl ? (
-            <PdfViewerInlineAudioBar
+            <InlineAudioBar
               url={audioUrl}
               onClose={handleCloseAudio}
             />

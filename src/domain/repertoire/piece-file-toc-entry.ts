@@ -1,35 +1,15 @@
-export type PieceFileTocEntry = {
-  id: string;
+import type { ScoreTocEntry, ScoreTocEntryInput } from '@kairos/reader/format';
+
+export type PieceFileTocEntry = ScoreTocEntry & {
   organizationId: string;
   pieceFileId: string;
-  label: string;
-  sortOrder: number;
-  targetPageNumber: number;
-  targetX: number | null;
-  targetY: number | null;
-  endPageNumber: number | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type CreatePieceFileTocEntryInput = {
-  pieceFileId: string;
-  label: string;
-  sortOrder?: number;
-  targetPageNumber: number;
-  targetX?: number | null;
-  targetY?: number | null;
-  endPageNumber?: number | null;
-};
+export type CreatePieceFileTocEntryInput = ScoreTocEntryInput & { pieceFileId: string };
 
-export type UpdatePieceFileTocEntryInput = {
-  label?: string;
-  sortOrder?: number;
-  targetPageNumber?: number;
-  targetX?: number | null;
-  targetY?: number | null;
-  endPageNumber?: number | null;
-};
+export type UpdatePieceFileTocEntryInput = Partial<ScoreTocEntryInput>;
 
 export type ReorderPieceFileTocEntriesInput = {
   pieceFileId: string;

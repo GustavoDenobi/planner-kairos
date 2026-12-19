@@ -112,7 +112,7 @@ import type { PartWithDivisions } from '@/application/ports/part-repository';
 
 import { PieceAudioPickerModal } from '@/ui/features/repertoire/PieceAudioPickerModal';
 
-import { PdfViewerInlineAudioBar } from '@/ui/features/repertoire/PdfViewerInlineAudioBar';
+import { InlineAudioBar } from '@kairos/ui/InlineAudioBar';
 
 import { loadPieceViewerAudioContext } from '@/ui/features/repertoire/piece-viewer-audio';
 
@@ -2903,7 +2903,7 @@ export function ReadingPlaylistReaderPage() {
 
           activeAudio && audioUrl ? (
 
-            <PdfViewerInlineAudioBar
+            <InlineAudioBar
 
               url={audioUrl}
 

@@ -72,7 +72,7 @@ export {
   navigationShortcutColorForIndex,
   pickNavigationShortcutColor,
   resolveNavigationShortcutColor,
-} from './navigation-shortcut-colors';
+} from '@kairos/reader/format';
 export type {
   AnnotationGeometry,
   AnnotationLayer,

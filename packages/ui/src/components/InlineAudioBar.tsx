@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { IconPause, IconPlay, IconVolume, IconVolumeMuted, IconX } from '@kairos/ui/icons';
-import { isIosVolumeControlUnsupported } from '@/ui/features/repertoire/audio-device';
+import { IconPause, IconPlay, IconVolume, IconVolumeMuted, IconX } from '../icons';
+import { isIosVolumeControlUnsupported } from '../lib/audio-device';
 
 function subscribeToSmallScreen(onStoreChange: () => void): () => void {
   const mediaQuery = window.matchMedia('(max-width: 639px)');
@@ -27,12 +26,12 @@ function formatAudioTime(seconds: number): string {
   return `${minutes}:${remainder.toString().padStart(2, '0')}`;
 }
 
-type PdfViewerInlineAudioBarProps = {
+type InlineAudioBarProps = {
   url: string;
   onClose: () => void;
 };
 
-export function PdfViewerInlineAudioBar({ url, onClose }: PdfViewerInlineAudioBarProps) {
+export function InlineAudioBar({ url, onClose }: InlineAudioBarProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -175,18 +174,4 @@ export function PdfViewerInlineAudioBar({ url, onClose }: PdfViewerInlineAudioBa
       </button>
     </div>
   );
-}
-
-export type PdfViewerAudioPickerProps = {
-  visible: boolean;
-  onOpenPicker: () => void;
-};
-
-export type PdfViewerInlineAudioProps = {
-  url: string;
-  onClose: () => void;
-};
-
-export function renderPdfViewerInlineAudioBar(props: PdfViewerInlineAudioProps): ReactNode {
-  return <PdfViewerInlineAudioBar {...props} />;
 }

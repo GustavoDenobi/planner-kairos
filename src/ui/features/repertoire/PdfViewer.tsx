@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import type * as pdfjs from "pdfjs-dist";
-import { toNormalizedCoords } from "@kairos/reader/geometry";
+import {
+  ScoreNavigationOverlay,
+  ScoreNavigationPanels,
+  ScoreShortcutsButton,
+  useScoreNavigation,
+} from "@kairos/reader/navigation";
 import {
   isNextPageKey,
   isPrevPageKey,
@@ -25,7 +30,6 @@ import {
   type CreatePdfNavigationShortcutInput,
   type CreatePieceFileTocEntryInput,
   type LessonGate,
-  type NormalizedPoint,
   type PdfAnnotation,
   type PdfNavigationShortcut,
   type PieceFilePartLink,
@@ -37,16 +41,13 @@ import {
 import { useLoadingBar } from "@kairos/ui/useLoadingBar";
 import { BackButton } from "@kairos/ui/BackButton";
 import {
-  IconChevronLeft,
   IconChevronRight,
   IconLock,
   IconMusic,
   IconPlaylist,
-  IconReturn,
 } from "@kairos/ui/icons";
 import { MarkdownContent } from "@kairos/ui/MarkdownContent";
 import { AnnotationLayerVisibilityDropdown } from "@kairos/reader/ui";
-import { NavigationShortcutOverlay } from "@/ui/features/repertoire/NavigationShortcutOverlay";
 import {
   downloadPdfBytes,
   isShareCancellation,
@@ -58,11 +59,6 @@ import {
   saveNavigationShortcutsVisible,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
 import { ReaderChromeContext } from "@kairos/tools/reader-chrome-context";
-import {
-  PdfNavigationShortcutEditor,
-  type ShortcutPickRequest,
-  type ShortcutPickResult,
-} from "@/ui/features/repertoire/PdfNavigationShortcutEditor";
 import {
   PdfReaderInfoModal,
   type PdfReaderPartInfo,
@@ -82,13 +78,8 @@ import {
   type TransposePartOption,
 } from "@kairos/tools/TranspositionModal";
 import { TunerBar } from "@kairos/tools/TunerBar";
-import {
-  PieceFileTocEditor,
-  PieceFileTocPanel,
-  type TocPickResult,
-} from "@/ui/features/repertoire/PieceFileTocEditor";
 import { ReaderScoreHeading } from "@/ui/features/repertoire/ReaderScoreHeading";
-import { TocEntryOverlay } from "@/ui/features/repertoire/TocEntryOverlay";
+import { toTocSuggestionResult } from "@/ui/features/repertoire/toc-suggestion";
 import {
   useReaderAnnotationLayers,
   type DirectedSetOption,
@@ -99,7 +90,6 @@ import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransp
 import { useStudyRecordingSession } from "@kairos/tools/recording-session-context";
 import { ReaderCloseContext } from "@kairos/ui/reader-close-context";
 
-const SHORTCUT_TARGET_PULSE_MS = 2100;
 const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
 const EMPTY_LOCKED_TOC_IDS: ReadonlySet<string> = new Set();
 
@@ -345,10 +335,6 @@ export function PdfViewer({
   onFullscreenChange,
   fullscreenHeading,
 }: PdfViewerProps) {
-  const cancelPick = () => {
-    setShortcutPickRequest(null);
-    setTocPickActive(false);
-  };
   const readerCloseTo = useContext(ReaderCloseContext);
   const recordingSession = useStudyRecordingSession();
   const closeToolbarPanelRef = useRef<() => void>(() => {});
@@ -358,23 +344,6 @@ export function PdfViewer({
   });
   const { metronomeOpen, tunerOpen, recorderBarVisible } = toolPanels;
   const [transposeModalOpen, setTransposeModalOpen] = useState(false);
-  const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
-  const [shortcutPickRequest, setShortcutPickRequest] =
-    useState<ShortcutPickRequest>(null);
-  const [shortcutPickResult, setShortcutPickResult] =
-    useState<ShortcutPickResult | null>(null);
-  const [pulsingShortcutId, setPulsingShortcutId] = useState<string | null>(
-    null,
-  );
-  const [shortcutPulseToken, setShortcutPulseToken] = useState(0);
-  const shortcutPulseTimeoutRef = useRef<number | null>(null);
-  const [tocPanelOpen, setTocPanelOpen] = useState(false);
-  const [tocEditorOpen, setTocEditorOpen] = useState(initialTocEditorOpen);
-  const [tocPickActive, setTocPickActive] = useState(false);
-  const [tocPickResult, setTocPickResult] = useState<TocPickResult | null>(
-    null,
-  );
-  const isPicking = shortcutPickRequest != null || tocPickActive;
   const [navigationShortcutsVisible, setNavigationShortcutsVisible] = useState(
     () => (userId ? loadNavigationShortcutsVisible(userId) : true),
   );
@@ -383,6 +352,42 @@ export function PdfViewer({
       setNavigationShortcutsVisible(loadNavigationShortcutsVisible(userId));
     }
   }, [userId]);
+
+  const changeNavigationShortcutsVisible = useCallback(
+    (visible: boolean) => {
+      setNavigationShortcutsVisible(visible);
+      if (userId) {
+        saveNavigationShortcutsVisible(userId, visible);
+      }
+    },
+    [userId],
+  );
+  const scoreNavigation = useScoreNavigation({
+    tocEntries,
+    shortcuts: navigationShortcuts,
+    tocStore:
+      canManageToc && onTocEntryCreate
+        ? {
+            create: onTocEntryCreate,
+            update: async (id, input) => onTocEntryUpdate?.(id, input),
+            delete: async (id) => onTocEntryDelete?.(id),
+            reorder: async (orderedIds) => onTocEntryReorder?.(orderedIds),
+          }
+        : null,
+    shortcutStore:
+      canManageNavigationShortcuts && onNavigationShortcutCreate
+        ? {
+            create: onNavigationShortcutCreate,
+            update: async (id, input) => onNavigationShortcutUpdate?.(id, input),
+            delete: async (id) => onNavigationShortcutDelete?.(id),
+            reorder: async (orderedIds) =>
+              onNavigationShortcutReorder?.(orderedIds),
+          }
+        : null,
+    shortcutsVisible: navigationShortcutsVisible,
+    onShortcutsVisibleChange: changeNavigationShortcutsVisible,
+    initialTocEditorOpen,
+  });
 
   const transposition = useReaderTransposition({
     fileKey: url,
@@ -426,7 +431,7 @@ export function PdfViewer({
     isInEditFocus: layers.isInEditFocus,
     preferences,
     toolPreferences,
-    interactionLocked: isPicking,
+    interactionLocked: scoreNavigation.isPicking,
     initialFullscreen,
     pageRequest,
     onPageChange,
@@ -446,17 +451,15 @@ export function PdfViewer({
     pdf,
     numPages,
     currentPage,
-    navigation,
     inverted,
     isAnnotating,
     isFullscreen,
     enterAnnotationMode,
-    flush: flushAnnotations,
     getAnnotatedPdf,
     setToolbarPanel,
   } = reader;
   closeToolbarPanelRef.current = () => setToolbarPanel(null);
-  const { goToPoint, currentPageRef } = reader.viewport;
+  const { currentPageRef } = reader.viewport;
   useLoadingBar("pdf", reader.loading);
 
   const { ensureEditableLayer, changeEditLayer } = layers;
@@ -465,16 +468,6 @@ export function PdfViewer({
       ensureEditableLayer();
     }
   }, [ensureEditableLayer, isAnnotating]);
-
-  const sortedNavigationShortcuts = useMemo(
-    () => [...navigationShortcuts].sort((a, b) => a.sortOrder - b.sortOrder),
-    [navigationShortcuts],
-  );
-
-  const sortedTocEntries = useMemo(
-    () => [...tocEntries].sort((a, b) => a.sortOrder - b.sortOrder),
-    [tocEntries],
-  );
 
   const lockedPages = useMemo<ReadonlySet<number>>(
     () =>
@@ -564,81 +557,6 @@ export function PdfViewer({
     });
   }, [onManageDirectedSet, activeEditLayerValue]);
 
-  const changeNavigationShortcutsVisible = useCallback(
-    (visible: boolean) => {
-      setNavigationShortcutsVisible(visible);
-      if (userId) {
-        saveNavigationShortcutsVisible(userId, visible);
-      }
-    },
-    [userId],
-  );
-
-  const startShortcutTargetPulse = useCallback((shortcutId: string) => {
-    setPulsingShortcutId(shortcutId);
-    setShortcutPulseToken((token) => token + 1);
-    if (shortcutPulseTimeoutRef.current != null) {
-      window.clearTimeout(shortcutPulseTimeoutRef.current);
-    }
-    shortcutPulseTimeoutRef.current = window.setTimeout(() => {
-      setPulsingShortcutId(null);
-      shortcutPulseTimeoutRef.current = null;
-    }, SHORTCUT_TARGET_PULSE_MS);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (shortcutPulseTimeoutRef.current != null) {
-        window.clearTimeout(shortcutPulseTimeoutRef.current);
-      }
-    },
-    [],
-  );
-
-  const goToShortcut = (shortcut: PdfNavigationShortcut) => {
-    if (isAnnotating || shortcutPickRequest != null) {
-      return;
-    }
-    startShortcutTargetPulse(shortcut.id);
-    goToPoint(
-      shortcut.targetPageNumber,
-      { x: shortcut.targetX, y: shortcut.targetY },
-      "top",
-    );
-  };
-
-  const goToTocEntry = (entry: PieceFileTocEntry) => {
-    if (isPicking) {
-      return;
-    }
-    if (entry.targetPageNumber !== currentPage) {
-      flushAnnotations();
-    }
-    goToPoint(entry.targetPageNumber, { x: entry.targetX, y: entry.targetY });
-  };
-
-  const handleShortcutPageTap = useCallback(
-    (pageNumber: number, point: NormalizedPoint) => {
-      if (shortcutPickRequest) {
-        setShortcutPickResult({
-          pageNumber,
-          y: point.y,
-          x: point.x,
-        });
-        return;
-      }
-
-      if (tocPickActive) {
-        setTocPickResult({
-          pageNumber,
-          y: point.y,
-          x: point.x,
-        });
-      }
-    },
-    [shortcutPickRequest, tocPickActive],
-  );
-
   const goToPreviousItem = useCallback(() => {
     if (isAnnotating || !playlist?.canGoPrevious) {
       return;
@@ -654,11 +572,10 @@ export function PdfViewer({
   }, [isAnnotating, playlist]);
 
   function handleReaderKey(event: KeyboardEvent): boolean {
-    if (isPicking) {
-      if (event.key === "Escape") {
-        cancelPick();
-        return true;
-      }
+    if (scoreNavigation.handleKey(event, reader)) {
+      return true;
+    }
+    if (scoreNavigation.isPicking) {
       return false;
     }
     if (
@@ -668,15 +585,6 @@ export function PdfViewer({
     ) {
       handlePrint();
       return true;
-    }
-    const hasModifier =
-      event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
-    if (!hasModifier && /^[1-9]$/.test(event.key)) {
-      const shortcut = sortedNavigationShortcuts[Number(event.key) - 1];
-      if (shortcut) {
-        goToShortcut(shortcut);
-        return true;
-      }
     }
     if (playlist && event.shiftKey) {
       if (isNextPageKey(event.key)) {
@@ -773,41 +681,11 @@ export function PdfViewer({
   );
 
   const renderPageOverlay = (pageNumber: number) => (
-    <>
-      <NavigationShortcutOverlay
-        shortcuts={sortedNavigationShortcuts}
-        pageNumber={pageNumber}
-        onShortcutPress={goToShortcut}
-        inverted={inverted}
-        disabled={isPicking}
-        visible={navigationShortcutsVisible}
-        pulsingShortcutId={pulsingShortcutId}
-        pulseToken={shortcutPulseToken}
-      />
-      {tocEditorOpen || tocPanelOpen ? (
-        <TocEntryOverlay
-          entries={sortedTocEntries}
-          pageNumber={pageNumber}
-          onEntryPress={goToTocEntry}
-          inverted={inverted}
-          disabled={reader.viewport.isGesturing || isPicking}
-        />
-      ) : null}
-      {isPicking ? (
-        <button
-          type="button"
-          className="absolute inset-0 z-30 cursor-crosshair bg-primary/5"
-          aria-label="Selecionar posição na partitura"
-          onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            handleShortcutPageTap(
-              pageNumber,
-              toNormalizedCoords(event.clientX, event.clientY, rect),
-            );
-          }}
-        />
-      ) : null}
-    </>
+    <ScoreNavigationOverlay
+      navigation={scoreNavigation}
+      reader={reader}
+      pageNumber={pageNumber}
+    />
   );
 
   return (
@@ -817,11 +695,7 @@ export function PdfViewer({
       <ScoreReader
         reader={reader}
         lockedPages={lockedPages}
-        onOpenToc={
-          sortedTocEntries.length > 0 || canManageToc
-            ? () => setTocPanelOpen(true)
-            : undefined
-        }
+        onOpenToc={scoreNavigation.openToc}
         renderNoteBody={renderNoteBody}
         onLoadCancel={onLoadCancel}
         loadErrorMessage="Não foi possível carregar a partitura. Verifique a conexão ou baixe o arquivo para uso offline."
@@ -854,16 +728,8 @@ export function PdfViewer({
           tools: studyTools,
           layerMenu,
           toolbarEnd:
-            canManageNavigationShortcuts && onNavigationShortcutCreate ? (
-              <button
-                type="button"
-                onClick={() => setShortcutEditorOpen(true)}
-                aria-label="Atalhos de navegação"
-                title="Atalhos"
-                className={readerIconButtonClass(shortcutEditorOpen)}
-              >
-                <IconReturn className="h-4 w-4" />
-              </button>
+            scoreNavigation.shortcutStore ? (
+              <ScoreShortcutsButton navigation={scoreNavigation} />
             ) : null,
           controlsFooter: (
             <>
@@ -920,155 +786,17 @@ export function PdfViewer({
             ) : null,
         }}
       >
-        {isPicking ? (
-          <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-4">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary bg-primary/90 px-4 py-2 text-sm font-medium text-white shadow-md">
-              {navigation === "horizontal" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => reader.turnPage("prev")}
-                    disabled={currentPage <= 1}
-                    aria-label="Página anterior"
-                    className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
-                  >
-                    <IconChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="tabular-nums">
-                    {currentPage}/{numPages}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => reader.turnPage("next")}
-                    disabled={currentPage >= numPages}
-                    aria-label="Próxima página"
-                    className="rounded border border-white/40 p-1 hover:bg-white/10 disabled:opacity-40"
-                  >
-                    <IconChevronRight className="h-4 w-4" />
-                  </button>
-                </>
-              )}
-              <p>
-                {shortcutPickRequest?.kind === "anchor"
-                  ? "Toque na partitura para posicionar o botão"
-                  : shortcutPickRequest?.kind === "target"
-                    ? "Toque na partitura para definir a posição de destino"
-                    : "Toque na partitura para marcar a posição da lição"}
-              </p>
-              <button
-                type="button"
-                onClick={cancelPick}
-                className="rounded border border-white/40 px-2 py-0.5 text-xs hover:bg-white/10"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        ) : null}
-        <PieceFileTocPanel
-          open={tocPanelOpen}
-          entries={sortedTocEntries}
-          lockedEntryIds={lockedTocIds}
-          canManage={canManageToc && Boolean(onTocEntryCreate)}
-          onClose={() => setTocPanelOpen(false)}
-          onEntryPress={goToTocEntry}
-          onEdit={() => setTocEditorOpen(true)}
+        <ScoreNavigationPanels
+          navigation={scoreNavigation}
+          reader={reader}
+          lockedTocEntryIds={lockedTocIds}
+          onSuggestToc={
+            onTocSuggest
+              ? async () => toTocSuggestionResult(await onTocSuggest())
+              : undefined
+          }
+          tocPickHint="Toque na partitura para marcar a posição da lição"
         />
-        {canManageToc && onTocEntryCreate && (
-          <PieceFileTocEditor
-            open={tocEditorOpen}
-            entries={sortedTocEntries}
-            numPages={numPages}
-            currentPage={currentPage}
-            pickActive={tocPickActive}
-            lastPick={tocPickResult}
-            onPickConsumed={() => setTocPickResult(null)}
-            onClose={() => {
-              setTocEditorOpen(false);
-              setTocPickActive(false);
-              setTocPickResult(null);
-            }}
-            onRequestPick={setTocPickActive}
-            onCreate={async (input) => {
-              await onTocEntryCreate(input);
-            }}
-            onUpdate={async (id, input) => {
-              if (onTocEntryUpdate) {
-                await onTocEntryUpdate(id, input);
-              }
-            }}
-            onDelete={async (id) => {
-              if (onTocEntryDelete) {
-                await onTocEntryDelete(id);
-              }
-            }}
-            onReorder={async (orderedIds) => {
-              if (onTocEntryReorder) {
-                await onTocEntryReorder(orderedIds);
-              }
-            }}
-            onSuggest={onTocSuggest}
-            onCreateMany={async (inputs) => {
-              const created: PieceFileTocEntry[] = [];
-              for (const input of inputs) {
-                const entry = await onTocEntryCreate(input);
-                if (entry) {
-                  created.push(entry);
-                }
-              }
-              // Com entradas já existentes, mantém o sumário na ordem das páginas.
-              if (
-                created.length > 0 &&
-                sortedTocEntries.length > 0 &&
-                onTocEntryReorder
-              ) {
-                const ordered = [...sortedTocEntries, ...created].sort(
-                  (left, right) =>
-                    left.targetPageNumber - right.targetPageNumber ||
-                    (left.targetY ?? 0) - (right.targetY ?? 0),
-                );
-                await onTocEntryReorder(ordered.map((entry) => entry.id));
-              }
-              return created.length;
-            }}
-          />
-        )}
-        {canManageNavigationShortcuts && onNavigationShortcutCreate && (
-          <PdfNavigationShortcutEditor
-            open={shortcutEditorOpen}
-            shortcuts={sortedNavigationShortcuts}
-            numPages={numPages}
-            buttonsVisible={navigationShortcutsVisible}
-            onButtonsVisibleChange={changeNavigationShortcutsVisible}
-            pickRequest={shortcutPickRequest}
-            lastPick={shortcutPickResult}
-            onPickConsumed={() => setShortcutPickResult(null)}
-            onClose={() => {
-              setShortcutEditorOpen(false);
-              setShortcutPickRequest(null);
-              setShortcutPickResult(null);
-            }}
-            onRequestPick={setShortcutPickRequest}
-            onCreate={async (input) => {
-              await onNavigationShortcutCreate(input);
-            }}
-            onUpdate={async (id, input) => {
-              if (onNavigationShortcutUpdate) {
-                await onNavigationShortcutUpdate(id, input);
-              }
-            }}
-            onDelete={async (id) => {
-              if (onNavigationShortcutDelete) {
-                await onNavigationShortcutDelete(id);
-              }
-            }}
-            onReorder={async (orderedIds) => {
-              if (onNavigationShortcutReorder) {
-                await onNavigationShortcutReorder(orderedIds);
-              }
-            }}
-          />
-        )}
         <TranspositionModal
           open={transposeModalOpen}
           onClose={() => setTransposeModalOpen(false)}

@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Visual compartilhado entre os apps: tema, ícones, componentes genéricos e navegação.",
   "exports": {
+    "./AudioPickerModal": "./src/components/AudioPickerModal.tsx",
+    "./InlineAudioBar": "./src/components/InlineAudioBar.tsx",
     "./AudioPlayerModal": "./src/components/AudioPlayerModal.tsx",
     "./BackButton": "./src/components/BackButton.tsx",
     "./BottomNavBar": "./src/layout/BottomNavBar.tsx",

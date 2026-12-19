@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { SuggestedTocEntry } from '@/application/ports';
-import { aiSuggestionErrorMessage } from '@/ui/features/repertoire/ai-suggestion-labels';
-import type {
-  CreatePieceFileTocEntryInput,
-  PieceFileTocEntry,
-  UpdatePieceFileTocEntryInput,
-} from '@/domain/repertoire';
+import type { ScoreTocEntry, ScoreTocEntryInput } from '../format';
 
 import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { IconCheck, IconCrosshair, IconLock, IconSparkles } from '@kairos/ui/icons';
@@ -28,21 +22,19 @@ type DraftTocEntry = {
   endPageNumber: string;
 };
 
-type TocSuggestionResult =
-  | { ok: true; value: SuggestedTocEntry[] }
-  | { ok: false; error: string };
-
-const TOC_SUGGESTION_ERROR_OVERRIDES = {
-  forbidden: 'Você não tem permissão para editar o sumário desta partitura.',
-  not_a_pdf: 'Só dá para sugerir lições para arquivos PDF.',
-  ai_busy:
-    'O serviço de IA está sobrecarregado neste momento. Tente de novo em alguns minutos ou adicione as lições manualmente.',
-  quota_exceeded:
-    'A organização já usou todas as análises de IA deste mês. Adicione as lições manualmente; as análises renovam no dia 1º.',
-  not_configured: 'A sugestão de lições ainda não está configurada no servidor.',
+/** Lição encontrada no PDF, para o usuário confirmar. */
+export type TocSuggestion = {
+  label: string;
+  pageNumber: number;
+  targetX: number | null;
+  targetY: number | null;
 };
 
-type SuggestionRow = SuggestedTocEntry & {
+export type TocSuggestionResult =
+  | { ok: true; value: TocSuggestion[] }
+  | { ok: false; message: string };
+
+type SuggestionRow = TocSuggestion & {
   key: string;
   selected: boolean;
   /** Já existe uma entrada igual no sumário. */
@@ -54,8 +46,8 @@ function normalizeLabel(label: string): string {
 }
 
 function buildSuggestionRows(
-  suggestions: SuggestedTocEntry[],
-  entries: PieceFileTocEntry[],
+  suggestions: TocSuggestion[],
+  entries: ScoreTocEntry[],
   numPages: number,
 ): SuggestionRow[] {
   const existing = new Set(
@@ -71,9 +63,9 @@ function buildSuggestionRows(
     });
 }
 
-type PieceFileTocEditorProps = {
+type ScoreTocEditorProps = {
   open: boolean;
-  entries: PieceFileTocEntry[];
+  entries: ScoreTocEntry[];
   numPages: number;
   currentPage: number;
   pickActive: boolean;
@@ -81,15 +73,15 @@ type PieceFileTocEditorProps = {
   onPickConsumed: () => void;
   onClose: () => void;
   onRequestPick: (active: boolean) => void;
-  onCreate: (input: Omit<CreatePieceFileTocEntryInput, 'pieceFileId'>) => Promise<void>;
-  onUpdate: (id: string, input: UpdatePieceFileTocEntryInput) => Promise<void>;
+  onCreate: (input: ScoreTocEntryInput) => Promise<void>;
+  onUpdate: (id: string, input: Partial<ScoreTocEntryInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onReorder: (orderedIds: string[]) => Promise<void>;
   /** Pede à IA as lições do PDF. Sem esta função, o botão de sugestão não aparece. */
   onSuggest?: () => Promise<TocSuggestionResult>;
   /** Cria várias entradas de uma vez e devolve quantas foram criadas. */
   onCreateMany?: (
-    inputs: Omit<CreatePieceFileTocEntryInput, 'pieceFileId'>[],
+    inputs: ScoreTocEntryInput[],
   ) => Promise<number>;
 };
 
@@ -103,7 +95,7 @@ function emptyDraft(currentPage: number): DraftTocEntry {
   };
 }
 
-export function PieceFileTocEditor({
+export function ScoreTocEditor({
   open,
   entries,
   numPages,
@@ -119,7 +111,7 @@ export function PieceFileTocEditor({
   onReorder,
   onSuggest,
   onCreateMany,
-}: PieceFileTocEditorProps) {
+}: ScoreTocEditorProps) {
   const [mode, setMode] = useState<'list' | 'add' | 'edit' | 'suggest'>('list');
   const [suggesting, setSuggesting] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionRow[]>([]);
@@ -164,7 +156,7 @@ export function PieceFileTocEditor({
     try {
       const result = await onSuggest();
       if (!result.ok) {
-        setError(aiSuggestionErrorMessage(result.error, TOC_SUGGESTION_ERROR_OVERRIDES));
+        setError(result.message);
         return;
       }
       const rows = buildSuggestionRows(result.value, entries, numPages);
@@ -222,7 +214,7 @@ export function PieceFileTocEditor({
     setError(null);
   };
 
-  const startEdit = (entry: PieceFileTocEntry) => {
+  const startEdit = (entry: ScoreTocEntry) => {
     setDraft({
       label: entry.label,
       targetPageNumber: entry.targetPageNumber,
@@ -296,7 +288,7 @@ export function PieceFileTocEditor({
   };
 
   const handleReorder = useCallback(
-    async (items: PieceFileTocEntry[]) => {
+    async (items: ScoreTocEntry[]) => {
       await onReorder(items.map((item) => item.id));
     },
     [onReorder],
@@ -616,18 +608,18 @@ export function PieceFileTocEditor({
   );
 }
 
-type PieceFileTocPanelProps = {
+type ScoreTocPanelProps = {
   open: boolean;
-  entries: PieceFileTocEntry[];
+  entries: ScoreTocEntry[];
   canManage: boolean;
   onClose: () => void;
-  onEntryPress: (entry: PieceFileTocEntry) => void;
+  onEntryPress: (entry: ScoreTocEntry) => void;
   onEdit: () => void;
   /** Liberação gradual: lições ainda não liberadas aparecem com cadeado. */
   lockedEntryIds?: ReadonlySet<string>;
 };
 
-export function PieceFileTocPanel({
+export function ScoreTocPanel({
   open,
   entries,
   lockedEntryIds,
@@ -635,7 +627,7 @@ export function PieceFileTocPanel({
   onClose,
   onEntryPress,
   onEdit,
-}: PieceFileTocPanelProps) {
+}: ScoreTocPanelProps) {
   return (
     <Modal open={open} onClose={onClose} title="Sumário">
       <div className="space-y-3">

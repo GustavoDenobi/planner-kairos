@@ -1,7 +1,7 @@
 import type { PieceFileWithLinks } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import { Modal } from '@kairos/ui/Modal';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
+import { AudioPickerModal } from '@kairos/ui/AudioPickerModal';
 
 type PieceAudioPickerModalProps = {
   open: boolean;
@@ -19,32 +19,21 @@ export function PieceAudioPickerModal({
   onSelect,
 }: PieceAudioPickerModalProps) {
   return (
-    <Modal open={open} onClose={onClose} title="Áudios da obra">
-      {files.length === 0 ? (
-        <p className="text-sm text-muted">Nenhum áudio disponível.</p>
-      ) : (
-        <ul className="space-y-2">
-          {files.map((file) => (
-            <li key={file.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(file);
-                  onClose();
-                }}
-                className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-left hover:bg-bg"
-              >
-                <p className="font-medium text-text">{file.title}</p>
-                <p className="mt-0.5 text-sm text-muted">
-                  {file.partLinks.length > 0
-                    ? formatPartLinks(file.partLinks, parts)
-                    : 'Áudio geral'}
-                </p>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Modal>
+    <AudioPickerModal
+      open={open}
+      onClose={onClose}
+      items={files.map((file) => ({
+        id: file.id,
+        title: file.title,
+        detail:
+          file.partLinks.length > 0 ? formatPartLinks(file.partLinks, parts) : 'Áudio geral',
+      }))}
+      onSelect={(id) => {
+        const file = files.find((item) => item.id === id);
+        if (file) {
+          onSelect(file);
+        }
+      }}
+    />
   );
 }
