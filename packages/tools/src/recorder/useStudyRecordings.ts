@@ -5,6 +5,8 @@ import { useStudyRecordingSession, useStudyRecordingStore } from './recording-se
 type UseStudyRecordingsOptions = {
   organizationId: string | null;
   userId: string | null;
+  /** Quando informado, lista só as gravações ligadas a esta obra. */
+  pieceId?: string | null;
   /** Quando informado, lista só as gravações feitas neste arquivo. */
   pieceFileId?: string | null;
   /** Quando informado, lista só as gravações feitas nesta tarefa e ainda não enviadas. */
@@ -15,6 +17,7 @@ type UseStudyRecordingsOptions = {
 export function useStudyRecordings({
   organizationId,
   userId,
+  pieceId = null,
   pieceFileId = null,
   practiceTaskId = null,
 }: UseStudyRecordingsOptions) {
@@ -39,6 +42,7 @@ export function useStudyRecordings({
         setRecordings(
           rows.filter(
             (row) =>
+              (!pieceId || row.pieceId === pieceId) &&
               (!pieceFileId || row.pieceFileId === pieceFileId) &&
               (!practiceTaskId ||
                 (row.practiceTaskId === practiceTaskId && !row.practiceSubmissionId)),
@@ -59,7 +63,7 @@ export function useStudyRecordings({
     return () => {
       cancelled = true;
     };
-  }, [organizationId, pieceFileId, practiceTaskId, recordingsVersion, store, userId]);
+  }, [organizationId, pieceFileId, pieceId, practiceTaskId, recordingsVersion, store, userId]);
 
   const removeRecording = useCallback(
     async (id: string) => {

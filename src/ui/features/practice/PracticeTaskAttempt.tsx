@@ -103,6 +103,9 @@ export function PracticeTakeSender({
       return;
     }
     stopPlayback();
+    if (!take.blob) {
+      return;
+    }
     const url = URL.createObjectURL(take.blob);
     urlRef.current = url;
     const audio = audioRef.current ?? new Audio();
@@ -114,7 +117,7 @@ export function PracticeTakeSender({
   }
 
   async function handleSend() {
-    if (!selected) {
+    if (!selected?.blob) {
       return;
     }
     stopPlayback();

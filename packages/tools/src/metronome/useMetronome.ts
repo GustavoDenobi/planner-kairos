@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useScreenWakeLock } from '@kairos/ui/useScreenWakeLock';
 import { useToolPreferences } from '../preferences';
 import {
   clampMetronomeBpm,
@@ -23,6 +24,7 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
   const tapTimestampsRef = useRef<number[]>([]);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  useScreenWakeLock(isPlaying);
   const [beatPulse, setBeatPulse] = useState(0);
   const [downbeatPulse, setDownbeatPulse] = useState(false);
   const beatPulseTimeoutsRef = useRef<number[]>([]);

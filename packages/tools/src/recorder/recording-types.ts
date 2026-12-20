@@ -8,7 +8,8 @@ export type StudyRecordingRecord = {
   durationMs: number;
   mimeType: string;
   byteSize: number;
-  blob: Blob;
+  /** Áudio. Ausente nas listas dos armazenamentos que só o leem quando pedido (`readAudio`). */
+  blob?: Blob;
   /** Obra em que a gravação começou (gravações do leitor de partituras). */
   pieceId?: string | null;
   /** Arquivo em que a gravação começou. */
@@ -81,6 +82,8 @@ export const STUDY_RECORDING_TITLE_MAX_LENGTH = 120;
 /** Armazenamento local das gravações, fornecido por cada app. Deve ser uma referência estável. */
 export type StudyRecordingStore = {
   list: (organizationId: string, userId: string) => Promise<StudyRecordingRecord[]>;
+  /** Lê o áudio de uma gravação listada sem ele. Rejeita se o arquivo se perdeu. */
+  readAudio?: (id: string) => Promise<Blob>;
   add: (input: StudyRecordingInput) => Promise<StudyRecordingRecord>;
   /** Retorna o título salvo (aparado), ou null se vazio. */
   rename: (id: string, title: string) => Promise<string | null>;

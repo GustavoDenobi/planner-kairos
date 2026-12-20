@@ -26,7 +26,7 @@ import { useScoreViewport, type PdfNavigationMode } from "../viewport";
 import { groupAnnotationsByPage } from "./group-annotations";
 import type { PdfColorMode } from "./pdf-color-mode";
 import { useHybridLoadProgress } from "./useHybridLoadProgress";
-import { useScreenWakeLock } from "./useScreenWakeLock";
+import { useScreenWakeLock } from "@kairos/ui/useScreenWakeLock";
 
 const SWIPE_THRESHOLD_PX = 48;
 const PAGE_NAV_BAR_BOTTOM_ZONE_RATIO = 0.5;

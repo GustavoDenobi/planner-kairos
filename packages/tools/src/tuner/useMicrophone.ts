@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useScreenWakeLock } from '@kairos/ui/useScreenWakeLock';
 import { TUNER_ANALYSER_FFT_SIZE } from './tuner-pitch-detection';
 
 export type UseMicrophoneReturn = {
@@ -91,6 +92,8 @@ export function useMicrophone(): UseMicrophoneReturn {
   }, []);
 
   useEffect(() => () => stop(), [stop]);
+
+  useScreenWakeLock(analyser !== null);
 
   return {
     analyser,

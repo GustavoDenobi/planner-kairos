@@ -16,8 +16,8 @@ export function studyRecordingDownloadFilename(record: StudyRecordingRecord): st
   return `${base}.${extension}`;
 }
 
-export function studyRecordingFile(record: StudyRecordingRecord): File {
-  return new File([record.blob], studyRecordingDownloadFilename(record), {
+export function studyRecordingFile(record: StudyRecordingRecord, audio: Blob): File {
+  return new File([audio], studyRecordingDownloadFilename(record), {
     type: record.mimeType || 'application/octet-stream',
   });
 }

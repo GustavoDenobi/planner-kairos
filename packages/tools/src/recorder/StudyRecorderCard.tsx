@@ -11,11 +11,16 @@ import {
   studyRecordingIconButtonClass,
 } from './StudyRecordingList';
 import { formatTimerMs } from '../timer/study-timer-format';
+import type { StudyRecordingRecord } from './recording-types';
 import { useStudyRecordings } from './useStudyRecordings';
 
 type StudyRecorderCardProps = {
   organizationId: string | null;
   userId: string | null;
+  /** Na tela de uma obra: lista só as gravações dela e já liga a ela as novas. */
+  piece?: { id: string; title: string };
+  /** Abre a partitura em que a gravação foi feita. Sem ela, a opção não aparece. */
+  onOpenScore?: (record: StudyRecordingRecord) => void;
 };
 
 function ElapsedBadge() {
@@ -27,11 +32,17 @@ function ElapsedBadge() {
   );
 }
 
-export function StudyRecorderCard({ organizationId, userId }: StudyRecorderCardProps) {
+export function StudyRecorderCard({
+  organizationId,
+  userId,
+  piece,
+  onOpenScore,
+}: StudyRecorderCardProps) {
   const recording = useStudyRecordingSession();
   const { recordings, removeRecording, renameRecording } = useStudyRecordings({
     organizationId,
     userId,
+    pieceId: piece?.id,
   });
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
@@ -44,7 +55,12 @@ export function StudyRecorderCard({ organizationId, userId }: StudyRecorderCardP
     if (!organizationId || !userId) {
       return;
     }
-    void recording.start({ organizationId, userId });
+    void recording.start({
+      organizationId,
+      userId,
+      pieceId: piece?.id,
+      titlePrefix: piece?.title,
+    });
   }
 
   return (
@@ -116,14 +132,18 @@ export function StudyRecorderCard({ organizationId, userId }: StudyRecorderCardP
         )}
       </div>
 
-      {recordings.length > 0 ? (
+      {recordings.length > 0 || piece ? (
         <div className="mt-5">
-          <h3 className="text-sm font-medium text-text">Gravações salvas</h3>
+          <h3 className="text-sm font-medium text-text">
+            {piece ? 'Gravações desta obra' : 'Gravações salvas'}
+          </h3>
           <div className="mt-2">
             <StudyRecordingList
               recordings={recordings}
               onRemove={removeRecording}
               onRename={renameRecording}
+              onOpenScore={onOpenScore}
+              emptyMessage={piece ? 'Nenhuma gravação desta obra ainda.' : undefined}
             />
           </div>
         </div>

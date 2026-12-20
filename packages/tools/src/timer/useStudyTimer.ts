@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useScreenWakeLock } from '@kairos/ui/useScreenWakeLock';
 import { playStudyTimerCompleteSound } from './play-study-timer-complete-sound';
 import {
   clampTimerSegment,
@@ -18,6 +19,8 @@ export function useStudyTimer() {
 
   const [mode, setModeState] = useState<StudyTimerMode>('progressive');
   const [status, setStatus] = useState<StudyTimerStatus>('idle');
+  // Com a tela apagada, o aviso do fim da contagem atrasaria.
+  useScreenWakeLock(status === 'running');
   const [displayMs, setDisplayMs] = useState(0);
   const [isAlerting, setIsAlerting] = useState(false);
   const [countdownMinutes, setCountdownMinutes] = useState(20);

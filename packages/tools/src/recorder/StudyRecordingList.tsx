@@ -7,13 +7,19 @@ import {
   IconMoreVertical,
   IconPause,
   IconPlay,
+  IconScoreSheet,
   IconShare,
   IconPencil,
   IconTrash,
 } from '@kairos/ui/icons';
 import { Modal } from '@kairos/ui/Modal';
-import { STUDY_RECORDING_TITLE_MAX_LENGTH, type StudyRecordingRecord } from './recording-types';
-import { useStudyRecordingSession } from './recording-session-context';
+import { Toast } from '@kairos/ui/Toast';
+import {
+  STUDY_RECORDING_TITLE_MAX_LENGTH,
+  type StudyRecordingRecord,
+  type StudyRecordingStore,
+} from './recording-types';
+import { useStudyRecordingSession, useStudyRecordingStore } from './recording-session-context';
 import { formatTimerMs } from '../timer/study-timer-format';
 import { useFileDelivery } from './file-delivery';
 import { isShareCancellation, studyRecordingFile } from './study-recording-delivery';
@@ -33,6 +39,7 @@ type RecordingRowProps = {
   onShare: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onOpenScore?: () => void;
   canShare: boolean;
 };
 
@@ -57,6 +64,7 @@ function RecordingRow({
   onShare,
   onRename,
   onDelete,
+  onOpenScore,
   canShare,
 }: RecordingRowProps) {
   const menuId = useId();
@@ -141,6 +149,17 @@ function RecordingRow({
             : { top: -9999, left: -9999, opacity: 0, pointerEvents: 'none' as const }
         }
       >
+        {onOpenScore ? (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => runMenuAction(onOpenScore)}
+            className={contextMenuItemClass}
+          >
+            <IconScoreSheet className="h-4 w-4 shrink-0" aria-hidden />
+            Abrir partitura
+          </button>
+        ) : null}
         <button
           type="button"
           role="menuitem"
@@ -304,10 +323,19 @@ function RenameRecordingModal({ record, onClose, onRename }: RenameRecordingModa
   );
 }
 
+async function readAudio(store: StudyRecordingStore, record: StudyRecordingRecord): Promise<Blob> {
+  if (!store.readAudio) {
+    throw new Error('recording_audio_unavailable');
+  }
+  return store.readAudio(record.id);
+}
+
 type StudyRecordingListProps = {
   recordings: StudyRecordingRecord[];
   onRemove: (id: string) => Promise<void>;
   onRename: (id: string, title: string) => Promise<string | null>;
+  /** Abre a partitura da gravação; a opção só aparece nas gravações feitas no leitor. */
+  onOpenScore?: (record: StudyRecordingRecord) => void;
   emptyMessage?: string;
 };
 
@@ -316,11 +344,16 @@ export function StudyRecordingList({
   recordings,
   onRemove,
   onRename,
+  onOpenScore,
   emptyMessage,
 }: StudyRecordingListProps) {
   const { isMicrophoneClaimed } = useStudyRecordingSession();
   const delivery = useFileDelivery();
   const { download } = delivery;
+  const store = useStudyRecordingStore();
+  /** Gravação que o usuário pediu para tocar por último; ignora leituras que chegam atrasadas. */
+  const requestedIdRef = useRef<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -329,8 +362,10 @@ export function StudyRecordingList({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const stopPlayback = useCallback(() => {
+    requestedIdRef.current = null;
     const audio = audioRef.current;
     if (audio) {
+      audio.onerror = null;
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
@@ -358,27 +393,72 @@ export function StudyRecordingList({
       }
 
       stopPlayback();
-      const url = URL.createObjectURL(record.blob);
-      objectUrlRef.current = url;
-
-      const audio = audioRef.current ?? new Audio();
-      audioRef.current = audio;
-      audio.src = url;
-      audio.onended = () => stopPlayback();
-      audio.onerror = () => stopPlayback();
-      void audio.play();
+      requestedIdRef.current = record.id;
       setPlayingId(record.id);
+      const fail = () => {
+        stopPlayback();
+        setMessage('Não foi possível tocar esta gravação.');
+      };
+      const play = (blob: Blob) => {
+        const url = URL.createObjectURL(blob);
+        objectUrlRef.current = url;
+
+        const audio = audioRef.current ?? new Audio();
+        audioRef.current = audio;
+        audio.src = url;
+        audio.onended = () => stopPlayback();
+        audio.onerror = fail;
+        void audio.play().catch(() => {
+          /* Erros de mídia chegam pelo onerror; parar antes de começar não é erro. */
+        });
+      };
+
+      // Com o áudio em mãos, toca no próprio toque: o Safari recusa depois de uma espera.
+      if (record.blob) {
+        play(record.blob);
+        return;
+      }
+      void readAudio(store, record).then(
+        (blob) => {
+          if (requestedIdRef.current === record.id) {
+            play(blob);
+          }
+        },
+        (error: unknown) => {
+          console.error('Falha ao ler a gravação', error);
+          if (requestedIdRef.current === record.id) {
+            fail();
+          }
+        },
+      );
     },
-    [playingId, stopPlayback],
+    [playingId, stopPlayback, store],
   );
 
   async function handleShare(record: StudyRecordingRecord) {
+    let file: File | null = null;
     try {
-      await delivery.share(studyRecordingFile(record));
+      file = studyRecordingFile(record, record.blob ?? (await readAudio(store, record)));
+      await delivery.share(file);
     } catch (error) {
-      if (!isShareCancellation(error)) {
-        download?.(studyRecordingFile(record));
+      if (isShareCancellation(error)) {
+        return;
       }
+      if (file && download) {
+        download(file);
+      } else {
+        console.error('Falha ao compartilhar a gravação', error);
+        setMessage('Não foi possível compartilhar esta gravação.');
+      }
+    }
+  }
+
+  async function handleDownload(record: StudyRecordingRecord) {
+    try {
+      download?.(studyRecordingFile(record, record.blob ?? (await readAudio(store, record))));
+    } catch (error) {
+      console.error('Falha ao baixar a gravação', error);
+      setMessage('Não foi possível baixar esta gravação.');
     }
   }
 
@@ -408,11 +488,15 @@ export function StudyRecordingList({
               record={record}
               isPlaying={playingId === record.id}
               onTogglePlay={() => togglePlay(record)}
-              onDownload={download ? () => download(studyRecordingFile(record)) : undefined}
+              onDownload={download ? () => void handleDownload(record) : undefined}
               onShare={() => void handleShare(record)}
               onRename={() => setRenameTarget(record)}
               onDelete={() => setDeleteTarget(record)}
-              canShare={delivery.canShare(studyRecordingFile(record))}
+              onOpenScore={
+                onOpenScore && record.pieceFileId ? () => onOpenScore(record) : undefined
+              }
+              // Só o nome e o tipo contam aqui; o áudio é lido na hora de compartilhar.
+              canShare={delivery.canShare(studyRecordingFile(record, record.blob ?? new Blob()))}
             />
           ))}
         </ul>
@@ -443,6 +527,7 @@ export function StudyRecordingList({
         onClose={() => setDeleteTarget(null)}
         isConfirming={isDeleting}
       />
+      <Toast message={message} onDismiss={() => setMessage(null)} />
     </>
   );
 }

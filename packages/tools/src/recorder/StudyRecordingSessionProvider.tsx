@@ -12,6 +12,7 @@ import type {
   StudyRecordingStore,
 } from './recording-types';
 import { Toast } from '@kairos/ui/Toast';
+import { useScreenWakeLock } from '@kairos/ui/useScreenWakeLock';
 import {
   buildDefaultStudyRecordingTitle,
   pickStudyRecordingMimeType,
@@ -448,6 +449,9 @@ export function StudyRecordingSessionProvider({
   const clearError = useCallback(() => setError(null), []);
 
   const isSessionActive = status === 'recording' || status === 'paused';
+
+  // Com a tela apagada, o celular suspende a página e interrompe a gravação.
+  useScreenWakeLock(status === 'recording');
 
   // Grava no rascunho o que estiver pendente quando a aba vai para segundo plano.
   useEffect(() => {

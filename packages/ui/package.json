@@ -56,6 +56,7 @@
     "./useBodyScrollLock": "./src/lib/useBodyScrollLock.ts",
     "./useGoBack": "./src/lib/useGoBack.ts",
     "./useLoadingBar": "./src/loading-bar/useLoadingBar.ts",
+    "./useScreenWakeLock": "./src/lib/useScreenWakeLock.ts",
     "./useScrollRestoration": "./src/lib/useScrollRestoration.ts",
     "./useTheme": "./src/theme/useTheme.ts",
     "./useThemeState": "./src/theme/useThemeState.ts",
