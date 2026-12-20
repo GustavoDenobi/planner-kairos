@@ -31,6 +31,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     async function bootstrap() {
+      // Sem internet, `getSession` com token vencido passa ~25 s tentando renová-lo.
+      // A cópia do aparelho abre o app na hora; a sessão real chega por onAuthStateChange.
+      if (!isBrowserOnline()) {
+        const snapshot = await offline.getIdentitySnapshot();
+        if (!active) {
+          return;
+        }
+        const restored = offline.sessionFromOfflineSnapshot(isBrowserOnline(), snapshot);
+        if (restored) {
+          setSession((current) => current ?? restored);
+          setIsOfflineSession(true);
+          setIsLoading(false);
+          return;
+        }
+      }
+
       const initial = await identity.getSession();
       if (!active) {
         return;
@@ -54,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const restored = offline.sessionFromOfflineSnapshot(isBrowserOnline(), snapshot);
       if (restored) {
-        setSession(restored);
+        setSession((current) => (current?.user.id === restored.user.id ? current : restored));
         setIsOfflineSession(true);
       } else {
         setSession(null);

@@ -12,6 +12,7 @@ import type { OrganizationWithRole } from '@/application/ports';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
+import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 export const ORG_STORAGE_KEY = 'planner-kairos:current-org-slug';
 
@@ -34,6 +35,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const { userId, session } = useAuth();
   const identity = useIdentity();
   const offline = useOffline();
+  const online = useOnlineStatus();
   const [organizations, setOrganizations] = useState<OrganizationWithRole[]>([]);
   const [currentSlug, setCurrentSlug] = useState<string | null>(
     () => localStorage.getItem(ORG_STORAGE_KEY),
@@ -76,6 +78,10 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
         return;
       }
+      // Sem cópia no aparelho: consultar a rede só prenderia a tela em "Carregando…".
+      setLoadFailed(true);
+      setIsLoading(false);
+      return;
     }
 
     const result = await identity.listMyOrganizations(userId);
@@ -91,12 +97,15 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         setIsPlatformAdmin(platformAdmin);
       }
       offline.prefetchOrgImages(result.value.map((org) => org.imageStorageKey));
-      if (session && !platformAdmin) {
-        await offline.saveIdentitySnapshot(
-          session,
-          result.value,
-          currentSlug ?? localStorage.getItem(ORG_STORAGE_KEY),
-        );
+      if (session) {
+        const snapshotSlug = currentSlug ?? localStorage.getItem(ORG_STORAGE_KEY);
+        // O admin de plataforma enxerga todas as organizações; no aparelho fica só a que ele usa.
+        const snapshotOrgs = platformAdmin
+          ? result.value.filter((org) => org.slug === snapshotSlug)
+          : result.value;
+        if (!platformAdmin || snapshotOrgs.length > 0) {
+          await offline.saveIdentitySnapshot(session, snapshotOrgs, snapshotSlug);
+        }
       }
     } else {
       const snapshot = await offline.getIdentitySnapshot();
@@ -118,6 +127,20 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshOrganizations();
   }, [refreshOrganizations]);
+
+  // A conexão voltou: troca a cópia do aparelho pelos dados atuais.
+  const needsRefreshOnReconnect = online && (isOfflineData || loadFailed);
+  const refreshedOnlineRef = useRef(online);
+  useEffect(() => {
+    if (!online) {
+      refreshedOnlineRef.current = false;
+      return;
+    }
+    if (needsRefreshOnReconnect && !refreshedOnlineRef.current) {
+      refreshedOnlineRef.current = true;
+      void refreshOrganizations();
+    }
+  }, [online, needsRefreshOnReconnect, refreshOrganizations]);
 
   const currentOrg = useMemo(() => {
     if (!currentSlug) {

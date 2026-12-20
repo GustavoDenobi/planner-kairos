@@ -30,10 +30,17 @@ export function LegalReacceptancePage() {
       return;
     }
 
-    void identity.getPendingLegalAcceptances(userId, orgSlug).then((items) => {
-      setPending(items);
+    // Sem internet não dá para aceitar agora: segue para o app (pendências vazias redirecionam).
+    if (!isBrowserOnline()) {
       setLoading(false);
-    });
+      return;
+    }
+
+    void identity
+      .getPendingLegalAcceptances(userId, orgSlug)
+      .then(setPending)
+      .catch(() => setPending([]))
+      .finally(() => setLoading(false));
   }, [identity, userId, orgSlug]);
 
   const needsPlatform = pending.some(

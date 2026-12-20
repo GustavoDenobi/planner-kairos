@@ -2,36 +2,53 @@ import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { useIdentity } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
+import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+
+/** Espera máxima antes de liberar o app; a resposta que chegar depois ainda vale. */
+const CHECK_TIMEOUT_MS = 5000;
 
 export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }) {
   const identity = useIdentity();
   const { userId } = useAuth();
   const location = useLocation();
   const { orgSlug } = useParams();
+  const online = useOnlineStatus();
   const [checking, setChecking] = useState(true);
   const [hasPending, setHasPending] = useState(false);
 
   useEffect(() => {
-    if (!userId) {
+    // Sem internet não há como consultar nem registrar aceites: o app abre com os
+    // dados do aparelho e a checagem roda quando a conexão voltar.
+    if (!userId || !online) {
       setChecking(false);
       return;
     }
 
     let cancelled = false;
+    const timeout = setTimeout(() => setChecking(false), CHECK_TIMEOUT_MS);
 
-    void identity.getPendingLegalAcceptances(userId, orgSlug ?? null).then((pending) => {
-      if (cancelled) {
-        return;
-      }
-
-      setHasPending(pending.length > 0);
-      setChecking(false);
-    });
+    void identity
+      .getPendingLegalAcceptances(userId, orgSlug ?? null)
+      .then((pending) => {
+        if (!cancelled) {
+          setHasPending(pending.length > 0);
+        }
+      })
+      .catch(() => {
+        // Conexão sem resposta: não bloqueia; a próxima navegação consulta de novo.
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (!cancelled) {
+          setChecking(false);
+        }
+      });
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
-  }, [identity, userId, orgSlug, location.pathname]);
+  }, [identity, userId, orgSlug, online, location.pathname]);
 
   if (checking) {
     return (
