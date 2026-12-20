@@ -53,6 +53,35 @@ function mapAssignment(row: {
   };
 }
 
+/** Por lote: muitos ids não cabem no endereço de uma consulta. */
+const MUSICIANS_PER_QUERY = 100;
+
+export async function loadAssignmentsForMusicians(
+  organizationId: string,
+  musicianIds: string[],
+): Promise<AssignmentWithDetails[]> {
+  const batches: string[][] = [];
+  for (let index = 0; index < musicianIds.length; index += MUSICIANS_PER_QUERY) {
+    batches.push(musicianIds.slice(index, index + MUSICIANS_PER_QUERY));
+  }
+  const results = await Promise.all(
+    batches.map((ids) =>
+      supabase
+        .from('assignments')
+        .select(`${ASSIGNMENT_COLUMNS}, groups(name), sections(name), parts(name)`)
+        .eq('organization_id', organizationId)
+        .in('musician_id', ids)
+        .order('created_at'),
+    ),
+  );
+  return results.flatMap(({ data, error }) => {
+    if (error || !data) {
+      throw new Error(error?.message ?? 'load_failed');
+    }
+    return data.map((row) => mapAssignmentWithDetails(row));
+  });
+}
+
 export function createAssignmentRepository(): AssignmentRepository {
   return {
     async listForMusician(organizationId, musicianId) {
@@ -66,7 +95,7 @@ export function createAssignmentRepository(): AssignmentRepository {
         .order('created_at');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map((row) => mapAssignmentWithDetails(row));
@@ -101,7 +130,7 @@ export function createAssignmentRepository(): AssignmentRepository {
         .order('created_at');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const assignments = data.map((row): GroupAssignmentListItem => {

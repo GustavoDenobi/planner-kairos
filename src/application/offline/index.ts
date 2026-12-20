@@ -104,6 +104,12 @@ import {
 } from './agenda-cache-use-cases';
 import {
   cacheMusiciansForOffline,
+  getCachedGroupDetail,
+  getCachedMusicianDetail,
+  saveGroupsToCopy,
+  saveGroupToCopy,
+  saveMusiciansToCopy,
+  saveMusicianToCopy,
   getCachedGroup,
   getCachedMusician,
   getCachedMusiciansFilterData,
@@ -620,7 +626,6 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
     cacheMusiciansForOffline: (organizationId: string, userId: string) =>
       cacheMusiciansForOffline(
         deps.musicianRepo,
-        deps.assignmentRepo,
         deps.groupRepo,
         deps.partRepo,
         deps.sectionRepo,
@@ -628,6 +633,38 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         organizationId,
         userId,
       ),
+
+    saveMusiciansToCopy: (
+      organizationId: string,
+      userId: string,
+      musicians: import('@/domain/ensemble').MusicianListItem[],
+    ) => saveMusiciansToCopy(musicianCache, organizationId, userId, musicians),
+
+    saveMusicianToCopy: (
+      organizationId: string,
+      userId: string,
+      musicianId: string,
+      detail: import('./musician-cache-use-cases').CachedMusicianDetail | null,
+    ) => saveMusicianToCopy(musicianCache, organizationId, userId, musicianId, detail),
+
+    saveGroupsToCopy: (
+      organizationId: string,
+      userId: string,
+      groups: import('@/domain/ensemble').GroupListItem[],
+    ) => saveGroupsToCopy(musicianCache, organizationId, userId, groups),
+
+    saveGroupToCopy: (
+      organizationId: string,
+      userId: string,
+      groupId: string,
+      detail: import('./musician-cache-use-cases').CachedGroupDetail | null,
+    ) => saveGroupToCopy(musicianCache, organizationId, userId, groupId, detail),
+
+    getCachedMusicianDetail: (organizationId: string, userId: string, musicianId: string) =>
+      getCachedMusicianDetail(musicianCache, organizationId, userId, musicianId),
+
+    getCachedGroupDetail: (organizationId: string, userId: string, groupId: string) =>
+      getCachedGroupDetail(musicianCache, organizationId, userId, groupId),
 
     listCachedMusicians: (
       organizationId: string,
@@ -711,4 +748,9 @@ export type OfflineUseCases = ReturnType<typeof createOfflineUseCases>;
 export type { CachePlaylistProgress, OfflineStatus, ResolvedPieceFile } from './types';
 export type { OfflineFileStatus } from './types';
 export type { CachedEventsInRangeOptions, CachedEventsInRangeResult } from './agenda-cache-use-cases';
-export type { CachedMusiciansListResult, CachedGroupsListResult } from './musician-cache-use-cases';
+export type {
+  CachedGroupDetail,
+  CachedGroupsListResult,
+  CachedMusicianDetail,
+  CachedMusiciansListResult,
+} from './musician-cache-use-cases';

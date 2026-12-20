@@ -1,13 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as connection from '@/application/offline/file-cache-use-cases';
 import type { OfflineMusicianCache } from '@/application/ports/offline-musician-cache';
 import type { AssignmentWithDetails, GroupAssignmentListItem, GroupListItem, MusicianListItem } from '@/domain/ensemble';
 import {
+  arrangeMusicians,
+  cacheMusiciansForOffline,
   getCachedGroup,
+  getCachedGroupDetail,
+  getCachedMusicianDetail,
   getCachedMusician,
   listCachedAssignmentsForGroup,
   listCachedAssignmentsForMusician,
   listCachedGroups,
   listCachedMusicians,
+  saveGroupToCopy,
+  saveMusiciansToCopy,
+  saveMusicianToCopy,
 } from '@/application/offline/musician-cache-use-cases';
 
 function createMusicianCache(
@@ -48,13 +56,7 @@ function sampleMusician(overrides: Partial<MusicianListItem> = {}): MusicianList
     assignmentCount: 1,
     groupNames: ['Orquestra'],
     assignments: [
-      {
-        groupId: 'group-1',
-        groupName: 'Orquestra',
-        ensembleRole: 'member',
-        sectionName: null,
-        partName: 'Violino',
-      },
+      sampleAssignment(),
     ],
     ...overrides,
   };
@@ -271,5 +273,131 @@ describe('musician-cache-use-cases', () => {
     expect(group?.name).toBe('Orquestra');
     expect(assignments).toHaveLength(1);
     expect(assignments[0]?.musicianName).toBe('Ana Silva');
+  });
+
+  it('procura sem ligar para acentos e desempata pela ordem de cadastro', () => {
+    const jose = sampleMusician({ id: 'b', fullName: 'José Lima' });
+    const other = sampleMusician({ id: 'a', fullName: 'Jose Dias' });
+    expect(arrangeMusicians([jose, other], { query: 'jose' }).map((m) => m.id)).toEqual(['a', 'b']);
+  });
+
+  it('guarda a mudança de um músico também na lista do grupo', async () => {
+    const cache = createMusicianCache(buildSnapshot({}));
+    const detail = await getCachedMusicianDetail(cache, 'org-1', 'user-1', 'musician-1');
+
+    await saveMusicianToCopy(cache, 'org-1', 'user-1', 'musician-1', {
+      musician: { ...detail!.musician, fullName: 'Ana Souza' },
+      assignments: detail!.assignments,
+    });
+
+    const list = await listCachedMusicians(cache, 'org-1', 'user-1');
+    const members = await listCachedAssignmentsForGroup(cache, 'org-1', 'user-1', 'group-1');
+    expect(list.items[0]).toMatchObject({ fullName: 'Ana Souza', assignmentCount: 1 });
+    expect(members[0]?.musicianName).toBe('Ana Souza');
+  });
+
+  it('tira da cópia o músico removido e não cria cópia incompleta', async () => {
+    const cache = createMusicianCache(buildSnapshot({}));
+    await saveMusicianToCopy(cache, 'org-1', 'user-1', 'musician-1', null);
+    expect((await listCachedMusicians(cache, 'org-1', 'user-1')).items).toEqual([]);
+
+    const empty = createMusicianCache(null);
+    await saveMusiciansToCopy(empty, 'org-1', 'user-1', [sampleMusician()]);
+    expect((await listCachedMusicians(empty, 'org-1', 'user-1')).cachedAt).toBeNull();
+  });
+
+  it('guarda o grupo com naipes, partes e integrantes', async () => {
+    const cache = createMusicianCache(buildSnapshot({}));
+    const group = sampleGroup({ name: 'Coral' });
+    const detail = {
+      group,
+      sections: [
+        {
+          id: 'section-1',
+          organizationId: 'org-1',
+          groupId: 'group-1',
+          name: 'Sopranos',
+          sortOrder: 1,
+          notes: null,
+          memberCount: 2,
+        },
+      ],
+      sectionPartIds: { 'section-1': ['part-1'] },
+      assignments: [sampleGroupAssignment(), sampleGroupAssignment({ id: 'assignment-2' })],
+    };
+    await saveGroupToCopy(cache, 'org-1', 'user-1', 'group-1', detail);
+
+    expect(await getCachedGroupDetail(cache, 'org-1', 'user-1', 'group-1')).toMatchObject({
+      group: { name: 'Coral' },
+      sections: detail.sections,
+      sectionPartIds: detail.sectionPartIds,
+      assignments: detail.assignments,
+    });
+    const { groups } = await listCachedGroups(cache, 'org-1', 'user-1');
+    expect(groups[0]).toMatchObject({ name: 'Coral', memberCount: 2 });
+  });
+
+  describe('cópia completa', () => {
+    type Args = Parameters<typeof cacheMusiciansForOffline>;
+
+    beforeEach(() => {
+      vi.spyOn(connection, 'isBrowserOnline').mockReturnValue(true);
+    });
+
+    function save(cache: OfflineMusicianCache, musicians: MusicianListItem[], failures: string[] = []) {
+      const read = async <T,>(name: string, value: T): Promise<T> => {
+        if (failures.includes(name)) {
+          throw new Error('load_failed');
+        }
+        return value;
+      };
+      return cacheMusiciansForOffline(
+        {
+          listForOrg: (_org: string, options: { limit: number; offset: number }) =>
+            read(`musicians:${options.offset}`, {
+              items: musicians.slice(options.offset, options.offset + options.limit),
+              totalCount: musicians.length,
+              hasMore: false,
+            }),
+        } as unknown as Args[0],
+        { listForOrg: () => read('groups', [sampleGroup()]) } as unknown as Args[1],
+        { listForOrg: () => read('parts', []) } as unknown as Args[2],
+        {
+          listForGroup: () => read('sections', []),
+          listPartIdsByGroup: () => read('partIds', new Map()),
+        } as unknown as Args[3],
+        cache,
+        'org-1',
+        'user-1',
+      );
+    }
+    const many = Array.from({ length: 230 }, (_, index) =>
+      sampleMusician({ id: `m${index}`, assignments: [] }),
+    );
+
+    it('traz todas as páginas', async () => {
+      const cache = createMusicianCache(null);
+      expect((await save(cache, many)).ok).toBe(true);
+      expect((await listCachedMusicians(cache, 'org-1', 'user-1')).totalCount).toBe(230);
+    });
+
+    it.each(['musicians:200', 'groups', 'parts', 'sections', 'partIds'])(
+      'falha em %s mantém a cópia anterior',
+      async (failure) => {
+        const cache = createMusicianCache(buildSnapshot({}));
+        expect((await save(cache, many, [failure])).ok).toBe(false);
+        expect((await listCachedMusicians(cache, 'org-1', 'user-1')).totalCount).toBe(1);
+      },
+    );
+
+    it('lê de novo quando algo mudou aqui durante a leitura', async () => {
+      const cache = createMusicianCache(buildSnapshot({}));
+      const put = vi.spyOn(cache, 'put');
+      const full = save(cache, many);
+      await saveMusicianToCopy(cache, 'org-1', 'user-1', 'musician-1', null);
+      expect((await full).ok).toBe(true);
+      // A gravação parcial e só uma completa: a que começou antes foi descartada.
+      expect(put).toHaveBeenCalledTimes(2);
+    });
   });
 });

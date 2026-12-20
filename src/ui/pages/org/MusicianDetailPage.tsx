@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import type { CachedMusicianDetail } from '@/application/offline';
 import type {
   AssignmentInput,
   AssignmentWithDetails,
@@ -11,13 +11,14 @@ import type {
 } from '@/domain/ensemble';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import type { MusicianName } from '@/application/ports/musician-repository';
-import type { AccessRole } from '@/domain/identity';
+import { organizationRulesRequireAcceptance, type AccessRole } from '@/domain/identity';
 import type { UserOrganizationRulesAcceptanceInfo } from '@/application/identity/get-user-organization-rules-acceptance';
 import { canMergeMusicians } from '@/domain/ensemble';
 import { useEnsemble, useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { Modal } from '@kairos/ui/Modal';
 import { MusicianLinkCopy } from '@/ui/components/MusicianLinkCopy';
 import { Tabs } from '@kairos/ui/Tabs';
@@ -28,7 +29,25 @@ import { ENSEMBLE_ROLE_OPTIONS, ensembleRoleLabel } from '@/ui/features/ensemble
 import { MusicianHistorySection } from '@/ui/features/ensemble/MusicianHistorySection';
 import { MusicianInstrumentLoansSection } from '@/ui/features/instruments/MusicianInstrumentLoansSection';
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import {
+  describeMusicianDetail,
+  ENSEMBLE_FIELDS_KEY,
+  ENSEMBLE_HEADER_KEY,
+  MUSICIAN_FIELD_LABELS,
+  toMusicianForm,
+  type MusicianForm,
+} from '@/ui/features/ensemble/ensemble-view';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import {
+  commitFormDraft,
+  isFormDirty,
+  mergeFormDraft,
+  newFormDraft,
+  type FormDraft,
+} from '@/ui/features/pwa/form-draft';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
 import {
   listPageHeightClass,
   pageContentClass,
@@ -42,6 +61,11 @@ type AssignmentFormState = {
   partId: string;
   ensembleRole: EnsembleRole;
 };
+
+const MUSICIAN_FIELDS = Object.keys(MUSICIAN_FIELD_LABELS) as (keyof MusicianForm)[];
+const NO_ASSIGNMENTS: AssignmentWithDetails[] = [];
+const OFFLINE_SAVE_MESSAGE =
+  'Sem conexão. O que você digitou continua aqui: salve quando a conexão voltar.';
 
 const emptyAssignmentForm = (): AssignmentFormState => ({
   groupId: '',
@@ -77,14 +101,44 @@ export function MusicianDetailPage() {
   const ensemble = useEnsemble();
   const identity = useIdentity();
   const offline = useOffline();
-  const { userId } = useAuth();
-  const online = useOnlineStatus();
+  const { userId, isOfflineSession } = useAuth();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
+  // As abas que só existem no servidor não somem (nem perdem o que foi digitado) se a conexão cair.
+  const [hasBeenOnline, setHasBeenOnline] = useState(canAskServer);
+  if (canAskServer && !hasBeenOnline) {
+    setHasBeenOnline(true);
+  }
   const { organizations } = useOrg();
   const org = organizations.find((o) => o.slug === orgSlug);
-  const isOfflineReadOnly = !online;
+  const organizationId = org?.id;
+  const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
 
-  const [musician, setMusician] = useState<Musician | null>(null);
-  const [assignments, setAssignments] = useState<AssignmentWithDetails[]>([]);
+  const viewContext = JSON.stringify([organizationId, userId, musicianId]);
+  const {
+    shown,
+    hasPending,
+    highlightedKeys,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+    applyPending,
+  } = useLocalFirst<CachedMusicianDetail>(describeMusicianDetail);
+  const detail = shown?.context === viewContext ? shown.value : null;
+  const musician = detail?.musician ?? null;
+  const assignments = detail?.assignments ?? NO_ASSIGNMENTS;
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+  /** Contexto do músico que o servidor diz não existir mais. */
+  const [removedContext, setRemovedContext] = useState<string | null>(null);
+  const isRemoved = removedContext === viewContext;
+  const [loadError, setLoadError] = useState<{ context: string; message: string } | null>(null);
+  const loadErrorMessage = loadError?.context === viewContext ? loadError.message : null;
+  const isLoading = !detail && !loadErrorMessage;
+  useLoadingBar('musician-detail', isLoading);
+
   const [groups, setGroups] = useState<Group[]>([]);
   const [parts, setParts] = useState<PartWithDivisions[]>([]);
   const [sectionsByGroup, setSectionsByGroup] = useState<Map<string, Section[]>>(new Map());
@@ -92,13 +146,28 @@ export function MusicianDetailPage() {
     Map<string, Map<string, string[]>>
   >(new Map());
 
-  const [fullName, setFullName] = useState('');
-  const [birthDate, setBirthDate] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [editor, setEditor] = useState<{
+    musician: Musician;
+    draft: FormDraft<MusicianForm>;
+  } | null>(null);
+  if (musician && editor?.musician !== musician) {
+    // Dados novos entram só nos campos que a pessoa não alterou.
+    const form = toMusicianForm(musician);
+    setEditor({
+      musician,
+      draft:
+        editor?.musician.id === musician.id
+          ? mergeFormDraft(editor.draft, form).draft
+          : newFormDraft(form),
+    });
+  }
+  const formDirty = editor !== null && isFormDirty(editor.draft);
+  /** Campos que outra pessoa também mudou, à espera de confirmação. */
+  const [saveConflict, setSaveConflict] = useState<{
+    latest: MusicianForm;
+    fields: string[];
+  } | null>(null);
 
-  const [isLoading, setIsLoading] = useState(true);
-  useLoadingBar('musician-detail', isLoading);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,65 +200,153 @@ export function MusicianDetailPage() {
   );
   const [isLoadingRulesAcceptance, setIsLoadingRulesAcceptance] = useState(false);
 
-  const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
-  const canEdit = isAdmin && !isOfflineReadOnly;
+  const canEdit = isAdmin && connection !== 'offline';
+  // Com algo digitado, o formulário continua na tela mesmo se a conexão cair.
+  const canEditForm = canEdit || (isAdmin && formDirty);
   const orgToday = useOrgToday(org?.timeZone);
 
-  useEffect(() => {
-    if (!org || !musicianId || !userId) {
-      return;
-    }
-
-    setIsLoading(true);
-
-    if (!isBrowserOnline()) {
-      void Promise.all([
-        offline.getCachedMusician(org.id, userId, musicianId),
-        offline.listCachedAssignmentsForMusician(org.id, userId, musicianId),
-      ]).then(([cachedMusician, cachedAssignments]) => {
-        if (cachedMusician) {
-          setMusician(cachedMusician);
-          setFullName(cachedMusician.fullName);
-          setBirthDate(cachedMusician.birthDate ?? '');
-          setPhone(cachedMusician.phone ?? '');
-          setEmail(cachedMusician.email ?? '');
-        } else {
-          setMusician(null);
-        }
-        setAssignments(cachedAssignments);
-        setIsLoading(false);
-      });
-      return;
-    }
-
-    Promise.all([
-      ensemble.getMusician(org.id, musicianId),
-      ensemble.listAssignmentsForMusician(org.id, musicianId),
-      ensemble.listGroups(org.id),
-      ensemble.listParts(org.id),
-    ]).then(([musicianResult, assignmentsResult, groupsResult, partsResult]) => {
-      if (musicianResult.ok) {
-        setMusician(musicianResult.value);
-        setFullName(musicianResult.value.fullName);
-        setBirthDate(musicianResult.value.birthDate ?? '');
-        setPhone(musicianResult.value.phone ?? '');
-        setEmail(musicianResult.value.email ?? '');
+  /** `quiet`: recarga depois de uma mudança do próprio usuário, sem aviso. */
+  const loadMusician = useCallback(
+    async (options: { quiet?: boolean } = {}) => {
+      if (!organizationId || !musicianId || !userId || !isAdmin) {
+        return;
       }
-      if (assignmentsResult.ok) {
-        setAssignments(assignmentsResult.value);
+      const generation = ++loadGenerationRef.current;
+      const isCurrent = () => generation === loadGenerationRef.current;
+
+      // 1. O que está salvo no aparelho, na hora.
+      if (!isShowing(viewContext)) {
+        const copy = await offline
+          .getCachedMusicianDetail(organizationId, userId, musicianId)
+          .catch(() => null);
+        if (!isCurrent()) {
+          return;
+        }
+        if (copy) {
+          setLoadError(null);
+          showLocal(viewContext, copy);
+        } else {
+          setLoadError(
+            connection === 'offline'
+              ? { context: viewContext, message: 'Músico não disponível offline.' }
+              : null,
+          );
+        }
+      }
+
+      // 2. O servidor, quando ele responder.
+      if (!canAskServer) {
+        return;
+      }
+      lastServerLoadRef.current = Date.now();
+      const [musicianResult, assignmentsResult] = await Promise.all([
+        ensemble.getMusician(organizationId, musicianId),
+        ensemble.listAssignmentsForMusician(organizationId, musicianId),
+      ]);
+      if (!isCurrent()) {
+        return;
+      }
+      if (!musicianResult.ok && musicianResult.error === 'not_found') {
+        void offline
+          .saveMusicianToCopy(organizationId, userId, musicianId, null)
+          .catch(() => {});
+        if (isShowing(viewContext)) {
+          setRemovedContext(viewContext);
+        } else {
+          setLoadError({ context: viewContext, message: 'Músico não encontrado.' });
+        }
+        return;
+      }
+      if (!musicianResult.ok || !assignmentsResult.ok) {
+        if (!isShowing(viewContext)) {
+          setLoadError({
+            context: viewContext,
+            message: 'Não foi possível carregar o músico. Verifique a conexão e tente novamente.',
+          });
+        }
+        return;
+      }
+
+      const next = { musician: musicianResult.value, assignments: assignmentsResult.value };
+      setLoadError(null);
+      setRemovedContext(null);
+      void offline.saveMusicianToCopy(organizationId, userId, musicianId, next).catch(() => {});
+      const outcome = receive(viewContext, next, options);
+      if (outcome.result === 'same') {
+        // O que não aparece na tela (ex.: o naipe por trás do nome) os formulários usam.
+        receive(viewContext, next, { quiet: true });
+      }
+    },
+    [
+      organizationId,
+      musicianId,
+      userId,
+      isAdmin,
+      ensemble,
+      offline,
+      connection,
+      canAskServer,
+      viewContext,
+      isShowing,
+      showLocal,
+      receive,
+    ],
+  );
+
+  useEffect(() => {
+    void loadMusician();
+    return () => {
+      loadGenerationRef.current += 1;
+    };
+  }, [loadMusician]);
+
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadMusician);
+
+  // Grupos e partes do formulário de atribuição.
+  useEffect(() => {
+    if (!organizationId || !userId) {
+      return;
+    }
+    let cancelled = false;
+
+    async function loadOptions(organizationId: string, userId: string) {
+      const copy = await offline
+        .getCachedMusiciansFilterData(organizationId, userId)
+        .catch(() => null);
+      if (cancelled) {
+        return;
+      }
+      if (copy) {
+        setGroups(copy.groups);
+        setParts(copy.parts);
+      }
+      if (!canAskServer) {
+        return;
+      }
+      const [groupsResult, partsResult] = await Promise.all([
+        ensemble.listGroups(organizationId),
+        ensemble.listParts(organizationId),
+      ]);
+      if (cancelled) {
+        return;
       }
       if (groupsResult.ok) {
-        setGroups(groupsResult.value.filter((g) => !g.archivedAt));
+        setGroups(groupsResult.value);
       }
       if (partsResult.ok) {
         setParts(partsResult.value);
       }
-      setIsLoading(false);
-    });
-  }, [ensemble, offline, org, musicianId, userId]);
+    }
 
+    void loadOptions(organizationId, userId);
+    return () => {
+      cancelled = true;
+    };
+  }, [canAskServer, ensemble, offline, organizationId, userId]);
+
+  const musicianLoaded = musician !== null;
   useEffect(() => {
-    if (!org || !musician?.userId || !isAdmin || isOfflineReadOnly) {
+    if (!org || !musician?.userId || !isAdmin || !canAskServer) {
       setTargetAccessRole(null);
       setIsLoadingTargetRole(false);
       return;
@@ -210,10 +367,10 @@ export function MusicianDetailPage() {
     return () => {
       active = false;
     };
-  }, [identity, isOfflineReadOnly, org, musician?.userId, isAdmin]);
+  }, [identity, canAskServer, org, musician?.userId, isAdmin]);
 
   useEffect(() => {
-    if (!org || isOfflineReadOnly) {
+    if (!org || !musicianLoaded || !canAskServer) {
       setRulesAcceptance(null);
       setIsLoadingRulesAcceptance(false);
       return;
@@ -244,26 +401,43 @@ export function MusicianDetailPage() {
     return () => {
       active = false;
     };
-  }, [identity, isOfflineReadOnly, org, musician?.userId]);
+  }, [identity, canAskServer, org, musician?.userId, musicianLoaded]);
 
   useEffect(() => {
-    if (!org || !isAdmin || isOfflineReadOnly) {
-      setMusicianNames([]);
+    if (!organizationId || !userId || !isAdmin) {
       return;
     }
-
-    void ensemble.listMusicians(org.id, { limit: 1000, offset: 0 }).then((result) => {
-      if (result.ok) {
+    let cancelled = false;
+    const showNames = (musicians: Musician[]) => {
+      if (!cancelled) {
         setMusicianNames(
-          result.value.items.map((item) => ({
-            id: item.id,
-            fullName: item.fullName,
-            userId: item.userId,
-          })),
+          musicians
+            .map((item) => ({ id: item.id, fullName: item.fullName, userId: item.userId }))
+            .sort((a, b) => a.fullName.localeCompare(b.fullName, 'pt-BR')),
         );
       }
-    });
-  }, [ensemble, isAdmin, isOfflineReadOnly, org]);
+    };
+
+    async function loadNames(organizationId: string, userId: string) {
+      const copy = await offline
+        .listCachedMusicians(organizationId, userId, { limit: Number.POSITIVE_INFINITY })
+        .catch(() => null);
+      if (copy?.cachedAt) {
+        showNames(copy.items);
+      }
+      if (canAskServer) {
+        const result = await ensemble.listAllMusicians(organizationId);
+        if (result.ok) {
+          showNames(result.value);
+        }
+      }
+    }
+
+    void loadNames(organizationId, userId);
+    return () => {
+      cancelled = true;
+    };
+  }, [canAskServer, ensemble, isAdmin, offline, organizationId, userId]);
 
   async function loadSectionsForGroup(groupId: string) {
     if (!org || sectionsByGroup.has(groupId)) {
@@ -275,12 +449,18 @@ export function MusicianDetailPage() {
       ensemble.listSectionPartIdsByGroup(org.id, groupId),
     ]);
 
-    if (sectionsResult.ok) {
-      setSectionsByGroup((prev) => new Map(prev).set(groupId, sectionsResult.value));
-    }
-
-    if (partIdsResult.ok) {
-      setSectionPartIdsByGroup((prev) => new Map(prev).set(groupId, partIdsResult.value));
+    // Sem resposta, valem os naipes salvos no aparelho.
+    const copy =
+      sectionsResult.ok && partIdsResult.ok
+        ? null
+        : await offline.getCachedGroupDetail(org.id, userId ?? '', groupId).catch(() => null);
+    const sections = sectionsResult.ok ? sectionsResult.value : copy?.sections;
+    const partIds = partIdsResult.ok
+      ? partIdsResult.value
+      : copy && new Map(Object.entries(copy.sectionPartIds));
+    if (sections && partIds) {
+      setSectionsByGroup((prev) => new Map(prev).set(groupId, sections));
+      setSectionPartIdsByGroup((prev) => new Map(prev).set(groupId, partIds));
     }
   }
 
@@ -296,10 +476,10 @@ export function MusicianDetailPage() {
     return <div className="text-muted">Carregando…</div>;
   }
 
-  if (!musician) {
+  if (!musician || !editor) {
     return (
       <div>
-        <p className="text-muted">Músico não encontrado.</p>
+        <p className="text-muted">{loadErrorMessage}</p>
         <BackLink
           fallbackTo={`/${orgSlug}/musicos`}
           className="mt-2 text-sm text-primary hover:underline"
@@ -310,21 +490,74 @@ export function MusicianDetailPage() {
     );
   }
 
-  async function handleSave() {
-    if (!isAdmin) {
+  function changeForm(changes: Partial<MusicianForm>) {
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          draft: { ...current.draft, form: { ...current.draft.form, ...changes } },
+        },
+    );
+  }
+
+  /** Confere o cadastro no servidor antes de salvar por cima do que outra pessoa mudou. */
+  async function requestSave() {
+    if (!editor || isSaving) {
+      return;
+    }
+    if (connection === 'offline') {
+      setError(OFFLINE_SAVE_MESSAGE);
+      return;
+    }
+    setError(null);
+    setIsSaving(true);
+    const result = await ensemble.getMusician(org!.id, musician!.id);
+    if (!result.ok) {
+      setIsSaving(false);
+      if (result.error === 'not_found') {
+        setRemovedContext(viewContext);
+        setError('Este músico foi removido.');
+      } else {
+        setError('Não foi possível salvar. Verifique a conexão e tente novamente.');
+      }
       return;
     }
 
+    const latest = toMusicianForm(result.value);
+    const { draft, conflicts } = mergeFormDraft(editor.draft, latest);
+    // O que foi digitado durante a conferência continua no formulário.
+    setEditor(
+      (current) =>
+        current && { ...current, draft: mergeFormDraft(current.draft, latest).draft },
+    );
+    if (conflicts.length > 0) {
+      setIsSaving(false);
+      setSaveConflict({ latest, fields: conflicts.map((field) => MUSICIAN_FIELD_LABELS[field]) });
+      return;
+    }
+    await save(draft);
+  }
+
+  function confirmSaveConflict() {
+    if (!editor || !saveConflict) {
+      return;
+    }
+    // A pessoa viu o que mudou: o cadastro atual passa a ser o ponto de partida.
+    const draft = { ...editor.draft, base: saveConflict.latest };
+    setEditor({ ...editor, draft });
+    setSaveConflict(null);
+    void save(draft);
+  }
+
+  async function save({ form: submitted }: FormDraft<MusicianForm>) {
     setError(null);
     setIsSaving(true);
-
     const result = await ensemble.updateMusician(org!.id, musician!.id, {
-      fullName,
-      birthDate: birthDate || null,
-      phone: phone || null,
-      email: email || null,
+      fullName: submitted.fullName,
+      birthDate: submitted.birthDate || null,
+      phone: submitted.phone || null,
+      email: submitted.email || null,
     });
-
     setIsSaving(false);
 
     if (!result.ok) {
@@ -338,7 +571,21 @@ export function MusicianDetailPage() {
       return;
     }
 
-    setMusician(result.value);
+    const saved = result.value;
+    setEditor(
+      (current) =>
+        current && {
+          musician: saved,
+          draft: commitFormDraft(current.draft, MUSICIAN_FIELDS, submitted, toMusicianForm(saved)),
+        },
+    );
+    // Respostas pedidas antes de salvar não valem mais.
+    loadGenerationRef.current += 1;
+    const next = { musician: saved, assignments: getLatest()?.assignments ?? assignments };
+    receive(viewContext, next, { quiet: true });
+    if (userId) {
+      void offline.saveMusicianToCopy(org!.id, userId, saved.id, next).catch(() => {});
+    }
   }
 
   function openNewAssignmentModal() {
@@ -372,11 +619,10 @@ export function MusicianDetailPage() {
     await loadSectionsForGroup(groupId);
   }
 
-  async function refreshAssignments() {
-    const result = await ensemble.listAssignmentsForMusician(org!.id, musician!.id);
-    if (result.ok) {
-      setAssignments(result.value);
-    }
+  /** A pessoa acabou de mudar algo aqui: a tela e a cópia do aparelho acompanham, sem aviso. */
+  async function refreshAfterOwnChange() {
+    await loadMusician({ quiet: true });
+    void offline.cacheMusiciansForOffline(org!.id, userId ?? '').catch(() => {});
   }
 
   async function handleSaveAssignment(event: React.FormEvent) {
@@ -416,7 +662,7 @@ export function MusicianDetailPage() {
     }
 
     setAssignmentModalOpen(false);
-    await refreshAssignments();
+    await refreshAfterOwnChange();
   }
 
   async function handleRemoveAssignment() {
@@ -438,7 +684,7 @@ export function MusicianDetailPage() {
 
     setAssignmentModalOpen(false);
     setEditingAssignmentId(null);
-    await refreshAssignments();
+    await refreshAfterOwnChange();
   }
 
   const musicianFirstName = musician.fullName.trim().split(/\s+/)[0] ?? '';
@@ -513,6 +759,10 @@ export function MusicianDetailPage() {
       return;
     }
 
+    loadGenerationRef.current += 1;
+    await offline
+      .saveMusicianToCopy(org!.id, userId ?? '', musician!.id, null)
+      .catch(() => {});
     navigate(`/${orgSlug}/musicos`);
   }
 
@@ -568,6 +818,10 @@ export function MusicianDetailPage() {
     }
 
     setMergeModalOpen(false);
+    loadGenerationRef.current += 1;
+    await offline
+      .saveMusicianToCopy(org!.id, userId ?? '', musician.id, null)
+      .catch(() => {});
     navigate(`/${orgSlug}/musicos/${mergeTargetId}`);
   }
 
@@ -594,15 +848,32 @@ export function MusicianDetailPage() {
   const isTargetOwner = targetAccessRole === 'owner';
   const isTargetAdmin = targetAccessRole === 'admin';
   const showAccessRoleSection = isAdmin && Boolean(musician.userId);
-  const showRulesAcceptanceSection = rulesAcceptance?.status !== 'not_required';
+  const showRulesAcceptanceSection = organizationRulesRequireAcceptance(org.rules);
+  const { form } = editor.draft;
+  const noticeMessage = isRemoved
+    ? 'Este músico foi removido'
+    : hasPending
+      ? 'Cadastro atualizado'
+      : null;
+  const highlightClass = (key: string) => (highlightedKeys.has(key) ? 'update-highlight' : '');
+  const needsConnection = (
+    <p className="text-sm text-muted">
+      {connection === 'offline' ? 'Esta parte exige conexão com a internet.' : 'Conectando…'}
+    </p>
+  );
 
   return (
     <div
       className={`flex min-h-0 flex-col overflow-hidden ${pageContentClass} ${listPageHeightClass}`}
     >
+      <UpdateNotice
+        message={noticeMessage}
+        actionLabel={isRemoved ? 'Voltar aos músicos' : 'Mostrar'}
+        onAction={isRemoved ? () => navigate(`/${orgSlug}/musicos`) : applyPending}
+      />
       <div className="flex shrink-0 items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/musicos`} />
-        <div>
+        <div className={`-ml-1 rounded-xl px-1 ${highlightClass(ENSEMBLE_HEADER_KEY)}`}>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-text">{musician.fullName}</h1>
             <span
@@ -615,7 +886,7 @@ export function MusicianDetailPage() {
               {musician.userId ? 'Conta vinculada' : 'Sem conta'}
             </span>
           </div>
-          {isOfflineReadOnly && (
+          {connection === 'offline' && (
             <p className="mt-1 text-sm text-muted">Modo offline — somente leitura</p>
           )}
         </div>
@@ -634,14 +905,16 @@ export function MusicianDetailPage() {
                   className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`}
                 >
                 <>
-                  <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+                  <div
+                    className={`flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 ${highlightClass(ENSEMBLE_FIELDS_KEY)}`}
+                  >
                     <label className="flex flex-col gap-1 text-sm">
                       <span className="font-medium text-text">Nome completo</span>
                       <input
                         type="text"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.fullName}
+                        onChange={(e) => changeForm({ fullName: e.target.value })}
+                        disabled={!canEditForm}
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
                     </label>
@@ -649,9 +922,9 @@ export function MusicianDetailPage() {
                       <span className="font-medium text-text">Data de nascimento</span>
                       <input
                         type="date"
-                        value={birthDate}
-                        onChange={(e) => setBirthDate(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.birthDate}
+                        onChange={(e) => changeForm({ birthDate: e.target.value })}
+                        disabled={!canEditForm}
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
                     </label>
@@ -659,9 +932,9 @@ export function MusicianDetailPage() {
                       <span className="font-medium text-text">Telefone</span>
                       <input
                         type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.phone}
+                        onChange={(e) => changeForm({ phone: e.target.value })}
+                        disabled={!canEditForm}
                         placeholder="(00) 00000-0000"
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
@@ -670,19 +943,19 @@ export function MusicianDetailPage() {
                       <span className="font-medium text-text">E-mail</span>
                       <input
                         type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.email}
+                        onChange={(e) => changeForm({ email: e.target.value })}
+                        disabled={!canEditForm}
                         placeholder="nome@exemplo.com"
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
                     </label>
                     {error && <p className="text-sm text-red-600">{error}</p>}
-                    {canEdit && (
+                    {canEditForm && (
                       <button
                         type="button"
                         disabled={isSaving}
-                        onClick={handleSave}
+                        onClick={() => void requestSave()}
                         className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
                       >
                         {isSaving ? 'Salvando…' : 'Salvar'}
@@ -705,15 +978,17 @@ export function MusicianDetailPage() {
                       <div>
                         <h2 className="text-sm font-semibold text-text">Regulamento da organização</h2>
                         <p className="mt-1 text-sm text-muted">
-                          {isLoadingRulesAcceptance
-                            ? 'Carregando status do aceite…'
-                            : rulesAcceptance?.status === 'no_account'
-                              ? 'O aceite será exigido quando o músico criar conta e vincular este cadastro.'
-                              : rulesAcceptance?.status === 'pending'
-                                ? 'Este músico ainda não aceitou o regulamento da organização.'
-                                : rulesAcceptance?.status === 'accepted'
-                                  ? `Aceito em ${rulesAcceptance.acceptedAt.toLocaleString('pt-BR')} · versão v${rulesAcceptance.documentVersion}`
-                                  : 'Não foi possível carregar o status do aceite.'}
+                          {connection === 'offline'
+                            ? 'O status do aceite exige conexão com a internet.'
+                            : isLoadingRulesAcceptance || !canAskServer
+                              ? 'Carregando status do aceite…'
+                              : rulesAcceptance?.status === 'no_account'
+                                ? 'O aceite será exigido quando o músico criar conta e vincular este cadastro.'
+                                : rulesAcceptance?.status === 'pending'
+                                  ? 'Este músico ainda não aceitou o regulamento da organização.'
+                                  : rulesAcceptance?.status === 'accepted'
+                                    ? `Aceito em ${rulesAcceptance.acceptedAt.toLocaleString('pt-BR')} · versão v${rulesAcceptance.documentVersion}`
+                                    : 'Não foi possível carregar o status do aceite.'}
                         </p>
                       </div>
                       {rulesAcceptance?.status === 'accepted' && (
@@ -745,14 +1020,14 @@ export function MusicianDetailPage() {
                       </button>
                     </div>
                   )}
-                  {showAccessRoleSection && !isOfflineReadOnly && (
+                  {showAccessRoleSection && connection !== 'offline' && (
                     <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
                       <div>
                         <h2 className="text-sm font-semibold text-text">
                           {isTargetOwner ? 'Proprietário da organização' : 'Administrador da organização'}
                         </h2>
                         <p className="mt-1 text-sm text-muted">
-                          {isLoadingTargetRole
+                          {isLoadingTargetRole || !canAskServer
                             ? 'Carregando permissões…'
                             : isTargetOwner
                               ? 'Este usuário é o proprietário da organização. Esse papel não pode ser alterado.'
@@ -761,7 +1036,7 @@ export function MusicianDetailPage() {
                                 : 'Administradores podem gerenciar músicos, repertório, agenda e demais configurações.'}
                         </p>
                       </div>
-                      {canManageAdminRole && !isLoadingTargetRole && (
+                      {canManageAdminRole && !isLoadingTargetRole && canAskServer && (
                         <button
                           type="button"
                           onClick={() => openAdminModal(isTargetAdmin ? 'revoke' : 'grant')}
@@ -803,7 +1078,7 @@ export function MusicianDetailPage() {
                     {assignments.map((assignment) => (
                       <li
                         key={assignment.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm"
+                        className={`flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm ${highlightClass(assignment.id)}`}
                       >
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-text">{assignment.groupName}</p>
@@ -852,13 +1127,17 @@ export function MusicianDetailPage() {
                   <div
                     className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`}
                   >
-                    <MusicianPracticeTasksSection
-                      orgSlug={orgSlug}
-                      organizationId={org.id}
-                      userId={userId}
-                      musicianId={musician.id}
-                      musicianName={musician.fullName}
-                    />
+                    {hasBeenOnline ? (
+                      <MusicianPracticeTasksSection
+                        orgSlug={orgSlug}
+                        organizationId={org.id}
+                        userId={userId}
+                        musicianId={musician.id}
+                        musicianName={musician.fullName}
+                      />
+                    ) : (
+                      needsConnection
+                    )}
                   </div>
                 ) : null,
             },
@@ -871,19 +1150,23 @@ export function MusicianDetailPage() {
                       <div
                         className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`}
                       >
-                        <MusicianInstrumentLoansSection
-                          orgSlug={orgSlug}
-                          organizationId={org.id}
-                          musician={{
-                            id: musician.id,
-                            fullName: musician.fullName,
-                            partNames: assignments
-                              .map((assignment) => assignment.partName)
-                              .filter((name): name is string => Boolean(name)),
-                          }}
-                          today={orgToday}
-                          canEdit={canEdit}
-                        />
+                        {hasBeenOnline ? (
+                          <MusicianInstrumentLoansSection
+                            orgSlug={orgSlug}
+                            organizationId={org.id}
+                            musician={{
+                              id: musician.id,
+                              fullName: musician.fullName,
+                              partNames: assignments
+                                .map((assignment) => assignment.partName)
+                                .filter((name): name is string => Boolean(name)),
+                            }}
+                            today={orgToday}
+                            canEdit={canEdit}
+                          />
+                        ) : (
+                          needsConnection
+                        )}
                       </div>
                     ),
                   },
@@ -892,18 +1175,36 @@ export function MusicianDetailPage() {
             {
               id: 'historico',
               label: 'Histórico',
-              content: (
+              content: hasBeenOnline ? (
                 <MusicianHistorySection
                   organizationId={org.id}
                   orgSlug={orgSlug!}
                   musicianId={musician.id}
-                  isOfflineReadOnly={isOfflineReadOnly}
+                  isOfflineReadOnly={connection === 'offline'}
                 />
+              ) : (
+                needsConnection
               ),
             },
           ]}
         />
       </div>
+
+      <ConfirmModal
+        open={saveConflict !== null}
+        title="Outra pessoa mudou este músico"
+        message={
+          <>
+            Você e outra pessoa alteraram:{' '}
+            <strong className="text-text">{saveConflict?.fields.join(', ')}</strong>. Se salvar, vale
+            o que você digitou. O que só ela mudou será mantido.
+          </>
+        }
+        confirmLabel="Salvar o meu"
+        cancelLabel="Voltar"
+        onConfirm={confirmSaveConflict}
+        onClose={() => setSaveConflict(null)}
+      />
 
       <Modal
         open={assignmentModalOpen}

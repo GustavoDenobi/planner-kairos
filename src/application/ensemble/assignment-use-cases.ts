@@ -9,8 +9,11 @@ export async function listAssignmentsForMusician(
   organizationId: string,
   musicianId: string,
 ) {
-  const assignments = await assignmentRepo.listForMusician(organizationId, musicianId);
-  return Result.ok(assignments);
+  try {
+    return Result.ok(await assignmentRepo.listForMusician(organizationId, musicianId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function listAssignmentsForMusicians(
@@ -27,8 +30,11 @@ export async function listAssignmentsForGroup(
   organizationId: string,
   groupId: string,
 ) {
-  const assignments = await assignmentRepo.listForGroup(organizationId, groupId);
-  return Result.ok(assignments);
+  try {
+    return Result.ok(await assignmentRepo.listForGroup(organizationId, groupId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function assignMusician(
@@ -46,9 +52,14 @@ export async function assignMusician(
     return Result.fail('section_not_found');
   }
 
-  const sectionPartIds = input.sectionId
-    ? await sectionRepo.listPartIdsForSection(organizationId, input.sectionId)
-    : null;
+  let sectionPartIds: string[] | null = null;
+  if (input.sectionId) {
+    try {
+      sectionPartIds = await sectionRepo.listPartIdsForSection(organizationId, input.sectionId);
+    } catch {
+      return Result.fail('load_failed');
+    }
+  }
 
   const validationError = validateAssignmentInput(input, section, sectionPartIds);
   if (validationError) {
@@ -86,9 +97,14 @@ export async function updateAssignment(
     return Result.fail('section_not_found');
   }
 
-  const sectionPartIds = input.sectionId
-    ? await sectionRepo.listPartIdsForSection(organizationId, input.sectionId)
-    : null;
+  let sectionPartIds: string[] | null = null;
+  if (input.sectionId) {
+    try {
+      sectionPartIds = await sectionRepo.listPartIdsForSection(organizationId, input.sectionId);
+    } catch {
+      return Result.fail('load_failed');
+    }
+  }
 
   const validationError = validateAssignmentInput(input, section, sectionPartIds);
   if (validationError) {

@@ -1,5 +1,11 @@
 import type { EventDetail } from '@/domain/agenda';
 import { toDatetimeLocalValue } from '@/ui/features/agenda/agenda-date';
+import {
+  isFormDirty,
+  mergeFormDraft,
+  newFormDraft,
+  type FormDraft,
+} from '@/ui/features/pwa/form-draft';
 
 export type EventForm = {
   typeId: string;
@@ -11,8 +17,7 @@ export type EventForm = {
   musicianIds: string[];
 };
 
-/** `base`: o evento como estava quando cada campo foi preenchido. */
-export type EventFormDraft = { form: EventForm; base: EventForm };
+export type EventFormDraft = FormDraft<EventForm>;
 
 const FIELD_LABELS: Record<keyof EventForm, string> = {
   typeId: 'Tipo',
@@ -23,7 +28,6 @@ const FIELD_LABELS: Record<keyof EventForm, string> = {
   groupIds: 'Grupos',
   musicianIds: 'Músicos',
 };
-const FIELDS = Object.keys(FIELD_LABELS) as (keyof EventForm)[];
 
 export function toEventForm(event: EventDetail): EventForm {
   return {
@@ -38,43 +42,21 @@ export function toEventForm(event: EventDetail): EventForm {
 }
 
 export function newEventFormDraft(event: EventDetail): EventFormDraft {
-  const form = toEventForm(event);
-  return { form, base: form };
+  return newFormDraft(toEventForm(event));
 }
 
-function sameField(a: string | string[], b: string | string[]): boolean {
-  return Array.isArray(a) && Array.isArray(b)
-    ? a.length === b.length && a.every((id) => b.includes(id))
-    : a === b;
+export function isEventFormDirty(draft: EventFormDraft): boolean {
+  return isFormDirty(draft);
 }
 
-export function isEventFormDirty({ form, base }: EventFormDraft): boolean {
-  return FIELDS.some((field) => !sameField(form[field], base[field]));
-}
-
-/**
- * Traz o evento atual para o formulário sem mexer no que a pessoa alterou. `conflicts`:
- * campos que ela e outra pessoa mudaram, cada uma de um jeito.
- */
+/** `conflicts`: rótulos dos campos que a pessoa e outra mudaram, cada uma de um jeito. */
 export function mergeEventForm(
-  { form, base }: EventFormDraft,
+  draft: EventFormDraft,
   event: EventDetail,
 ): { draft: EventFormDraft; conflicts: string[] } {
-  const next = toEventForm(event);
-  const merged = { form: { ...form }, base: { ...base } };
-  const conflicts: string[] = [];
-
-  function mergeField<K extends keyof EventForm>(field: K) {
-    if (sameField(form[field], base[field])) {
-      merged.form[field] = next[field];
-      merged.base[field] = next[field];
-    } else if (sameField(form[field], next[field])) {
-      merged.base[field] = next[field];
-    } else if (!sameField(base[field], next[field])) {
-      conflicts.push(FIELD_LABELS[field]);
-    }
-  }
-  FIELDS.forEach((field) => mergeField(field));
-
-  return { draft: merged, conflicts };
+  const merged = mergeFormDraft(draft, toEventForm(event));
+  return {
+    draft: merged.draft,
+    conflicts: merged.conflicts.map((field) => FIELD_LABELS[field]),
+  };
 }

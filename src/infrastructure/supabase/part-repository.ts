@@ -57,7 +57,7 @@ export function createPartRepository(): PartRepository {
         .order('name');
 
       if (error || !parts) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const { data: divisions, error: divError } = await supabase
@@ -66,14 +66,15 @@ export function createPartRepository(): PartRepository {
         .eq('organization_id', organizationId)
         .order('name');
 
-      const divisionsByPart = new Map<string, PartDivision[]>();
+      if (divError || !divisions) {
+        throw new Error(divError?.message ?? 'load_failed');
+      }
 
-      if (!divError && divisions) {
-        for (const row of divisions) {
-          const list = divisionsByPart.get(row.part_id) ?? [];
-          list.push(mapDivision(row));
-          divisionsByPart.set(row.part_id, list);
-        }
+      const divisionsByPart = new Map<string, PartDivision[]>();
+      for (const row of divisions) {
+        const list = divisionsByPart.get(row.part_id) ?? [];
+        list.push(mapDivision(row));
+        divisionsByPart.set(row.part_id, list);
       }
 
       return parts.map(

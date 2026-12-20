@@ -2,9 +2,16 @@ import type {
   ListMusiciansOptions,
   MusicianRepository,
 } from '@/application/ports/musician-repository';
-import type { EnsembleRole, Musician, MusicianInput, MusicianListItem, MusicianAssignmentSummary } from '@/domain/ensemble';
-import { normalizePhone } from '@/domain/ensemble';
+import type {
+  AssignmentWithDetails,
+  EnsembleRole,
+  Musician,
+  MusicianInput,
+  MusicianListItem,
+} from '@/domain/ensemble';
+import { normalizePhone, toMusicianAssignmentSummary } from '@/domain/ensemble';
 import { supabase } from './client';
+import { loadAssignmentsForMusicians } from './assignment-repository';
 
 const MUSICIAN_COLUMNS =
   'id, organization_id, full_name, birth_date, phone, email, user_id, notes, created_at';
@@ -38,38 +45,16 @@ function mapMusician(row: {
   };
 }
 
-async function loadAssignmentSummaries(
+async function loadAssignmentsByMusician(
   organizationId: string,
   musicianIds: string[],
-): Promise<Map<string, MusicianAssignmentSummary[]>> {
-  const byMusician = new Map<string, MusicianAssignmentSummary[]>();
+): Promise<Map<string, AssignmentWithDetails[]>> {
+  const byMusician = new Map<string, AssignmentWithDetails[]>();
 
-  if (musicianIds.length === 0) {
-    return byMusician;
-  }
-
-  const { data: assignments, error } = await supabase
-    .from('assignments')
-    .select('musician_id, group_id, ensemble_role, groups(name), sections(name), parts(name)')
-    .eq('organization_id', organizationId)
-    .in('musician_id', musicianIds)
-    .order('created_at');
-
-  if (error || !assignments) {
-    return byMusician;
-  }
-
-  for (const row of assignments) {
-    const musicianId = row.musician_id as string;
-    const current = byMusician.get(musicianId) ?? [];
-    current.push({
-      groupId: row.group_id as string,
-      groupName: (row.groups as unknown as { name: string } | null)?.name ?? '',
-      ensembleRole: row.ensemble_role as EnsembleRole,
-      sectionName: (row.sections as unknown as { name: string } | null)?.name ?? null,
-      partName: (row.parts as unknown as { name: string } | null)?.name ?? null,
-    });
-    byMusician.set(musicianId, current);
+  for (const assignment of await loadAssignmentsForMusicians(organizationId, musicianIds)) {
+    const current = byMusician.get(assignment.musicianId) ?? [];
+    current.push(assignment);
+    byMusician.set(assignment.musicianId, current);
   }
 
   return byMusician;
@@ -111,7 +96,7 @@ async function findMusicianIdsMatchingAssignmentFilters(
 
   const { data, error } = await assignmentsQuery;
   if (error || !data) {
-    return [];
+    throw new Error(error?.message ?? 'load_failed');
   }
 
   return [...new Set(data.map((row) => row.musician_id))];
@@ -129,7 +114,7 @@ function mapMusicianListItems(
     notes: string | null;
     created_at: string;
   }>,
-  statsByMusician: Map<string, MusicianAssignmentSummary[]>,
+  statsByMusician: Map<string, AssignmentWithDetails[]>,
 ): MusicianListItem[] {
   return rows.map((row): MusicianListItem => {
     const assignments = statsByMusician.get(row.id) ?? [];
@@ -192,16 +177,17 @@ export function createMusicianRepository(): MusicianRepository {
       const sortColumn = sortBy === 'created_at' ? 'created_at' : 'full_name';
       musiciansQuery = musiciansQuery
         .order(sortColumn, { ascending: sortDirection === 'asc' })
+        .order('id')
         .range(offset, offset + limit - 1);
 
       const { data: musicians, error, count } = await musiciansQuery;
 
       if (error || !musicians) {
-        return { items: [], totalCount: 0, hasMore: false };
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const totalCount = count ?? musicians.length;
-      const assignmentsByMusician = await loadAssignmentSummaries(
+      const assignmentsByMusician = await loadAssignmentsByMusician(
         organizationId,
         musicians.map((row) => row.id),
       );
@@ -217,7 +203,7 @@ export function createMusicianRepository(): MusicianRepository {
       const assignmentMusicianIds = await findMusicianIdsMatchingAssignmentFilters(
         organizationId,
         { groupId: options.groupId },
-      );
+      ).catch(() => []);
       if (assignmentMusicianIds && assignmentMusicianIds.length === 0) {
         return [];
       }
@@ -240,7 +226,10 @@ export function createMusicianRepository(): MusicianRepository {
       }
 
       const musicianIds = data.map((row) => row.id);
-      const assignmentsByMusician = await loadAssignmentSummaries(organizationId, musicianIds);
+      const assignmentsByMusician = await loadAssignmentsByMusician(
+        organizationId,
+        musicianIds,
+      ).catch(() => new Map<string, AssignmentWithDetails[]>());
 
       return data
         .filter((row) => row.birth_date)
@@ -248,7 +237,7 @@ export function createMusicianRepository(): MusicianRepository {
           id: row.id,
           fullName: row.full_name,
           birthDate: row.birth_date as string,
-          assignments: assignmentsByMusician.get(row.id) ?? [],
+          assignments: (assignmentsByMusician.get(row.id) ?? []).map(toMusicianAssignmentSummary),
         }));
     },
 
@@ -278,11 +267,11 @@ export function createMusicianRepository(): MusicianRepository {
         .eq('id', musicianId)
         .maybeSingle();
 
-      if (error || !data) {
-        return null;
+      if (error) {
+        throw new Error(error.message);
       }
 
-      return mapMusician(data);
+      return data ? mapMusician(data) : null;
     },
 
     async getByUserId(organizationId, userId) {

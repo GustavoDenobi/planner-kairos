@@ -50,7 +50,7 @@ export function createSectionRepository(): SectionRepository {
         .order('name');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map((row) => {
@@ -169,7 +169,7 @@ export function createSectionRepository(): SectionRepository {
         .eq('section_id', sectionId);
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map((row) => row.part_id);
@@ -182,7 +182,10 @@ export function createSectionRepository(): SectionRepository {
         .eq('organization_id', organizationId)
         .eq('group_id', groupId);
 
-      if (sectionsError || !sections || sections.length === 0) {
+      if (sectionsError || !sections) {
+        throw new Error(sectionsError?.message ?? 'load_failed');
+      }
+      if (sections.length === 0) {
         return new Map();
       }
 
@@ -195,7 +198,7 @@ export function createSectionRepository(): SectionRepository {
         .in('section_id', sectionIds);
 
       if (error || !data) {
-        return new Map();
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const map = new Map<string, string[]>();

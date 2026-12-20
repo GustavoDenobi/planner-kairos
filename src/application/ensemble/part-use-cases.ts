@@ -8,8 +8,11 @@ import {
 } from '@/domain/ensemble';
 import { Result } from '@/domain/shared';
 export async function listParts(partRepo: PartRepository, organizationId: string) {
-  const parts = await partRepo.listForOrg(organizationId);
-  return Result.ok(parts);
+  try {
+    return Result.ok(await partRepo.listForOrg(organizationId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function getPart(

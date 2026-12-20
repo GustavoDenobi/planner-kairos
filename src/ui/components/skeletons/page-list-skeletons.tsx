@@ -35,14 +35,6 @@ export function MusicianListRowsSkeleton({ count = 7 }: RowCountProps) {
   );
 }
 
-export function MusicianListLoadMoreSkeleton() {
-  return (
-    <LoadingSkeleton label="Carregando mais" className="mt-4">
-      <OrgListRowSkeleton lines={1} />
-    </LoadingSkeleton>
-  );
-}
-
 export function PlaylistListRowsSkeleton({ count = 5 }: RowCountProps) {
   return (
     <LoadingSkeleton className={listGapClass}>

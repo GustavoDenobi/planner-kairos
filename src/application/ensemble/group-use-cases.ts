@@ -23,11 +23,12 @@ export async function getGroup(
   organizationId: string,
   groupId: string,
 ) {
-  const group = await groupRepo.getById(organizationId, groupId);
-  if (!group) {
-    return Result.fail('not_found');
+  try {
+    const group = await groupRepo.getById(organizationId, groupId);
+    return group ? Result.ok(group) : Result.fail('not_found' as const);
+  } catch {
+    return Result.fail('load_failed' as const);
   }
-  return Result.ok(group);
 }
 
 export async function createGroup(

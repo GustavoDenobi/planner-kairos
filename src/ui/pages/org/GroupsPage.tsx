@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import type { GroupKind, GroupListItem } from '@/domain/ensemble';
 import { useEnsemble, useOffline } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
@@ -12,35 +11,32 @@ import { IconUsers } from '@kairos/ui/icons';
 import { SortableDragHandle, SortableList, type SortableDragHandleProps } from '@kairos/ui/SortableList';
 import { GROUP_KIND_OPTIONS } from '@/ui/features/ensemble/group-labels';
 import { GroupKindIcon } from '@/ui/features/ensemble/group-icons';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { describeGroupList, sortGroups } from '@/ui/features/ensemble/ensemble-view';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
 import { ListPageLayout } from '@kairos/ui/ListPageLayout';
 import { matchesSearchText, normalizeSearchText } from '@kairos/ui/normalize-search-text';
 
-function sortGroups(groups: GroupListItem[]) {
-  const active = groups
-    .filter((group) => !group.archivedAt)
-    .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
-  const archived = groups
-    .filter((group) => group.archivedAt)
-    .sort((left, right) => right.archivedAt!.getTime() - left.archivedAt!.getTime());
-  return { active, archived };
-}
+const NO_GROUPS: GroupListItem[] = [];
 
 export function GroupsPage() {
   const { orgSlug } = useParams();
   const ensemble = useEnsemble();
   const offline = useOffline();
-  const { userId } = useAuth();
-  const online = useOnlineStatus();
+  const { userId, isOfflineSession } = useAuth();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
   const { organizations } = useOrg();
   const org = organizations.find((o) => o.slug === orgSlug);
-  const isOfflineReadOnly = !online;
+  const isOfflineReadOnly = connection === 'offline';
+  const organizationId = org?.id;
 
-  const [groups, setGroups] = useState<GroupListItem[]>([]);
   const [showArchived, setShowArchived] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
-  useLoadingBar('groups', isLoading);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<GroupKind>('ensemble');
@@ -51,7 +47,32 @@ export function GroupsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
   const isSearching = normalizeSearchText(searchQuery).length > 0;
-  const { active: activeGroups, archived: archivedGroups } = sortGroups(groups);
+
+  const describe = useCallback(
+    (items: GroupListItem[]) => {
+      const { active, archived } = sortGroups(items);
+      return describeGroupList(
+        (showArchived ? [...active, ...archived] : active).filter((group) =>
+          matchesSearchText(group.name, searchQuery),
+        ),
+      );
+    },
+    [searchQuery, showArchived],
+  );
+  const viewContext = JSON.stringify([organizationId, userId]);
+  const { shown, hasPending, highlightedKeys, isShowing, showLocal, receive, applyPending } =
+    useLocalFirst<GroupListItem[]>(describe);
+  const shownGroups = shown?.context === viewContext ? shown.value : null;
+  const groups = shownGroups ?? NO_GROUPS;
+  const isLoading = !shownGroups && !loadError;
+  useLoadingBar('groups', isLoading);
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+
+  const { active: activeGroups, archived: archivedGroups } = useMemo(
+    () => sortGroups(groups),
+    [groups],
+  );
   const filteredActiveGroups = useMemo(
     () => activeGroups.filter((group) => matchesSearchText(group.name, searchQuery)),
     [activeGroups, searchQuery],
@@ -61,32 +82,91 @@ export function GroupsPage() {
     [archivedGroups, searchQuery],
   );
 
-  useEffect(() => {
-    if (!org || !userId) {
-      return;
-    }
-
-    setIsLoading(true);
-
-    if (!isBrowserOnline()) {
-      void offline
-        .listCachedGroups(org.id, userId, { includeArchived: true })
-        .then((cached) => {
-          setGroups(cached.groups);
-          setOfflineCachedAt(cached.cachedAt);
-          setIsLoading(false);
-        });
-      return;
-    }
-
-    setOfflineCachedAt(null);
-    ensemble.listGroups(org.id, { includeArchived: true }).then((result) => {
-      if (result.ok) {
-        setGroups(result.value);
+  /** `quiet`: recarga depois de uma mudança do próprio usuário, sem aviso. */
+  const loadGroups = useCallback(
+    async (options: { quiet?: boolean } = {}) => {
+      if (!organizationId || !userId || !isAdmin) {
+        return;
       }
-      setIsLoading(false);
-    });
-  }, [ensemble, offline, org, userId]);
+      const generation = ++loadGenerationRef.current;
+      const isCurrent = () => generation === loadGenerationRef.current;
+
+      // 1. O que está salvo no aparelho, na hora.
+      if (!isShowing(viewContext)) {
+        const copy = await offline
+          .listCachedGroups(organizationId, userId, { includeArchived: true })
+          .catch(() => null);
+        if (!isCurrent()) {
+          return;
+        }
+        if (copy?.cachedAt) {
+          setLoadError(null);
+          setOfflineCachedAt(copy.cachedAt);
+          showLocal(viewContext, copy.groups);
+        } else {
+          setLoadError(
+            connection === 'offline'
+              ? 'Nenhum grupo salvo neste aparelho. A lista é salva quando houver conexão.'
+              : null,
+          );
+        }
+      }
+
+      // 2. O servidor, quando ele responder.
+      if (!canAskServer) {
+        return;
+      }
+      lastServerLoadRef.current = Date.now();
+      const result = await ensemble.listGroups(organizationId, { includeArchived: true });
+      if (!isCurrent()) {
+        return;
+      }
+      if (!result.ok) {
+        if (!isShowing(viewContext)) {
+          setLoadError('Não foi possível carregar os grupos. Verifique a conexão e tente novamente.');
+        }
+        return;
+      }
+      setLoadError(null);
+      void offline.saveGroupsToCopy(organizationId, userId, result.value).catch(() => {});
+      const outcome = receive(viewContext, result.value, options);
+      if (outcome.result === 'same') {
+        // O que mudou está fora do que se vê: entra sem aviso, pronto para outra busca.
+        receive(viewContext, result.value, { quiet: true });
+      }
+    },
+    [
+      organizationId,
+      userId,
+      isAdmin,
+      ensemble,
+      offline,
+      connection,
+      canAskServer,
+      viewContext,
+      isShowing,
+      showLocal,
+      receive,
+    ],
+  );
+
+  useEffect(() => {
+    void loadGroups();
+    return () => {
+      loadGenerationRef.current += 1;
+    };
+  }, [loadGroups]);
+
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadGroups);
+
+  /** Mudança feita aqui: entra na hora, e respostas pedidas antes dela não valem mais. */
+  function showOwnChange(next: GroupListItem[]) {
+    loadGenerationRef.current += 1;
+    receive(viewContext, next, { quiet: true });
+    if (organizationId && userId) {
+      void offline.saveGroupsToCopy(organizationId, userId, next).catch(() => {});
+    }
+  }
 
   if (!org) {
     return null;
@@ -110,11 +190,8 @@ export function GroupsPage() {
       setError('Não foi possível criar o grupo. Verifique o nome e tente novamente.');
       return;
     }
-    setGroups((previous) => {
-      const next = [...previous, { ...result.value, memberCount: 0 }];
-      const { active, archived } = sortGroups(next);
-      return [...active, ...archived];
-    });
+    showOwnChange([...groups, { ...result.value, memberCount: 0 }]);
+    void loadGroups({ quiet: true });
     setCreateOpen(false);
     setName('');
     setKind('ensemble');
@@ -127,7 +204,7 @@ export function GroupsPage() {
       ...group,
       sortOrder: index + 1,
     }));
-    setGroups([...reorderedWithSortOrder, ...archivedGroups]);
+    showOwnChange([...reorderedWithSortOrder, ...archivedGroups]);
     setError(null);
     setIsReordering(true);
 
@@ -138,8 +215,10 @@ export function GroupsPage() {
 
     setIsReordering(false);
 
-    if (!result.ok) {
-      setGroups(previous);
+    if (result.ok) {
+      void loadGroups({ quiet: true });
+    } else {
+      showOwnChange(previous);
       setError('Não foi possível reordenar os grupos. Tente novamente em instantes.');
     }
   }
@@ -153,7 +232,7 @@ export function GroupsPage() {
       <div
         className={`flex items-center justify-between rounded-xl border border-border px-4 py-3 transition-colors ${
           archived ? 'bg-bg text-muted' : 'bg-surface hover:bg-bg'
-        }`}
+        } ${highlightedKeys.has(group.id) ? 'update-highlight' : ''}`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {handle ? <SortableDragHandle {...handle} label={`Reordenar ${group.name}`} /> : null}
@@ -231,7 +310,10 @@ export function GroupsPage() {
                 <input
                   type="search"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    applyPending();
+                    setSearchQuery(e.target.value);
+                  }}
                   placeholder="Buscar por nome…"
                   className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary"
                 />
@@ -240,8 +322,15 @@ export function GroupsPage() {
           ) : undefined
         }
       >
+        <UpdateNotice
+          message={hasPending ? 'Grupos atualizados' : null}
+          actionLabel="Mostrar"
+          onAction={applyPending}
+        />
         {isLoading ? (
           <OrgListRowsSkeleton />
+        ) : !shownGroups ? (
+          <p className="text-sm text-muted">{loadError}</p>
         ) : isEmpty ? (
           <p className="text-sm text-muted">Nenhum grupo cadastrado.</p>
         ) : !hasSearchResults ? (
@@ -280,7 +369,10 @@ export function GroupsPage() {
               <div className="pt-2 text-center">
                 <button
                   type="button"
-                  onClick={() => setShowArchived(true)}
+                  onClick={() => {
+                    applyPending();
+                    setShowArchived(true);
+                  }}
                   className="text-sm text-muted text-center hover:text-text hover:underline"
                 >
                   Mostrar arquivados

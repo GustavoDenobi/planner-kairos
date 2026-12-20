@@ -8,8 +8,11 @@ export async function listSections(
   organizationId: string,
   groupId: string,
 ) {
-  const sections = await sectionRepo.listForGroup(organizationId, groupId);
-  return Result.ok(sections);
+  try {
+    return Result.ok(await sectionRepo.listForGroup(organizationId, groupId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function registerSection(
@@ -87,8 +90,11 @@ export async function listSectionPartIds(
   organizationId: string,
   sectionId: string,
 ) {
-  const partIds = await sectionRepo.listPartIdsForSection(organizationId, sectionId);
-  return Result.ok(partIds);
+  try {
+    return Result.ok(await sectionRepo.listPartIdsForSection(organizationId, sectionId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function listSectionPartIdsByGroup(
@@ -96,8 +102,11 @@ export async function listSectionPartIdsByGroup(
   organizationId: string,
   groupId: string,
 ) {
-  const partIdsBySection = await sectionRepo.listPartIdsByGroup(organizationId, groupId);
-  return Result.ok(partIdsBySection);
+  try {
+    return Result.ok(await sectionRepo.listPartIdsByGroup(organizationId, groupId));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }
 
 export async function reorderSections(

@@ -72,7 +72,7 @@ export function createGroupRepository(): GroupRepository {
       const { data, error } = await query.order('sort_order').order('name');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map((row) => {
@@ -107,11 +107,11 @@ export function createGroupRepository(): GroupRepository {
         .eq('id', groupId)
         .maybeSingle();
 
-      if (error || !data) {
-        return null;
+      if (error) {
+        throw new Error(error.message);
       }
 
-      return mapGroup(data);
+      return data ? mapGroup(data) : null;
     },
 
     async create(organizationId, input: GroupInput) {

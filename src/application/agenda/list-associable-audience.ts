@@ -77,7 +77,7 @@ export async function listAssociableAudience(
 
   const context = contextResult.value;
   const canCreateEvents = context.isPrivileged || context.isGroupWriter;
-  const allGroups = await groupRepo.listForOrg(organizationId);
+  const allGroups = await groupRepo.listForOrg(organizationId).catch(() => []);
   const toAudienceGroup = (group: { id: string; name: string; kind: GroupKind }): AssociableAudienceGroup => ({
     id: group.id,
     name: group.name,

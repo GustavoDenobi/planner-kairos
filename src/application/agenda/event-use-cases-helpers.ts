@@ -115,7 +115,7 @@ async function fetchWriterContext(
     membership?.accessRole === 'admin';
   const musician = await musicianRepo.getByUserId(organizationId, userId);
   const assignments = musician
-    ? await assignmentRepo.listForMusician(organizationId, musician.id)
+    ? await assignmentRepo.listForMusician(organizationId, musician.id).catch(() => [])
     : [];
   const writableGroupIds = [
     ...new Set(

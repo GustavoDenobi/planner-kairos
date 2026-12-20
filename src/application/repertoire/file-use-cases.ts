@@ -58,7 +58,7 @@ export async function attachPieceFile(
   }
 
   const partLinks = input.partLinks ?? [];
-  const parts = await partRepo.listForOrg(organizationId);
+  const parts = await partRepo.listForOrg(organizationId).catch(() => []);
   const divisionPartIds = new Map<string, string>();
   for (const part of parts) {
     for (const division of part.divisions) {
@@ -135,7 +135,7 @@ export async function updatePieceFile(
   }
 
   if (input.partLinks !== undefined) {
-    const parts = await partRepo.listForOrg(organizationId);
+    const parts = await partRepo.listForOrg(organizationId).catch(() => []);
     const divisionPartIds = new Map<string, string>();
     for (const part of parts) {
       for (const division of part.divisions) {

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import { arrangeMusicians } from '@/application/offline/musician-cache-use-cases';
 import type {
   MusicianSortDirection,
   MusicianSortField,
@@ -18,20 +18,21 @@ import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { Modal } from '@kairos/ui/Modal';
-import {
-  MusicianListLoadMoreSkeleton,
-  MusicianListRowsSkeleton,
-} from '@/ui/components/skeletons/page-list-skeletons';
+import { MusicianListRowsSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
 import { MusicianClaimLinkCopyButton } from '@/ui/components/MusicianClaimLinkCopyButton';
 import { IconArrowUpDown, IconFilter, IconWhatsApp } from '@kairos/ui/icons';
 import { ENSEMBLE_ROLE_OPTIONS, formatAssignmentSummaryLabel } from '@/ui/features/ensemble/ensemble-labels';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { describeMusicianList } from '@/ui/features/ensemble/ensemble-view';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
 import { ListPageLayout } from '@kairos/ui/ListPageLayout';
 import { normalizeSearchText } from '@kairos/ui/normalize-search-text';
 import { PartSelect } from '@kairos/ui/PartSelect';
 
 const PAGE_SIZE = 30;
-const SEARCH_DEBOUNCE_MS = 300;
+const NO_MUSICIANS: MusicianListItem[] = [];
 
 type SortOption = {
   field: MusicianSortField;
@@ -72,22 +73,20 @@ export function MusiciansPage() {
   const navigate = useNavigate();
   const ensemble = useEnsemble();
   const offline = useOffline();
-  const { userId } = useAuth();
-  const online = useOnlineStatus();
+  const { userId, isOfflineSession } = useAuth();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
   const { organizations } = useOrg();
   const org = organizations.find((o) => o.slug === orgSlug);
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
-  const isOfflineReadOnly = !online;
+  const isOfflineReadOnly = connection === 'offline';
+  const organizationId = org?.id;
 
-  const [musicians, setMusicians] = useState<MusicianListItem[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
-  useLoadingBar('musicians', isLoading || isLoadingMore);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortField, setSortField] = useState<MusicianSortField>('created_at');
   const [sortDirection, setSortDirection] = useState<MusicianSortDirection>('desc');
   const [optionsModalOpen, setOptionsModalOpen] = useState(false);
@@ -109,203 +108,193 @@ export function MusiciansPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  const requestIdRef = useRef(0);
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const keepSearchFocusRef = useRef(false);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [searchQuery]);
-
-  const loadPage = useCallback(
-    async (offset: number, replace: boolean) => {
-      if (!org || !userId) {
-        return;
-      }
-
-      const requestId = ++requestIdRef.current;
-
-      if (replace) {
-        setIsLoading(true);
-      } else {
-        setIsLoadingMore(true);
-      }
-
-      if (!isBrowserOnline()) {
-        const cached = await offline.listCachedMusicians(org.id, userId, {
-          query: debouncedQuery,
-          sortBy: sortField,
-          sortDirection,
-          groupId: filterGroupId || undefined,
-          sectionId: filterSectionId || undefined,
-          partId: filterPartId || undefined,
-          ensembleRole: filterRole || undefined,
-          limit: PAGE_SIZE,
-          offset,
-        });
-
-        if (requestId !== requestIdRef.current) {
-          return;
-        }
-
-        setMusicians((prev) => (replace ? cached.items : [...prev, ...cached.items]));
-        setTotalCount(cached.totalCount);
-        setHasMore(cached.hasMore);
-        setOfflineCachedAt(cached.cachedAt);
-
-        if (replace) {
-          setIsLoading(false);
-        } else {
-          setIsLoadingMore(false);
-        }
-        return;
-      }
-
-      setOfflineCachedAt(null);
-
-      const result = await ensemble.listMusicians(org.id, {
-        query: debouncedQuery,
+  // A lista inteira fica no aparelho: buscar, filtrar e ordenar não dependem do servidor.
+  const arrange = useCallback(
+    (items: MusicianListItem[]) =>
+      arrangeMusicians(items, {
+        query: searchQuery,
         sortBy: sortField,
         sortDirection,
         groupId: filterGroupId || undefined,
         sectionId: filterSectionId || undefined,
         partId: filterPartId || undefined,
         ensembleRole: filterRole || undefined,
-        limit: PAGE_SIZE,
-        offset,
-      });
+      }),
+    [
+      searchQuery,
+      sortField,
+      sortDirection,
+      filterGroupId,
+      filterSectionId,
+      filterPartId,
+      filterRole,
+    ],
+  );
+  const describe = useCallback(
+    (items: MusicianListItem[]) =>
+      describeMusicianList(arrange(items).slice(0, visibleCount)),
+    [arrange, visibleCount],
+  );
+  const viewContext = JSON.stringify([organizationId, userId]);
+  const { shown, hasPending, highlightedKeys, isShowing, showLocal, receive, applyPending } =
+    useLocalFirst<MusicianListItem[]>(describe);
+  const shownMusicians = shown?.context === viewContext ? shown.value : null;
+  const allMusicians = shownMusicians ?? NO_MUSICIANS;
+  const matchingMusicians = useMemo(() => arrange(allMusicians), [arrange, allMusicians]);
+  const musicians = matchingMusicians.slice(0, visibleCount);
+  const hasMore = matchingMusicians.length > visibleCount;
+  const isLoading = !shownMusicians && !loadError;
+  useLoadingBar('musicians', isLoading);
 
-      if (requestId !== requestIdRef.current) {
+  const loadMusicians = useCallback(async () => {
+    if (!organizationId || !userId || !isAdmin) {
+      return;
+    }
+    const generation = ++loadGenerationRef.current;
+    const isCurrent = () => generation === loadGenerationRef.current;
+
+    // 1. O que está salvo no aparelho, na hora.
+    if (!isShowing(viewContext)) {
+      const copy = await offline
+        .listCachedMusicians(organizationId, userId, { limit: Number.POSITIVE_INFINITY })
+        .catch(() => null);
+      if (!isCurrent()) {
+        return;
+      }
+      if (copy?.cachedAt) {
+        setLoadError(null);
+        setOfflineCachedAt(copy.cachedAt);
+        showLocal(viewContext, copy.items);
+      } else {
+        setLoadError(
+          connection === 'offline'
+            ? 'Nenhum músico salvo neste aparelho. A lista é salva quando houver conexão.'
+            : null,
+        );
+      }
+    }
+
+    // 2. O servidor, quando ele responder.
+    if (!canAskServer) {
+      return;
+    }
+    lastServerLoadRef.current = Date.now();
+    const result = await ensemble.listAllMusicians(organizationId);
+    if (!isCurrent()) {
+      return;
+    }
+    if (!result.ok) {
+      if (!isShowing(viewContext)) {
+        setLoadError('Não foi possível carregar os músicos. Verifique a conexão e tente novamente.');
+      }
+      return;
+    }
+    setLoadError(null);
+    void offline.saveMusiciansToCopy(organizationId, userId, result.value).catch(() => {});
+    const outcome = receive(viewContext, result.value);
+    if (outcome.result === 'same') {
+      // O que mudou está fora do que se vê: entra sem aviso, pronto para outro filtro.
+      receive(viewContext, result.value, { quiet: true });
+    }
+  }, [
+    organizationId,
+    userId,
+    isAdmin,
+    ensemble,
+    offline,
+    connection,
+    canAskServer,
+    viewContext,
+    isShowing,
+    showLocal,
+    receive,
+  ]);
+
+  useEffect(() => {
+    void loadMusicians();
+    return () => {
+      loadGenerationRef.current += 1;
+    };
+  }, [loadMusicians]);
+
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadMusicians);
+
+  useEffect(() => {
+    if (!organizationId || !userId) {
+      return;
+    }
+    let cancelled = false;
+
+    async function loadFilterData(organizationId: string, userId: string) {
+      const copy = await offline
+        .getCachedMusiciansFilterData(organizationId, userId)
+        .catch(() => null);
+      if (cancelled) {
+        return;
+      }
+      if (copy) {
+        setGroups(copy.groups);
+        setParts(copy.parts);
+        setSections(copy.sections);
+      }
+      if (!canAskServer) {
         return;
       }
 
-      if (result.ok) {
-        setMusicians((prev) =>
-          replace ? result.value.items : [...prev, ...result.value.items],
-        );
-        setTotalCount(result.value.totalCount);
-        setHasMore(result.value.hasMore);
+      const [groupsResult, partsResult] = await Promise.all([
+        ensemble.listGroups(organizationId),
+        ensemble.listParts(organizationId),
+      ]);
+      if (cancelled) {
+        return;
       }
-
-      if (replace) {
-        setIsLoading(false);
-      } else {
-        setIsLoadingMore(false);
+      if (partsResult.ok) {
+        setParts(partsResult.value);
       }
-    },
-    [
-      debouncedQuery,
-      ensemble,
-      filterGroupId,
-      filterPartId,
-      filterRole,
-      filterSectionId,
-      offline,
-      org,
-      sortDirection,
-      sortField,
-      userId,
-    ],
-  );
+      if (!groupsResult.ok) {
+        return;
+      }
+      setGroups(groupsResult.value);
 
-  useEffect(() => {
-    if (!org || !userId) {
-      return;
-    }
-
-    let cancelled = false;
-
-    if (!isBrowserOnline()) {
-      void offline.getCachedMusiciansFilterData(org.id, userId).then((filterData) => {
-        if (cancelled || !filterData) {
-          return;
-        }
-
-        setGroups(filterData.groups);
-        setParts(filterData.parts);
-        setSections(filterData.sections);
-      });
-
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    void Promise.all([ensemble.listGroups(org.id), ensemble.listParts(org.id)]).then(
-      async ([groupsResult, partsResult]) => {
-        if (cancelled) {
-          return;
-        }
-
-        const loadedGroups = groupsResult.ok ? groupsResult.value : [];
-        if (groupsResult.ok) {
-          setGroups(loadedGroups);
-        }
-        if (partsResult.ok) {
-          setParts(partsResult.value);
-        }
-
-        const sectionResults = await Promise.all(
-          loadedGroups.map((group) => ensemble.listSections(org.id, group.id)),
-        );
-        if (cancelled) {
-          return;
-        }
-
+      const sectionResults = await Promise.all(
+        groupsResult.value.map((group) => ensemble.listSections(organizationId, group.id)),
+      );
+      if (!cancelled && sectionResults.every((result) => result.ok)) {
         setSections(sectionResults.flatMap((result) => (result.ok ? result.value : [])));
-      },
-    );
+      }
+    }
 
+    void loadFilterData(organizationId, userId);
     return () => {
       cancelled = true;
     };
-  }, [ensemble, offline, org, userId]);
+  }, [canAskServer, ensemble, offline, organizationId, userId]);
+
+  /** A própria pessoa está trocando a lista: o que esperava por "Mostrar" entra junto. */
+  function changeList(change: () => void) {
+    applyPending();
+    setVisibleCount(PAGE_SIZE);
+    change();
+  }
+
+  const showMore = useCallback(() => setVisibleCount((count) => count + PAGE_SIZE), []);
 
   useEffect(() => {
-    if (!org) {
-      return;
-    }
-
-    void loadPage(0, true);
-  }, [loadPage, org]);
-
-  useLayoutEffect(() => {
-    if (isLoading || !keepSearchFocusRef.current) {
-      return;
-    }
-
-    searchInputRef.current?.focus({ preventScroll: true });
-  }, [isLoading, musicians]);
-
-  const loadMore = useCallback(() => {
-    if (isLoading || isLoadingMore || !hasMore) {
-      return;
-    }
-
-    void loadPage(musicians.length, false);
-  }, [hasMore, isLoading, isLoadingMore, loadPage, musicians.length]);
-
-  useEffect(() => {
-    if (!hasMore || isLoading || isLoadingMore) {
-      return;
-    }
-
     const sentinel = sentinelRef.current;
     const scrollRoot = scrollRef.current;
-    if (!sentinel || !scrollRoot) {
+    if (!hasMore || !sentinel || !scrollRoot) {
       return;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          loadMore();
+          showMore();
         }
       },
       { root: scrollRoot, rootMargin: '200px' },
@@ -313,11 +302,13 @@ export function MusiciansPage() {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, loadMore, musicians.length]);
+  }, [hasMore, showMore, visibleCount]);
 
   function applySortOption(option: SortOption) {
-    setSortField(option.field);
-    setSortDirection(option.direction);
+    changeList(() => {
+      setSortField(option.field);
+      setSortDirection(option.direction);
+    });
     setOptionsModalOpen(false);
   }
 
@@ -377,19 +368,16 @@ export function MusiciansPage() {
     return <div className="text-muted">Acesso restrito a administradores.</div>;
   }
 
-  const isSearching = normalizeSearchText(debouncedQuery).length > 0;
-  const hasSearchInput = normalizeSearchText(searchQuery).length > 0;
+  const isSearching = normalizeSearchText(searchQuery).length > 0;
   const extraFiltersActive = Boolean(
     filterGroupId || filterSectionId || filterPartId || filterRole,
   );
   const isFiltering = isSearching || extraFiltersActive;
-  const showSearchToolbar = totalCount > 0 || isFiltering || hasSearchInput;
-  const isInitialListLoad = isLoading && musicians.length === 0;
+  const showSearchToolbar = allMusicians.length > 0 || isFiltering;
   const groupNameById = new Map(groups.map((group) => [group.id, group.name]));
   const visibleSections = filterGroupId
     ? sections.filter((section) => section.groupId === filterGroupId)
     : sections;
-  const showEmptyState = !isLoading && musicians.length === 0;
   const emptyMessage = isFiltering
     ? 'Nenhum músico encontrado.'
     : 'Nenhum músico na organização.';
@@ -416,7 +404,7 @@ export function MusiciansPage() {
               </p>
             )}
           </div>
-          {isAdmin && online && (
+          {isAdmin && !isOfflineReadOnly && (
             <button
               type="button"
               onClick={openCreateModal}
@@ -434,15 +422,11 @@ export function MusiciansPage() {
               <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
                 <span className="sr-only">Buscar músicos</span>
                 <input
-                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  onFocus={() => {
-                    keepSearchFocusRef.current = true;
-                  }}
-                  onBlur={() => {
-                    keepSearchFocusRef.current = false;
+                  onChange={(event) => {
+                    const query = event.target.value;
+                    changeList(() => setSearchQuery(query));
                   }}
                   placeholder="Buscar por nome ou telefone…"
                   className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary"
@@ -483,7 +467,7 @@ export function MusiciansPage() {
                     value={filterGroupId}
                     onChange={(event) => {
                       const nextGroupId = event.target.value;
-                      setFilterGroupId(nextGroupId);
+                      changeList(() => setFilterGroupId(nextGroupId));
                       const selectedSection = sections.find((section) => section.id === filterSectionId);
                       if (
                         nextGroupId &&
@@ -508,7 +492,10 @@ export function MusiciansPage() {
                   <select
                     aria-label="Naipe"
                     value={filterSectionId}
-                    onChange={(event) => setFilterSectionId(event.target.value)}
+                    onChange={(event) => {
+                      const sectionId = event.target.value;
+                      changeList(() => setFilterSectionId(sectionId));
+                    }}
                     className={filterSelectClass}
                   >
                     <option value="">Todos os naipes</option>
@@ -526,7 +513,7 @@ export function MusiciansPage() {
                   <PartSelect
                     aria-label="Parte"
                     value={filterPartId}
-                    onChange={setFilterPartId}
+                    onChange={(partId) => changeList(() => setFilterPartId(partId))}
                     options={parts}
                     emptyLabel="Todas as partes"
                     className={filterSelectClass}
@@ -537,9 +524,10 @@ export function MusiciansPage() {
                   <select
                     aria-label="Papel"
                     value={filterRole}
-                    onChange={(event) =>
-                      setFilterRole(event.target.value as EnsembleRole | '')
-                    }
+                    onChange={(event) => {
+                      const role = event.target.value as EnsembleRole | '';
+                      changeList(() => setFilterRole(role));
+                    }}
                     className={filterSelectClass}
                   >
                     <option value="">Todos os papéis</option>
@@ -556,24 +544,30 @@ export function MusiciansPage() {
         ) : undefined
       }
     >
-      {isInitialListLoad ? (
+      <UpdateNotice
+        message={hasPending ? 'Músicos atualizados' : null}
+        actionLabel="Mostrar"
+        onAction={applyPending}
+      />
+      {isLoading ? (
         <MusicianListRowsSkeleton />
-      ) : showEmptyState ? (
+      ) : !shownMusicians ? (
+        <p className="text-sm text-muted">{loadError}</p>
+      ) : musicians.length === 0 ? (
         <p className="text-sm text-muted">{emptyMessage}</p>
-      ) : isLoading && musicians.length === 0 ? (
-        <p className="text-sm text-muted">Buscando…</p>
       ) : (
         <>
-          <ul
-            className={`flex flex-col gap-2 ${isLoading ? 'pointer-events-none opacity-60' : ''}`}
-            aria-busy={isLoading}
-          >
+          <ul className="flex flex-col gap-2">
             {musicians.map((musician) => {
               const whatsappUrl = musicianWhatsAppUrl(musician.phone);
 
               return (
                 <li key={musician.id}>
-                  <div className="flex items-center rounded-xl border border-border bg-surface transition-colors hover:bg-bg">
+                  <div
+                    className={`flex items-center rounded-xl border border-border bg-surface transition-colors hover:bg-bg ${
+                      highlightedKeys.has(musician.id) ? 'update-highlight' : ''
+                    }`}
+                  >
                     <Link
                       to={`/${orgSlug}/musicos/${musician.id}`}
                       className="min-w-0 flex-1 px-4 py-3"
@@ -583,7 +577,7 @@ export function MusiciansPage() {
                         <ul className="mt-0.5 space-y-0.5 text-sm text-muted">
                           {musician.assignments.map((assignment) => (
                             <li
-                              key={`${musician.id}-${assignment.groupId}-${assignment.partName ?? assignment.sectionName ?? assignment.ensembleRole}`}
+                              key={assignment.id}
                             >
                               {formatAssignmentSummaryLabel(assignment)}
                             </li>
@@ -618,8 +612,6 @@ export function MusiciansPage() {
           </ul>
 
           <div ref={sentinelRef} className="h-1" aria-hidden />
-
-          {isLoadingMore && <MusicianListLoadMoreSkeleton />}
         </>
       )}
     </ListPageLayout>

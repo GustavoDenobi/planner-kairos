@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import type { CachedGroupDetail } from '@/application/offline';
 import type { GroupInviteListItem } from '@/domain/identity';
 import { isGroupInviteExhausted } from '@/domain/identity';
 import {
@@ -21,6 +21,7 @@ import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { InviteLinkCopy } from '@/ui/components/InviteLinkCopy';
 import { usePublicUrl } from '@/ui/utils/public-url';
+import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { Modal } from '@kairos/ui/Modal';
 import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
 import { Tabs } from '@kairos/ui/Tabs';
@@ -30,8 +31,27 @@ import { ENSEMBLE_ROLE_OPTIONS, ensembleRoleLabel } from '@/ui/features/ensemble
 import { GROUP_KIND_OPTIONS } from '@/ui/features/ensemble/group-labels';
 import { GroupHistorySection } from '@/ui/features/ensemble/GroupHistorySection';
 import { GroupFileAccessSettingsForm } from '@/ui/features/repertoire/PieceAccessSettingsFields';
-import type { PieceFileAccessScope } from '@/domain/repertoire';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import {
+  describeGroupDetail,
+  ENSEMBLE_FIELDS_KEY,
+  ENSEMBLE_HEADER_KEY,
+  GROUP_FIELD_LABELS,
+  GROUP_FORM_CARDS,
+  toGroupForm,
+  type GroupForm,
+  type GroupFormCard,
+} from '@/ui/features/ensemble/ensemble-view';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import {
+  commitFormDraft,
+  isFormDirty,
+  mergeFormDraft,
+  newFormDraft,
+  type FormDraft,
+} from '@/ui/features/pwa/form-draft';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
 import { pageContentClass } from '@kairos/ui/ListPageLayout';
 import { PartSelect } from '@kairos/ui/PartSelect';
 import { PartFilterInput } from '@kairos/ui/PartFilterInput';
@@ -108,25 +128,88 @@ function musicianWhatsAppUrl(phone: string | null): string | null {
   }
   return `https://wa.me/55${digits}`;
 }
+
+const NO_SECTIONS: SectionListItem[] = [];
+const NO_PART_IDS: string[] = [];
+const OFFLINE_SAVE_MESSAGE =
+  'Sem conexão. O que você digitou continua aqui: salve quando a conexão voltar.';
+const NO_ASSIGNMENTS: GroupAssignmentListItem[] = [];
+
 export function GroupDetailPage() {
   const { orgSlug, groupId } = useParams();
   const ensemble = useEnsemble();
   const identity = useIdentity();
   const publicUrl = usePublicUrl();
   const offline = useOffline();
-  const { userId } = useAuth();
-  const online = useOnlineStatus();
+  const { userId, isOfflineSession } = useAuth();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
+  // As abas que só existem no servidor não somem (nem perdem o que foi digitado) se a conexão cair.
+  const [hasBeenOnline, setHasBeenOnline] = useState(canAskServer);
+  if (canAskServer && !hasBeenOnline) {
+    setHasBeenOnline(true);
+  }
   const navigate = useNavigate();
   const { organizations } = useOrg();
   const org = organizations.find((o) => o.slug === orgSlug);
-  const [group, setGroup] = useState<Group | null>(null);
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<GroupKind>('ensemble');
-  const [notes, setNotes] = useState('');
-  const [invites, setInvites] = useState<GroupInviteListItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const organizationId = org?.id;
+  const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
+
+  const viewContext = JSON.stringify([organizationId, userId, groupId]);
+  const {
+    shown,
+    hasPending,
+    highlightedKeys,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+    applyPending,
+  } = useLocalFirst<CachedGroupDetail>(describeGroupDetail);
+  const detail = shown?.context === viewContext ? shown.value : null;
+  const group = detail?.group ?? null;
+  const sections = detail?.sections ?? NO_SECTIONS;
+  const assignments = detail?.assignments ?? NO_ASSIGNMENTS;
+  const assignmentSectionPartIds = useMemo(
+    () => new Map(Object.entries(detail?.sectionPartIds ?? {})),
+    [detail?.sectionPartIds],
+  );
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+  /** Contexto do grupo que o servidor diz não existir mais. */
+  const [removedContext, setRemovedContext] = useState<string | null>(null);
+  const isRemoved = removedContext === viewContext;
+  const [loadError, setLoadError] = useState<{ context: string; message: string } | null>(null);
+  const loadErrorMessage = loadError?.context === viewContext ? loadError.message : null;
+  const isLoading = !detail && !loadErrorMessage;
   useLoadingBar('group-detail', isLoading);
-  const [isSaving, setIsSaving] = useState(false);
+
+  const [editor, setEditor] = useState<{ group: Group; draft: FormDraft<GroupForm> } | null>(null);
+  if (group && editor?.group !== group) {
+    // Dados novos entram só nos campos que a pessoa não alterou.
+    const form = toGroupForm(group);
+    setEditor({
+      group,
+      draft:
+        editor?.group.id === group.id
+          ? mergeFormDraft(editor.draft, form).draft
+          : newFormDraft(form),
+    });
+  }
+  const [savingCard, setSavingCard] = useState<GroupFormCard | null>(null);
+  /** Campos que outra pessoa também mudou, à espera de confirmação. */
+  const [saveConflict, setSaveConflict] = useState<{
+    card: GroupFormCard;
+    latest: GroupForm;
+    fields: string[];
+  } | null>(null);
+  /** `null` enquanto o servidor não respondeu: convites não ficam no aparelho. */
+  const [loadedInvites, setLoadedInvites] = useState<{
+    context: string;
+    invites: GroupInviteListItem[] | 'error';
+  } | null>(null);
+  const invites = loadedInvites?.context === viewContext ? loadedInvites.invites : null;
   const [isArchiving, setIsArchiving] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -141,7 +224,6 @@ export function GroupDetailPage() {
   const [expandedInviteIds, setExpandedInviteIds] = useState<Record<string, boolean>>({});
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [updatingInviteId, setUpdatingInviteId] = useState<string | null>(null);
-  const [sections, setSections] = useState<SectionListItem[]>([]);
   const [orgParts, setOrgParts] = useState<PartWithDivisions[]>([]);
   const [sectionPartIds, setSectionPartIds] = useState<string[]>([]);
   const [sectionPartQuery, setSectionPartQuery] = useState('');
@@ -152,10 +234,6 @@ export function GroupDetailPage() {
   const [isSavingSection, setIsSavingSection] = useState(false);
   const [isDeletingSection, setIsDeletingSection] = useState(false);
   const [isReorderingSections, setIsReorderingSections] = useState(false);
-  const [assignments, setAssignments] = useState<GroupAssignmentListItem[]>([]);
-  const [assignmentSectionPartIds, setAssignmentSectionPartIds] = useState<Map<string, string[]>>(
-    new Map(),
-  );
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<GroupAssignmentListItem | null>(null);
   const [assignmentForm, setAssignmentForm] = useState<AssignmentFormState>(emptyAssignmentForm);
@@ -170,120 +248,185 @@ export function GroupDetailPage() {
   const [addMusicianForm, setAddMusicianForm] = useState<AssignmentFormState>(emptyAssignmentForm);
   const [addMusicianError, setAddMusicianError] = useState<string | null>(null);
   const [isAddingMusician, setIsAddingMusician] = useState(false);
-  const [fileAccessScope, setFileAccessScope] = useState<PieceFileAccessScope>('own_parts');
-  const [allowFileDownload, setAllowFileDownload] = useState(true);
-  const [audioAccessScope, setAudioAccessScope] = useState<PieceFileAccessScope>('own_parts');
-  const [audioAllowDownload, setAudioAllowDownload] = useState(true);
-  const [allowPieceAccessOverride, setAllowPieceAccessOverride] = useState(true);
-  const [isSavingFileAccess, setIsSavingFileAccess] = useState(false);
   const [fileAccessError, setFileAccessError] = useState<string | null>(null);
-  const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
-  const isOfflineReadOnly = !online;
-  const canEdit = isAdmin && !isOfflineReadOnly;
+  const canEdit = isAdmin && connection !== 'offline';
+  // Com algo digitado, o formulário continua na tela mesmo se a conexão cair.
+  const canEditCard = (card: GroupFormCard) =>
+    canEdit ||
+    (isAdmin && editor !== null && isFormDirty(editor.draft, GROUP_FORM_CARDS[card]));
   const isArchived = group?.archivedAt !== null && group?.archivedAt !== undefined;
 
-  useEffect(() => {
-    if (!org || !groupId || !userId) {
-      return;
-    }
+  /** `quiet`: recarga depois de uma mudança do próprio usuário, sem aviso. */
+  const loadGroup = useCallback(
+    async (options: { quiet?: boolean } = {}) => {
+      if (!organizationId || !groupId || !userId || !isAdmin) {
+        return;
+      }
+      const generation = ++loadGenerationRef.current;
+      const isCurrent = () => generation === loadGenerationRef.current;
 
-    setIsLoading(true);
-
-    if (!isBrowserOnline()) {
-      void Promise.all([
-        offline.getCachedGroup(org.id, userId, groupId),
-        offline.listCachedSectionsForGroup(org.id, userId, groupId),
-        offline.getCachedMusiciansFilterData(org.id, userId),
-        offline.listCachedAssignmentsForGroup(org.id, userId, groupId),
-        offline.getCachedSectionPartIdsByGroup(org.id, userId, groupId),
-      ]).then(([cachedGroup, cachedSections, filterData, cachedAssignments, partIdsMap]) => {
-        if (cachedGroup) {
-          setGroup(cachedGroup);
-          setName(cachedGroup.name);
-        setKind(cachedGroup.kind);
-        setNotes(cachedGroup.notes ?? '');
-        setFileAccessScope(cachedGroup.fileAccessScope);
-        setAllowFileDownload(cachedGroup.allowFileDownload);
-        setAudioAccessScope(cachedGroup.audioAccessScope);
-        setAudioAllowDownload(cachedGroup.audioAllowDownload);
-        setAllowPieceAccessOverride(cachedGroup.allowPieceAccessOverride);
-        } else {
-          setGroup(null);
+      // 1. O que está salvo no aparelho, na hora.
+      if (!isShowing(viewContext)) {
+        const copy = await offline
+          .getCachedGroupDetail(organizationId, userId, groupId)
+          .catch(() => null);
+        if (!isCurrent()) {
+          return;
         }
-        setSections(cachedSections);
-        setOrgParts(filterData?.parts ?? []);
-        setAssignments(cachedAssignments);
-        setAssignmentSectionPartIds(partIdsMap);
-        setInvites([]);
-        setIsLoading(false);
-      });
+        if (copy) {
+          setLoadError(null);
+          showLocal(viewContext, copy);
+        } else {
+          setLoadError(
+            connection === 'offline'
+              ? { context: viewContext, message: 'Grupo não disponível offline.' }
+              : null,
+          );
+        }
+      }
+
+      // 2. O servidor, quando ele responder.
+      if (!canAskServer) {
+        return;
+      }
+      lastServerLoadRef.current = Date.now();
+      const [groupResult, sectionsResult, partIdsResult, assignmentsResult] = await Promise.all([
+        ensemble.getGroup(organizationId, groupId),
+        ensemble.listSections(organizationId, groupId),
+        ensemble.listSectionPartIdsByGroup(organizationId, groupId),
+        ensemble.listAssignmentsForGroup(organizationId, groupId),
+      ]);
+      if (!isCurrent()) {
+        return;
+      }
+      if (!groupResult.ok && groupResult.error === 'not_found') {
+        void offline.saveGroupToCopy(organizationId, userId, groupId, null).catch(() => {});
+        if (isShowing(viewContext)) {
+          setRemovedContext(viewContext);
+        } else {
+          setLoadError({ context: viewContext, message: 'Grupo não encontrado.' });
+        }
+        return;
+      }
+      if (!groupResult.ok || !sectionsResult.ok || !partIdsResult.ok || !assignmentsResult.ok) {
+        if (!isShowing(viewContext)) {
+          setLoadError({
+            context: viewContext,
+            message: 'Não foi possível carregar o grupo. Verifique a conexão e tente novamente.',
+          });
+        }
+        return;
+      }
+
+      const next: CachedGroupDetail = {
+        group: groupResult.value,
+        sections: sectionsResult.value,
+        sectionPartIds: Object.fromEntries(partIdsResult.value),
+        assignments: assignmentsResult.value,
+      };
+      setLoadError(null);
+      setRemovedContext(null);
+      void offline.saveGroupToCopy(organizationId, userId, groupId, next).catch(() => {});
+      const outcome = receive(viewContext, next, options);
+      if (outcome.result === 'same') {
+        // As partes de cada naipe não aparecem na tela, mas os formulários usam.
+        receive(viewContext, next, { quiet: true });
+      }
+    },
+    [
+      organizationId,
+      groupId,
+      userId,
+      isAdmin,
+      ensemble,
+      offline,
+      connection,
+      canAskServer,
+      viewContext,
+      isShowing,
+      showLocal,
+      receive,
+    ],
+  );
+
+  useEffect(() => {
+    void loadGroup();
+    return () => {
+      loadGenerationRef.current += 1;
+    };
+  }, [loadGroup]);
+
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadGroup);
+
+  const loadInvites = useCallback(async () => {
+    if (!organizationId || !groupId || !isAdmin || !canAskServer) {
       return;
     }
+    const result = await identity.listGroupInvites(organizationId).catch(() => null);
+    setLoadedInvites((current) =>
+      result?.ok
+        ? {
+            context: viewContext,
+            invites: result.value.filter((invite) => invite.groupId === groupId),
+          }
+        : current?.context === viewContext && current.invites !== 'error'
+          ? current
+          : { context: viewContext, invites: 'error' },
+    );
+  }, [organizationId, groupId, isAdmin, canAskServer, identity, viewContext]);
 
-    ensemble.getGroup(org.id, groupId).then((result) => {
-      if (result.ok) {
-        setGroup(result.value);
-        setName(result.value.name);
-        setKind(result.value.kind);
-        setNotes(result.value.notes ?? '');
-        setFileAccessScope(result.value.fileAccessScope);
-        setAllowFileDownload(result.value.allowFileDownload);
-        setAudioAccessScope(result.value.audioAccessScope);
-        setAudioAllowDownload(result.value.audioAllowDownload);
-        setAllowPieceAccessOverride(result.value.allowPieceAccessOverride);
-      }
-      setIsLoading(false);
-    });
-    identity.listGroupInvites(org.id).then((result) => {
-      if (result.ok) {
-        setInvites(result.value.filter((i) => i.groupId === groupId));
-      }
-    });
-    ensemble.listSections(org.id, groupId).then((result) => {
-      if (result.ok) {
-        setSections(result.value);
-      }
-    });
-    ensemble.listParts(org.id).then((result) => {
-      if (result.ok) {
-        setOrgParts(result.value);
-      }
-    });
-    ensemble.listAssignmentsForGroup(org.id, groupId).then((result) => {
-      if (result.ok) {
-        setAssignments(result.value);
-      }
-    });
-    ensemble.listSectionPartIdsByGroup(org.id, groupId).then((result) => {
-      if (result.ok) {
-        setAssignmentSectionPartIds(result.value);
-      }
-    });
-  }, [ensemble, identity, offline, org, groupId, userId]);
-  async function refreshInvites() {
-    const listResult = await identity.listGroupInvites(org!.id);
-    if (listResult.ok) {
-      setInvites(listResult.value.filter((i) => i.groupId === group!.id));
+  useEffect(() => {
+    void loadInvites();
+  }, [loadInvites]);
+
+  useEffect(() => {
+    if (!organizationId || !userId) {
+      return;
     }
-  }
-  async function refreshSections() {
-    const [sectionsResult, partIdsResult] = await Promise.all([
-      ensemble.listSections(org!.id, group!.id),
-      ensemble.listSectionPartIdsByGroup(org!.id, group!.id),
-    ]);
-    if (sectionsResult.ok) {
-      setSections(sectionsResult.value);
+    let cancelled = false;
+
+    async function loadParts(organizationId: string, userId: string) {
+      const copy = await offline
+        .getCachedMusiciansFilterData(organizationId, userId)
+        .catch(() => null);
+      if (cancelled) {
+        return;
+      }
+      if (copy) {
+        setOrgParts(copy.parts);
+      }
+      if (canAskServer) {
+        const result = await ensemble.listParts(organizationId);
+        if (result.ok && !cancelled) {
+          setOrgParts(result.value);
+        }
+      }
     }
-    if (partIdsResult.ok) {
-      setAssignmentSectionPartIds(partIdsResult.value);
+
+    void loadParts(organizationId, userId);
+    return () => {
+      cancelled = true;
+    };
+  }, [canAskServer, ensemble, offline, organizationId, userId]);
+
+  /** Mudança feita aqui: entra na hora, e respostas pedidas antes dela não valem mais. */
+  function showOwnChange(changes: Partial<CachedGroupDetail>): Promise<void> {
+    const latest = getLatest() ?? detail;
+    if (!latest || !organizationId || !userId) {
+      return Promise.resolve();
     }
+    loadGenerationRef.current += 1;
+    const next = { ...latest, ...changes };
+    receive(viewContext, next, { quiet: true });
+    return offline
+      .saveGroupToCopy(organizationId, userId, next.group.id, next)
+      .catch(() => {});
   }
 
-  async function refreshAssignments() {
-    const result = await ensemble.listAssignmentsForGroup(org!.id, group!.id);
-    if (result.ok) {
-      setAssignments(result.value);
-    }
+  /** A pessoa acabou de mudar algo aqui: a tela e a cópia do aparelho acompanham, sem aviso. */
+  async function refreshAfterOwnChange() {
+    await loadGroup({ quiet: true });
+    void offline.cacheMusiciansForOffline(org!.id, userId ?? '').catch(() => {});
   }
 
   function openAddMusicianModal() {
@@ -349,7 +492,7 @@ export function GroupDetailPage() {
     }
 
     setAddMusicianModalOpen(false);
-    await refreshAssignments();
+    await refreshAfterOwnChange();
   }
 
   const visibleSectionParts = filterPartsByName(orgParts, sectionPartQuery);
@@ -372,13 +515,14 @@ export function GroupDetailPage() {
     setSectionName(section.name);
     setSectionPartQuery('');
     setSectionError(null);
+    const known = assignmentSectionPartIds.get(section.id) ?? NO_PART_IDS;
+    setSectionPartIds(known);
     setSectionModalOpen(true);
 
     const result = await ensemble.listSectionPartIds(org!.id, section.id);
     if (result.ok) {
-      setSectionPartIds(result.value);
-    } else {
-      setSectionPartIds([]);
+      // Só se a pessoa ainda não marcou nada nem abriu outro naipe.
+      setSectionPartIds((current) => (current === known ? result.value : current));
     }
   }
 
@@ -420,7 +564,7 @@ export function GroupDetailPage() {
 
     setSectionModalOpen(false);
     resetSectionForm();
-    await refreshSections();
+    await refreshAfterOwnChange();
   }
 
   async function handleDeleteSection() {
@@ -442,11 +586,11 @@ export function GroupDetailPage() {
 
     setSectionModalOpen(false);
     resetSectionForm();
-    await refreshSections();
+    await refreshAfterOwnChange();
   }
   async function handleReorderSections(reordered: SectionListItem[]) {
     const previous = sections;
-    setSections(reordered);
+    void showOwnChange({ sections: reordered });
     setSectionError(null);
     setIsReorderingSections(true);
 
@@ -459,7 +603,7 @@ export function GroupDetailPage() {
     setIsReorderingSections(false);
 
     if (!result.ok) {
-      setSections(previous);
+      void showOwnChange({ sections: previous });
       setSectionError('Não foi possível reordenar os naipes.');
     }
   }
@@ -520,7 +664,7 @@ export function GroupDetailPage() {
 
     setAssignmentModalOpen(false);
     setEditingAssignment(null);
-    await Promise.all([refreshAssignments(), refreshSections()]);
+    await refreshAfterOwnChange();
   }
 
   async function handleRemoveAssignment() {
@@ -542,7 +686,7 @@ export function GroupDetailPage() {
 
     setAssignmentModalOpen(false);
     setEditingAssignment(null);
-    await Promise.all([refreshAssignments(), refreshSections()]);
+    await refreshAfterOwnChange();
   }
 
   if (!org || !groupId) {
@@ -554,10 +698,10 @@ export function GroupDetailPage() {
   if (isLoading) {
     return <div className="text-muted">Carregando…</div>;
   }
-  if (!group) {
+  if (!group || !editor) {
     return (
       <div>
-        <p className="text-muted">Grupo não encontrado.</p>
+        <p className="text-muted">{loadErrorMessage}</p>
         <BackLink
           fallbackTo={`/${orgSlug}/grupos`}
           className="mt-2 text-sm text-primary hover:underline"
@@ -567,38 +711,111 @@ export function GroupDetailPage() {
       </div>
     );
   }
-  async function handleSave() {
-    setError(null);
-    setIsSaving(true);
-    const result = await ensemble.updateGroup(org!.id, group!.id, {
-      name,
-      kind,
-      notes: notes || null,
-    });
-    setIsSaving(false);
-    if (!result.ok) {
-      setError('Não foi possível salvar as alterações. Verifique os campos e tente novamente.');
-      return;
-    }
-    setGroup(result.value);
+  function changeForm(changes: Partial<GroupForm>) {
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          draft: { ...current.draft, form: { ...current.draft.form, ...changes } },
+        },
+    );
   }
 
-  async function handleSaveFileAccess() {
-    setFileAccessError(null);
-    setIsSavingFileAccess(true);
-    const result = await ensemble.updateGroupFileAccessSettings(org!.id, group!.id, {
-      fileAccessScope,
-      allowFileDownload,
-      audioAccessScope,
-      audioAllowDownload,
-      allowPieceAccessOverride,
-    });
-    setIsSavingFileAccess(false);
-    if (!result.ok) {
-      setFileAccessError('Não foi possível salvar as configurações de acesso.');
+  function showSaveError(card: GroupFormCard, message: string) {
+    (card === 'details' ? setError : setFileAccessError)(message);
+  }
+
+  /** Confere o grupo no servidor antes de salvar por cima do que outra pessoa mudou. */
+  async function requestSave(card: GroupFormCard) {
+    if (!editor || savingCard) {
       return;
     }
-    setGroup(result.value);
+    setError(null);
+    setFileAccessError(null);
+    if (connection === 'offline') {
+      showSaveError(card, OFFLINE_SAVE_MESSAGE);
+      return;
+    }
+    setSavingCard(card);
+    const result = await ensemble.getGroup(org!.id, group!.id);
+    if (!result.ok) {
+      setSavingCard(null);
+      if (result.error === 'not_found') {
+        setRemovedContext(viewContext);
+        showSaveError(card, 'Este grupo foi removido.');
+      } else {
+        showSaveError(card, 'Não foi possível salvar. Verifique a conexão e tente novamente.');
+      }
+      return;
+    }
+
+    const latest = toGroupForm(result.value);
+    const merged = mergeFormDraft(editor.draft, latest);
+    // O que foi digitado durante a conferência continua no formulário.
+    setEditor(
+      (current) =>
+        current && { ...current, draft: mergeFormDraft(current.draft, latest).draft },
+    );
+    const cardFields: readonly (keyof GroupForm)[] = GROUP_FORM_CARDS[card];
+    const conflicts = merged.conflicts.filter((field) => cardFields.includes(field));
+    if (conflicts.length > 0) {
+      setSavingCard(null);
+      setSaveConflict({ card, latest, fields: conflicts.map((field) => GROUP_FIELD_LABELS[field]) });
+      return;
+    }
+    await saveCard(card, merged.draft.form);
+  }
+
+  function confirmSaveConflict() {
+    if (!editor || !saveConflict) {
+      return;
+    }
+    const { card } = saveConflict;
+    setSaveConflict(null);
+    void saveCard(card, editor.draft.form);
+  }
+
+  async function saveCard(card: GroupFormCard, submitted: GroupForm) {
+    setSavingCard(card);
+    const result =
+      card === 'details'
+        ? await ensemble.updateGroup(org!.id, group!.id, {
+            name: submitted.name,
+            kind: submitted.kind,
+            notes: submitted.notes || null,
+          })
+        : await ensemble.updateGroupFileAccessSettings(org!.id, group!.id, {
+            fileAccessScope: submitted.fileAccessScope,
+            allowFileDownload: submitted.allowFileDownload,
+            audioAccessScope: submitted.audioAccessScope,
+            audioAllowDownload: submitted.audioAllowDownload,
+            allowPieceAccessOverride: submitted.allowPieceAccessOverride,
+          });
+    setSavingCard(null);
+    if (!result.ok) {
+      showSaveError(
+        card,
+        card === 'details'
+          ? 'Não foi possível salvar as alterações. Verifique os campos e tente novamente.'
+          : 'Não foi possível salvar as configurações de acesso.',
+      );
+      return;
+    }
+    const saved = result.value;
+    // O outro cartão continua com o que ainda não foi salvo nele.
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          draft: commitFormDraft(
+            current.draft,
+            GROUP_FORM_CARDS[card],
+            submitted,
+            toGroupForm(saved),
+          ),
+        },
+    );
+    void showOwnChange({ group: saved });
   }
 
   function openArchiveModal() {
@@ -622,6 +839,7 @@ export function GroupDetailPage() {
       return;
     }
     setArchiveOpen(false);
+    await showOwnChange({ group: result.value });
     navigate(`/${orgSlug}/grupos`);
   }
   async function handleRestore() {
@@ -633,7 +851,7 @@ export function GroupDetailPage() {
       setArchiveError('Não foi possível restaurar o grupo.');
       return;
     }
-    setGroup(result.value);
+    void showOwnChange({ group: result.value });
     setArchiveError(null);
   }
   function inviteErrorMessage(code: string) {
@@ -711,7 +929,7 @@ export function GroupDetailPage() {
     }
     setCreateInviteModalOpen(false);
     resetCreateInviteForm();
-    await refreshInvites();
+    await loadInvites();
   }
   async function handleRevoke(inviteId: string) {
     const result = await identity.revokeGroupInvite(inviteId);
@@ -719,7 +937,7 @@ export function GroupDetailPage() {
       setInviteError('Não foi possível revogar o convite.');
       return;
     }
-    await refreshInvites();
+    await loadInvites();
   }
   async function handleExpiresChange(inviteId: string, value: string) {
     if (!value) {
@@ -733,7 +951,7 @@ export function GroupDetailPage() {
       setInviteError(inviteErrorMessage(result.error));
       return;
     }
-    await refreshInvites();
+    await loadInvites();
   }
   async function handleMaxUsesChange(
     inviteId: string,
@@ -768,7 +986,7 @@ export function GroupDetailPage() {
       setInviteError(inviteErrorMessage(result.error));
       return;
     }
-    await refreshInvites();
+    await loadInvites();
   }
 
   function toggleInviteMusicians(inviteId: string) {
@@ -801,15 +1019,33 @@ export function GroupDetailPage() {
       ? orgParts.filter((part) => addMusicianPartIds.includes(part.id))
       : orgParts;
 
+  const { form } = editor.draft;
+  const noticeMessage = isRemoved
+    ? 'Este grupo foi removido'
+    : hasPending
+      ? 'Grupo atualizado'
+      : null;
+  const highlightClass = (key: string) => (highlightedKeys.has(key) ? 'update-highlight' : '');
+  const needsConnection = (
+    <p className="text-sm text-muted">
+      {connection === 'offline' ? 'Esta parte exige conexão com a internet.' : 'Conectando…'}
+    </p>
+  );
+
   return (
     <div className={pageContentClass}>
+      <UpdateNotice
+        message={noticeMessage}
+        actionLabel={isRemoved ? 'Voltar aos grupos' : 'Mostrar'}
+        onAction={isRemoved ? () => navigate(`/${orgSlug}/grupos`) : applyPending}
+      />
       <div className="flex items-center gap-2">
         <BackButton fallbackTo={`/${orgSlug}/grupos`} />
-        <div>
+        <div className={`-ml-1 rounded-xl px-1 ${highlightClass(ENSEMBLE_HEADER_KEY)}`}>
           <h1 className={`text-2xl font-semibold ${isArchived ? 'text-muted' : 'text-text'}`}>
             {group.name}
           </h1>
-          {isOfflineReadOnly && (
+          {connection === 'offline' && (
             <p className="mt-1 text-sm text-muted">Modo offline — somente leitura</p>
           )}
         </div>
@@ -827,23 +1063,25 @@ export function GroupDetailPage() {
               label: 'Geral',
               content: (
                 <>
-                  <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+                  <div
+                    className={`flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 ${highlightClass(ENSEMBLE_FIELDS_KEY)}`}
+                  >
                     <label className="flex flex-col gap-1 text-sm">
                       <span className="font-medium text-text">Nome</span>
                       <input
                         type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.name}
+                        onChange={(e) => changeForm({ name: e.target.value })}
+                        disabled={!canEditCard('details')}
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
                     </label>
                     <label className="flex flex-col gap-1 text-sm">
                       <span className="font-medium text-text">Tipo</span>
                       <select
-                        value={kind}
-                        onChange={(e) => setKind(e.target.value as GroupKind)}
-                        disabled={!canEdit}
+                        value={form.kind}
+                        onChange={(e) => changeForm({ kind: e.target.value as GroupKind })}
+                        disabled={!canEditCard('details')}
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       >
                         {GROUP_KIND_OPTIONS.map((option) => (
@@ -854,22 +1092,22 @@ export function GroupDetailPage() {
                     <label className="flex flex-col gap-1 text-sm">
                       <span className="font-medium text-text">Observações</span>
                       <textarea
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        disabled={!canEdit}
+                        value={form.notes}
+                        onChange={(e) => changeForm({ notes: e.target.value })}
+                        disabled={!canEditCard('details')}
                         rows={3}
                         className="rounded-lg border border-border bg-bg px-3 py-2 text-text outline-none focus:border-primary disabled:opacity-60"
                       />
                     </label>
                     {error && <p className="text-sm text-red-600">{error}</p>}
-                    {canEdit && (
+                    {canEditCard('details') && (
                       <button
                         type="button"
-                        disabled={isSaving}
-                        onClick={handleSave}
+                        disabled={savingCard !== null}
+                        onClick={() => void requestSave('details')}
                         className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
                       >
-                        {isSaving ? 'Salvando…' : 'Salvar'}
+                        {savingCard === 'details' ? 'Salvando…' : 'Salvar'}
                       </button>
                     )}
                   </div>
@@ -878,27 +1116,33 @@ export function GroupDetailPage() {
                       Acesso a arquivos de repertório
                     </h2>
                     <GroupFileAccessSettingsForm
-                      fileAccessScope={fileAccessScope}
-                      allowFileDownload={allowFileDownload}
-                      audioAccessScope={audioAccessScope}
-                      audioAllowDownload={audioAllowDownload}
-                      allowPieceAccessOverride={allowPieceAccessOverride}
-                      onFileAccessScopeChange={setFileAccessScope}
-                      onAllowFileDownloadChange={setAllowFileDownload}
-                      onAudioAccessScopeChange={setAudioAccessScope}
-                      onAudioAllowDownloadChange={setAudioAllowDownload}
-                      onAllowPieceAccessOverrideChange={setAllowPieceAccessOverride}
-                      disabled={!canEdit}
+                      fileAccessScope={form.fileAccessScope}
+                      allowFileDownload={form.allowFileDownload}
+                      audioAccessScope={form.audioAccessScope}
+                      audioAllowDownload={form.audioAllowDownload}
+                      allowPieceAccessOverride={form.allowPieceAccessOverride}
+                      onFileAccessScopeChange={(value) => changeForm({ fileAccessScope: value })}
+                      onAllowFileDownloadChange={(value) =>
+                        changeForm({ allowFileDownload: value })
+                      }
+                      onAudioAccessScopeChange={(value) => changeForm({ audioAccessScope: value })}
+                      onAudioAllowDownloadChange={(value) =>
+                        changeForm({ audioAllowDownload: value })
+                      }
+                      onAllowPieceAccessOverrideChange={(value) =>
+                        changeForm({ allowPieceAccessOverride: value })
+                      }
+                      disabled={!canEditCard('access')}
                     />
                     {fileAccessError && <p className="text-sm text-red-600">{fileAccessError}</p>}
-                    {canEdit && (
+                    {canEditCard('access') && (
                       <button
                         type="button"
-                        disabled={isSavingFileAccess}
-                        onClick={() => void handleSaveFileAccess()}
+                        disabled={savingCard !== null}
+                        onClick={() => void requestSave('access')}
                         className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
                       >
-                        {isSavingFileAccess ? 'Salvando…' : 'Salvar acesso'}
+                        {savingCard === 'access' ? 'Salvando…' : 'Salvar acesso'}
                       </button>
                     )}
                   </div>
@@ -956,7 +1200,7 @@ export function GroupDetailPage() {
                         return (
                         <li
                           key={assignment.id}
-                          className="flex items-center gap-2 rounded-lg border border-border bg-surface py-3 pr-4 pl-4 text-sm"
+                          className={`flex items-center gap-2 rounded-lg border border-border bg-surface py-3 pr-4 pl-4 text-sm ${highlightClass(assignment.id)}`}
                         >
                           <Link
                             to={`/${orgSlug}/musicos/${assignment.musicianId}`}
@@ -1026,7 +1270,7 @@ export function GroupDetailPage() {
                       renderItem={(section, handle) => (
                         <div
                           onClick={rowClick(() => openEditSectionModal(section))}
-                          className={`flex items-center gap-1 rounded-lg border border-border bg-surface py-3 pr-4 pl-1.5 text-sm ${clickableRowClass}`}
+                          className={`flex items-center gap-1 rounded-lg border border-border bg-surface py-3 pr-4 pl-1.5 text-sm ${clickableRowClass} ${highlightClass(section.id)}`}
                         >
                           <SortableDragHandle {...handle} label={`Reordenar ${section.name}`} />
                           <span className="min-w-0 flex-1 font-medium text-text">{section.name}</span>
@@ -1050,7 +1294,7 @@ export function GroupDetailPage() {
                       {sections.map((section) => (
                         <li
                           key={section.id}
-                          className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm"
+                          className={`flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm ${highlightClass(section.id)}`}
                         >
                           <span className="min-w-0 flex-1 font-medium text-text">{section.name}</span>
                           <span className="flex shrink-0 items-center gap-1 text-sm text-muted">
@@ -1070,8 +1314,8 @@ export function GroupDetailPage() {
             {
               id: 'convites',
               label: 'Convites',
-              content: isOfflineReadOnly ? (
-                <p className="text-sm text-muted">Convites não disponíveis offline.</p>
+              content: !hasBeenOnline ? (
+                needsConnection
               ) : (
                 <>
                   {!isArchived && (
@@ -1089,7 +1333,7 @@ export function GroupDetailPage() {
                     <p className="mb-4 text-sm text-red-600">{inviteError}</p>
                   )}
                   <ul className="flex flex-col gap-2">
-                    {invites.map((invite) => {
+                    {(Array.isArray(invites) ? invites : []).map((invite) => {
                       const active = isInviteActive(invite);
                       const editable = isInviteEditable(invite);
                       const revoked = Boolean(invite.revokedAt);
@@ -1210,8 +1454,14 @@ export function GroupDetailPage() {
                         </li>
                       );
                     })}
-                    {invites.length === 0 && (
-                      <p className="text-sm text-muted">Nenhum convite para este grupo.</p>
+                    {(!Array.isArray(invites) || invites.length === 0) && (
+                      <p className="text-sm text-muted">
+                        {invites === null
+                          ? 'Carregando convites…'
+                          : invites === 'error'
+                            ? 'Não foi possível carregar os convites. Verifique a conexão.'
+                            : 'Nenhum convite para este grupo.'}
+                      </p>
                     )}
                   </ul>
                 </>
@@ -1220,18 +1470,35 @@ export function GroupDetailPage() {
             {
               id: 'historico',
               label: 'Histórico',
-              content: (
+              content: hasBeenOnline ? (
                 <GroupHistorySection
                   organizationId={org.id}
                   orgSlug={orgSlug!}
                   assignments={assignments}
-                  isOfflineReadOnly={isOfflineReadOnly}
+                  isOfflineReadOnly={connection === 'offline'}
                 />
+              ) : (
+                needsConnection
               ),
             },
           ]}
         />
       </div>
+      <ConfirmModal
+        open={saveConflict !== null}
+        title="Outra pessoa mudou este grupo"
+        message={
+          <>
+            Você e outra pessoa alteraram:{' '}
+            <strong className="text-text">{saveConflict?.fields.join(', ')}</strong>. Se salvar, vale
+            o que você escolheu. O que só ela mudou será mantido.
+          </>
+        }
+        confirmLabel="Salvar o meu"
+        cancelLabel="Voltar"
+        onConfirm={confirmSaveConflict}
+        onClose={() => setSaveConflict(null)}
+      />
       <Modal
         open={sectionModalOpen}
         onClose={closeSectionModal}

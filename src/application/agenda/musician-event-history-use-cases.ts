@@ -8,7 +8,9 @@ export async function getMusicianEventHistory(
   organizationId: string,
   musicianId: string,
 ) {
-  const assignments = await assignmentRepo.listForMusician(organizationId, musicianId);
+  const assignments = await assignmentRepo
+    .listForMusician(organizationId, musicianId)
+    .catch(() => []);
   const groupIds = [...new Set(assignments.map((assignment) => assignment.groupId))];
   const history = await eventRepo.getMusicianEventHistory(organizationId, musicianId, groupIds);
   return Result.ok(history);

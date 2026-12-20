@@ -6,6 +6,9 @@ export async function listGroups(
   organizationId: string,
   options?: ListGroupsOptions,
 ) {
-  const groups = await groupRepo.listForOrg(organizationId, options);
-  return Result.ok(groups);
+  try {
+    return Result.ok(await groupRepo.listForOrg(organizationId, options));
+  } catch {
+    return Result.fail('load_failed' as const);
+  }
 }

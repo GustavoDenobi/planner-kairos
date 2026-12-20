@@ -2,11 +2,13 @@ import type {
   ListMusiciansOptions,
   MusicianRepository,
 } from '@/application/ports/musician-repository';
-import type { AssignmentRepository } from '@/application/ports/assignment-repository';
 import type { GroupRepository } from '@/application/ports/group-repository';
 import type { PartRepository } from '@/application/ports/part-repository';
 import type { SectionRepository } from '@/application/ports/section-repository';
-import type { OfflineMusicianCache } from '@/application/ports/offline-musician-cache';
+import type {
+  CachedMusiciansSnapshot,
+  OfflineMusicianCache,
+} from '@/application/ports/offline-musician-cache';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import type {
   AssignmentWithDetails,
@@ -17,17 +19,10 @@ import type {
   MusicianListItem,
   SectionListItem,
 } from '@/domain/ensemble';
-import {
-  normalizePhone,
-  toMusicianAssignmentSummary,
-} from '@/domain/ensemble';
+import { normalizePhone } from '@/domain/ensemble';
 import { Result } from '@/domain/shared';
-import {
-  listAssignmentsForGroup,
-  listAssignmentsForMusician,
-} from '@/application/ensemble/assignment-use-cases';
 import { listGroups } from '@/application/ensemble/list-groups';
-import { listMusicians } from '@/application/ensemble/musician-use-cases';
+import { listAllMusicians } from '@/application/ensemble/musician-use-cases';
 import { listParts } from '@/application/ensemble/part-use-cases';
 import { listSections, listSectionPartIdsByGroup } from '@/application/ensemble/section-use-cases';
 import { isBrowserOnline } from './file-cache-use-cases';
@@ -40,7 +35,18 @@ function normalizeSearchText(value: string): string {
     .toLowerCase();
 }
 
-const CACHE_PAGE_SIZE = 100;
+export type CachedMusicianDetail = {
+  musician: Musician;
+  assignments: AssignmentWithDetails[];
+};
+
+export type CachedGroupDetail = {
+  group: Group;
+  sections: SectionListItem[];
+  /** Partes de cada naipe, pelo id do naipe. */
+  sectionPartIds: Record<string, string[]>;
+  assignments: GroupAssignmentListItem[];
+};
 
 export type CachedMusiciansListResult = {
   items: MusicianListItem[];
@@ -130,13 +136,11 @@ function enrichMusicianListItem(
   musician: MusicianListItem,
   assignments: AssignmentWithDetails[],
 ): MusicianListItem {
-  const summaries = assignments.map(toMusicianAssignmentSummary);
-
   return {
     ...musician,
-    assignments: summaries,
-    assignmentCount: summaries.length,
-    groupNames: [...new Set(summaries.map((assignment) => assignment.groupName).filter(Boolean))].sort(),
+    assignments,
+    assignmentCount: assignments.length,
+    groupNames: [...new Set(assignments.map((assignment) => assignment.groupName).filter(Boolean))].sort(),
   };
 }
 
@@ -203,124 +207,272 @@ function sortMusicians(
       sortBy === 'created_at'
         ? a.createdAt.localeCompare(b.createdAt)
         : a.fullName.localeCompare(b.fullName, 'pt-BR');
-    return sortDirection === 'asc' ? comparison : -comparison;
+    return (sortDirection === 'asc' ? comparison : -comparison) || a.id.localeCompare(b.id);
   });
 }
 
-function filterCachedMusicians(
+/** Filtros, busca e ordem da lista de músicos, sem perguntar ao servidor. */
+export function arrangeMusicians(
   musicians: MusicianListItem[],
-  assignmentsByMusician: Record<string, AssignmentWithDetails[]>,
   options: ListMusiciansOptions,
 ): MusicianListItem[] {
-  const filtered = musicians.filter((musician) => {
-    const assignments = assignmentsByMusician[musician.id] ?? [];
-    return (
-      matchesAssignmentFilters(assignments, options) &&
-      matchesSearchQuery(musician, options.query ?? '')
-    );
-  });
-
-  return sortMusicians(filtered, options);
+  return sortMusicians(
+    musicians.filter(
+      (musician) =>
+        matchesAssignmentFilters(musician.assignments, options) &&
+        matchesSearchQuery(musician, options.query ?? ''),
+    ),
+    options,
+  );
 }
 
-async function fetchAllMusicians(
-  musicianRepo: MusicianRepository,
-  organizationId: string,
-): Promise<MusicianListItem[]> {
-  const allMusicians: MusicianListItem[] = [];
-  let offset = 0;
-  let hasMore = true;
-
-  while (hasMore) {
-    const pageResult = await listMusicians(musicianRepo, organizationId, {
-      limit: CACHE_PAGE_SIZE,
-      offset,
-    });
-
-    if (!pageResult.ok) {
-      break;
+/** Músicos e suas atribuições, vistos também por grupo (ordem da tela do grupo). */
+function musicianJson(
+  musicians: MusicianListItem[],
+): Pick<
+  CachedMusiciansSnapshot,
+  'musiciansJson' | 'assignmentsJson' | 'assignmentsByGroupJson'
+> {
+  const assignmentsByGroup: Record<string, GroupAssignmentListItem[]> = {};
+  for (const musician of musicians) {
+    for (const assignment of musician.assignments) {
+      (assignmentsByGroup[assignment.groupId] ??= []).push({
+        ...assignment,
+        musicianName: musician.fullName,
+        musicianPhone: musician.phone,
+      });
     }
-
-    allMusicians.push(...pageResult.value.items);
-    hasMore = pageResult.value.hasMore;
-    offset += CACHE_PAGE_SIZE;
   }
+  for (const assignments of Object.values(assignmentsByGroup)) {
+    assignments.sort((a, b) => a.musicianName.localeCompare(b.musicianName, 'pt-BR'));
+  }
+  return {
+    musiciansJson: JSON.stringify(musicians),
+    assignmentsJson: JSON.stringify(
+      Object.fromEntries(musicians.map((musician) => [musician.id, musician.assignments])),
+    ),
+    assignmentsByGroupJson: JSON.stringify(assignmentsByGroup),
+  };
+}
 
-  return allMusicians;
+/** Gravações uma de cada vez: cada uma parte do que a anterior deixou. */
+let writing: Promise<unknown> = Promise.resolve();
+/** Muda a cada gravação parcial: uma leitura completa iniciada antes dela já nasceu velha. */
+let partialWrites = 0;
+const FULL_READ_ATTEMPTS = 3;
+
+function updateCopy(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  change: (copy: ParsedSnapshot) => Partial<CachedMusiciansSnapshot> | null,
+): Promise<void> {
+  partialWrites += 1;
+  const write = writing.then(async () => {
+    const snapshot = await musicianCache.get(organizationId, userId);
+    const changes = snapshot && change(parseSnapshot(snapshot));
+    if (snapshot && changes) {
+      await musicianCache.put({ ...snapshot, ...changes });
+    }
+  });
+  writing = write.catch(() => undefined);
+  return write;
 }
 
 export async function cacheMusiciansForOffline(
   musicianRepo: MusicianRepository,
-  assignmentRepo: AssignmentRepository,
   groupRepo: GroupRepository,
   partRepo: PartRepository,
   sectionRepo: SectionRepository,
   musicianCache: OfflineMusicianCache,
   organizationId: string,
   userId: string,
+  attemptsLeft = FULL_READ_ATTEMPTS,
 ): Promise<Result<void, string>> {
   if (!isBrowserOnline()) {
     return Result.fail('offline');
   }
 
-  const [allMusicians, groupsResult, partsResult] = await Promise.all([
-    fetchAllMusicians(musicianRepo, organizationId),
+  const writesBefore = partialWrites;
+  const [musicians, groups, parts] = await Promise.all([
+    listAllMusicians(musicianRepo, organizationId),
     listGroups(groupRepo, organizationId, { includeArchived: true }),
     listParts(partRepo, organizationId),
   ]);
-
-  if (!groupsResult.ok || !partsResult.ok) {
-    return Result.fail('metadata_failed');
+  if (!musicians.ok || !groups.ok || !parts.ok) {
+    return Result.fail('load_failed');
   }
 
-  const groups = groupsResult.value;
-  const sectionResults = await Promise.all(
-    groups.map((group) => listSections(sectionRepo, organizationId, group.id)),
-  );
-  const sections = sectionResults.flatMap((result) => (result.ok ? result.value : []));
-
-  const assignmentsByMusician: Record<string, AssignmentWithDetails[]> = {};
-  await Promise.all(
-    allMusicians.map(async (musician) => {
-      const result = await listAssignmentsForMusician(
-        assignmentRepo,
-        organizationId,
-        musician.id,
-      );
-      assignmentsByMusician[musician.id] = result.ok ? result.value : [];
-    }),
-  );
-
-  const assignmentsByGroup: Record<string, GroupAssignmentListItem[]> = {};
-  const sectionPartIdsByGroup: Record<string, Record<string, string[]>> = {};
-
-  await Promise.all(
-    groups.map(async (group) => {
-      const [assignmentsResult, partIdsResult] = await Promise.all([
-        listAssignmentsForGroup(assignmentRepo, organizationId, group.id),
+  const perGroup = await Promise.all(
+    groups.value.map(async (group) => {
+      const [sections, partIds] = await Promise.all([
+        listSections(sectionRepo, organizationId, group.id),
         listSectionPartIdsByGroup(sectionRepo, organizationId, group.id),
       ]);
-      assignmentsByGroup[group.id] = assignmentsResult.ok ? assignmentsResult.value : [];
-      sectionPartIdsByGroup[group.id] = partIdsResult.ok
-        ? Object.fromEntries(partIdsResult.value)
-        : {};
+      return sections.ok && partIds.ok
+        ? {
+            groupId: group.id,
+            sections: sections.value,
+            partIds: Object.fromEntries(partIds.value),
+          }
+        : null;
     }),
   );
+  // Uma parte que falhou deixaria a cópia com buracos: a anterior, completa, vale mais.
+  const complete = perGroup.filter((entry) => entry !== null);
+  if (complete.length < perGroup.length) {
+    return Result.fail('load_failed');
+  }
 
-  await musicianCache.put({
+  const write = writing.then(async () => {
+    if (writesBefore !== partialWrites && (await musicianCache.get(organizationId, userId))) {
+      return Result.fail('outdated' as const);
+    }
+    await musicianCache.put({
+      organizationId,
+      userId,
+      cachedAt: new Date().toISOString(),
+      ...musicianJson(musicians.value),
+      groupsJson: JSON.stringify(groups.value),
+      partsJson: JSON.stringify(parts.value),
+      sectionsJson: JSON.stringify(complete.flatMap((entry) => entry.sections)),
+      sectionPartIdsByGroupJson: JSON.stringify(
+        Object.fromEntries(complete.map((entry) => [entry.groupId, entry.partIds])),
+      ),
+    });
+    return Result.ok(undefined);
+  });
+  writing = write.catch(() => undefined);
+  const result = await write;
+  if (result.ok || attemptsLeft <= 1) {
+    return result;
+  }
+  return cacheMusiciansForOffline(
+    musicianRepo,
+    groupRepo,
+    partRepo,
+    sectionRepo,
+    musicianCache,
     organizationId,
     userId,
-    cachedAt: new Date().toISOString(),
-    musiciansJson: JSON.stringify(allMusicians),
-    assignmentsJson: JSON.stringify(assignmentsByMusician),
-    groupsJson: JSON.stringify(groups),
-    partsJson: JSON.stringify(partsResult.value),
-    sectionsJson: JSON.stringify(sections),
-    assignmentsByGroupJson: JSON.stringify(assignmentsByGroup),
-    sectionPartIdsByGroupJson: JSON.stringify(sectionPartIdsByGroup),
-  });
+    attemptsLeft - 1,
+  );
+}
 
-  return Result.ok(undefined);
+/** A lista que o servidor acabou de devolver. */
+export function saveMusiciansToCopy(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  musicians: MusicianListItem[],
+): Promise<void> {
+  return updateCopy(musicianCache, organizationId, userId, () => musicianJson(musicians));
+}
+
+/** Um músico lido ou alterado agora; `null` quando ele não existe mais. */
+export function saveMusicianToCopy(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  musicianId: string,
+  detail: CachedMusicianDetail | null,
+): Promise<void> {
+  return updateCopy(musicianCache, organizationId, userId, (copy) => {
+    const musicians = enrichMusicianListItems(copy.musicians, copy.assignmentsByMusician);
+    return musicianJson(
+      detail
+        ? musicians.map((item) =>
+            item.id === musicianId
+              ? enrichMusicianListItem({ ...item, ...detail.musician }, detail.assignments)
+              : item,
+          )
+        : musicians.filter((item) => item.id !== musicianId),
+    );
+  });
+}
+
+/** A lista que o servidor acabou de devolver, arquivados inclusive. */
+export function saveGroupsToCopy(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  groups: GroupListItem[],
+): Promise<void> {
+  return updateCopy(musicianCache, organizationId, userId, () => ({
+    groupsJson: JSON.stringify(groups),
+  }));
+}
+
+/** Um grupo lido ou alterado agora; `null` quando ele não existe mais. */
+export function saveGroupToCopy(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  groupId: string,
+  detail: CachedGroupDetail | null,
+): Promise<void> {
+  return updateCopy(musicianCache, organizationId, userId, (copy) => {
+    if (!detail) {
+      return { groupsJson: JSON.stringify(copy.groups.filter((group) => group.id !== groupId)) };
+    }
+    const item: GroupListItem = { ...detail.group, memberCount: detail.assignments.length };
+    return {
+      groupsJson: JSON.stringify(
+        copy.groups.some((group) => group.id === groupId)
+          ? copy.groups.map((group) => (group.id === groupId ? item : group))
+          : [...copy.groups, item],
+      ),
+      sectionsJson: JSON.stringify([
+        ...copy.sections.filter((section) => section.groupId !== groupId),
+        ...detail.sections,
+      ]),
+      assignmentsByGroupJson: JSON.stringify({
+        ...copy.assignmentsByGroup,
+        [groupId]: detail.assignments,
+      }),
+      sectionPartIdsByGroupJson: JSON.stringify({
+        ...copy.sectionPartIdsByGroup,
+        [groupId]: detail.sectionPartIds,
+      }),
+    };
+  });
+}
+
+/** Tudo o que a tela de um músico mostra; `null` sem cópia dele. */
+export async function getCachedMusicianDetail(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  musicianId: string,
+): Promise<CachedMusicianDetail | null> {
+  const [musician, assignments] = await Promise.all([
+    getCachedMusician(musicianCache, organizationId, userId, musicianId),
+    listCachedAssignmentsForMusician(musicianCache, organizationId, userId, musicianId),
+  ]);
+  return musician && { musician, assignments };
+}
+
+/** Tudo o que a tela de um grupo mostra; `null` sem cópia dele. */
+export async function getCachedGroupDetail(
+  musicianCache: OfflineMusicianCache,
+  organizationId: string,
+  userId: string,
+  groupId: string,
+): Promise<CachedGroupDetail | null> {
+  const [group, sections, sectionPartIds, assignments] = await Promise.all([
+    getCachedGroup(musicianCache, organizationId, userId, groupId),
+    listCachedSectionsForGroup(musicianCache, organizationId, userId, groupId),
+    getCachedSectionPartIdsByGroup(musicianCache, organizationId, userId, groupId),
+    listCachedAssignmentsForGroup(musicianCache, organizationId, userId, groupId),
+  ]);
+  return (
+    group && {
+      group,
+      sections,
+      sectionPartIds: Object.fromEntries(sectionPartIds),
+      assignments,
+    }
+  );
 }
 
 export async function listCachedMusicians(
@@ -339,11 +491,7 @@ export async function listCachedMusicians(
     parsed.musicians,
     parsed.assignmentsByMusician,
   );
-  const filtered = filterCachedMusicians(
-    enrichedMusicians,
-    parsed.assignmentsByMusician,
-    options,
-  );
+  const filtered = arrangeMusicians(enrichedMusicians, options);
 
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 30;

@@ -150,7 +150,9 @@ export async function loadPracticeTaskStudents(
   task: PracticeTask,
 ): Promise<PracticeTaskStudent[]> {
   const groupRows = await Promise.all(
-    task.groups.map((group) => deps.assignmentRepo.listForGroup(organizationId, group.id)),
+    task.groups.map((group) =>
+      deps.assignmentRepo.listForGroup(organizationId, group.id).catch(() => []),
+    ),
   );
   return resolvePracticeTaskStudents({
     groupIds: task.groups.map((group) => group.id),
@@ -316,7 +318,9 @@ async function studentsBlockedFromScore(
 
   const groupMembers = (
     await Promise.all(
-      input.groupIds.map((groupId) => deps.assignmentRepo.listForGroup(organizationId, groupId)),
+      input.groupIds.map((groupId) =>
+        deps.assignmentRepo.listForGroup(organizationId, groupId).catch(() => []),
+      ),
     )
   ).flat();
   const students = resolvePracticeTaskStudents({
@@ -338,7 +342,7 @@ async function studentsBlockedFromScore(
       organizationId,
       students.map((student) => student.musicianId),
     ),
-    deps.groupRepo.listForOrg(organizationId, { includeArchived: true }),
+    deps.groupRepo.listForOrg(organizationId, { includeArchived: true }).catch(() => []),
     piece.gradualRelease.enabled
       ? deps.tocRepo.listForFile(organizationId, file.id)
       : Promise.resolve([]),

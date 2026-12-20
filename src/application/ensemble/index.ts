@@ -15,7 +15,7 @@ import {
 } from './assignment-use-cases';
 import { createGroup, deleteGroup, getGroup, updateGroup, archiveGroup, restoreGroup, updateGroupFileAccessSettings, reorderGroups } from './group-use-cases';
 import { listGroups } from './list-groups';
-import { createMusician, deleteMusician, ensureMusicianClaimToken, getMusician, getMyMusician, listMusicians, mergeMusicians, updateMusician } from './musician-use-cases';
+import { createMusician, deleteMusician, ensureMusicianClaimToken, getMusician, getMyMusician, listAllMusicians, listMusicians, mergeMusicians, updateMusician } from './musician-use-cases';
 import {
   getPart,
   getPartRemovalImpact,
@@ -71,6 +71,8 @@ export function createEnsembleUseCases(deps: EnsembleDeps) {
 
     listMusicians: (organizationId: string, options?: ListMusiciansOptions) =>
       listMusicians(deps.musicianRepo, organizationId, options),
+    listAllMusicians: (organizationId: string) =>
+      listAllMusicians(deps.musicianRepo, organizationId),
     getMusician: (organizationId: string, musicianId: string) =>
       getMusician(deps.musicianRepo, organizationId, musicianId),
     getMyMusician: (organizationId: string, userId: string) =>
