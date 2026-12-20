@@ -21,7 +21,7 @@ import {
   resolvePlaylistItemOpenPage,
 } from '@/domain/repertoire';
 
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import { compareViews } from '@/application/offline/view-changes';
 
 import {
   annotationViewerContextsEqual,
@@ -101,7 +101,14 @@ import {
   OfflineDownloadButton,
 } from '@/ui/features/pwa/OfflineDownloadButton';
 
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
+import {
+  describeSetlist,
+  findSetlistEntry,
+  keepSetlistItemIds,
+} from '@/ui/features/repertoire/setlist-view';
 
 import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
@@ -199,7 +206,7 @@ export function ReadingPlaylistReaderPage() {
 
   const agenda = useAgenda();
 
-  const { userId } = useAuth();
+  const { userId, isOfflineSession } = useAuth();
 
   const { resolveOrgBySlug } = useOrg();
 
@@ -209,7 +216,23 @@ export function ReadingPlaylistReaderPage() {
 
 
 
-  const itemIndex = Number.parseInt(itemIndexParam ?? '0', 10);
+  const routeIndex = Number.parseInt(itemIndexParam ?? '0', 10);
+
+  /** A lista mudou em volta da partitura aberta, e o endereço ainda tem a posição antiga. */
+  const [indexShift, setIndexShift] = useState<{ from: number; to: number } | null>(null);
+
+  const itemIndex = indexShift?.from === routeIndex ? indexShift.to : routeIndex;
+
+  useEffect(() => {
+    setIndexShift((current) => (current && current.from !== routeIndex ? null : current));
+  }, [routeIndex]);
+
+  const itemIndexRef = useRef(itemIndex);
+  itemIndexRef.current = itemIndex;
+  const routeIndexRef = useRef(routeIndex);
+  routeIndexRef.current = routeIndex;
+  const locationStateRef = useRef(location.state);
+  locationStateRef.current = location.state;
 
   const itemCacheRef = useRef(new PlaylistItemCache());
 
@@ -229,6 +252,18 @@ export function ReadingPlaylistReaderPage() {
 
 
   const [playlist, setPlaylist] = useState<ReadingPlaylistDetail | null>(null);
+  const playlistRef = useRef<ReadingPlaylistDetail | null>(null);
+  /** Versão nova do servidor, à espera do usuário. */
+  const [pendingPlaylist, setPendingPlaylist] = useState<ReadingPlaylistDetail | null>(null);
+  const [isRemoved, setIsRemoved] = useState(false);
+  /** Aviso que a pessoa fechou; uma mudança nova avisa de novo. */
+  const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
+  const playlistLoadRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+  const downloadedRef = useRef(false);
+  /** Há uma partitura na tela. */
+  const scoreVisibleRef = useRef(false);
+  const openPageRef = useRef({ key: '', page: 1 });
 
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
@@ -286,7 +321,10 @@ export function ReadingPlaylistReaderPage() {
   const [skipUnavailable, setSkipUnavailable] = useState(false);
 
 
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
+  const online = connection === 'online';
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = online && !isOfflineSession;
 
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
 
@@ -421,6 +459,20 @@ export function ReadingPlaylistReaderPage() {
   const showBlockingLoading =
     waitingForLocalReference || ((isLoadingPlaylist || isLoadingItem) && !cachedCurrentItem);
 
+  scoreVisibleRef.current =
+    !showBlockingLoading &&
+    !error &&
+    !itemFailure &&
+    !skipUnavailable &&
+    Boolean(currentItem && (downloadUrl || cachedCurrentItem?.pdfDocument));
+
+  // A página de abertura não muda depois: a conexão que volta ou a lista que muda levariam
+  // o leitor de volta ao começo.
+  const openKey = [currentItem?.id, navState.initialPage, navState.direction].join('|');
+  if (!showBlockingLoading && openPageRef.current.key !== openKey) {
+    openPageRef.current = { key: openKey, page: navState.initialPage ?? startPage ?? 1 };
+  }
+
   const downloadProgressRef = useRef<(loaded: number, total: number) => void>(() => {});
 
   const { progress: readerLoadProgress, reportDownloadProgress } =
@@ -503,99 +555,146 @@ export function ReadingPlaylistReaderPage() {
 
 
 
+  /** Troca a lista em volta da partitura aberta: ela continua aberta, na página em que está. */
+  const showNewPlaylist = useCallback(
+    (next: ReadingPlaylistDetail, options: { keepPosition?: boolean } = {}) => {
+      const current = playlistRef.current;
+      if (!current) {
+        return;
+      }
+      const index = itemIndexRef.current;
+      const found = findSetlistEntry(current, index, next);
+      const target = options.keepPosition
+        ? index
+        : found >= 0
+          ? found
+          : Math.max(0, Math.min(index, next.items.length - 1));
+
+      itemCacheRef.current = itemCacheRef.current.moved((old) =>
+        findSetlistEntry(current, old, next),
+      );
+      const kept = keepSetlistItemIds(current, next);
+      playlistRef.current = kept;
+      setPlaylist(kept);
+      setPendingPlaylist(null);
+
+      if (target !== index && orgSlug && playlistId) {
+        setIndexShift({ from: routeIndexRef.current, to: target });
+        const state = locationStateRef.current;
+        const returnTo = readReturnTo(state);
+        navigate(readingPlaylistReaderPath(orgSlug, playlistId, target), {
+          replace: true,
+          // A página de abertura só vale para a partitura que já estava aberta.
+          state: found >= 0 ? state : returnTo ? { returnTo } : {},
+        });
+      }
+    },
+    [navigate, orgSlug, playlistId],
+  );
+
   const loadPlaylist = useCallback(async () => {
-
     if (!organizationId || !userId || !playlistId) {
-
       setIsLoadingPlaylist(false);
-
-      return null;
-
+      return;
     }
+    const generation = ++playlistLoadRef.current;
+    const isCurrent = () => generation === playlistLoadRef.current;
 
-
-
-    if (!isBrowserOnline()) {
-
-      const cached = await offline.getCachedReadingPlaylist(playlistId);
-
-      if (cached) {
-
-        setPlaylist(cached);
-
-        setIsLoadingPlaylist(false);
-
-        return cached;
-
+    // 1. O que está salvo no aparelho, na hora.
+    if (!playlistRef.current) {
+      const cached = await offline.getCachedReadingPlaylist(playlistId).catch(() => null);
+      if (!isCurrent()) {
+        return;
       }
-
-      setError('Setlist não disponível offline. Com conexão, as partituras são salvas automaticamente neste dispositivo.');
-
-      setPlaylist(null);
-
-      setIsLoadingPlaylist(false);
-
-      return null;
-
+      if (cached && cached.organizationId === organizationId && cached.ownerUserId === userId) {
+        playlistRef.current = cached;
+        setError(null);
+        setPlaylist(cached);
+        setIsLoadingPlaylist(false);
+      } else if (connection === 'offline') {
+        setError(
+          'Setlist não disponível offline. Com conexão, as partituras são salvas automaticamente neste dispositivo.',
+        );
+        setIsLoadingPlaylist(false);
+      } else {
+        setError(null);
+        setIsLoadingPlaylist(true);
+      }
     }
 
-
-
+    // 2. O servidor, quando ele responder.
+    if (!canAskServer) {
+      return;
+    }
+    lastServerLoadRef.current = Date.now();
     const result = await repertoire.getReadingPlaylist(organizationId, playlistId, userId);
-
+    if (!isCurrent()) {
+      return;
+    }
+    const current = playlistRef.current;
     if (!result.ok) {
-
-      const cached = await offline.getCachedReadingPlaylist(playlistId);
-
-      if (cached) {
-
-        setPlaylist(cached);
-
+      if (!current) {
+        setError(readingPlaylistErrorMessage(result.error));
         setIsLoadingPlaylist(false);
-
-        return cached;
-
+      } else if (result.error === 'not_found') {
+        setIsRemoved(true);
       }
-
-      setError(readingPlaylistErrorMessage(result.error));
-
-      setPlaylist(null);
-
-      setIsLoadingPlaylist(false);
-
-      return null;
-
+      return;
     }
 
+    const next = result.value;
+    setIsRemoved(false);
+    const changed =
+      !current || compareViews(describeSetlist(current), describeSetlist(next)).kind !== 'same';
+    if (!current) {
+      playlistRef.current = next;
+      setError(null);
+      setPlaylist(next);
+      setIsLoadingPlaylist(false);
+    } else if (!changed) {
+      setPendingPlaylist(null);
+    } else if (scoreVisibleRef.current) {
+      // Partitura aberta nunca troca sozinha: espera o "Mostrar".
+      setPendingPlaylist(next);
+    } else {
+      showNewPlaylist(next, { keepPosition: itemIndexRef.current === 0 });
+    }
 
-
-    setPlaylist(result.value);
-
-    setIsLoadingPlaylist(false);
-
-    void offline.cacheReadingPlaylistForOffline(organizationId, playlistId, userId);
-
-    return result.value;
-
-  }, [organizationId, userId, playlistId, repertoire, offline]);
-
-
+    void offline.saveReadingPlaylistToCopy(next).catch(() => {});
+    if (changed || !downloadedRef.current) {
+      downloadedRef.current = true;
+      void offline.cacheReadingPlaylistForOffline(organizationId, playlistId, userId);
+    }
+  }, [
+    organizationId,
+    userId,
+    playlistId,
+    repertoire,
+    offline,
+    connection,
+    canAskServer,
+    showNewPlaylist,
+  ]);
 
   useEffect(() => {
-
     sectionLeadsLoadedRef.current = false;
-
     itemCacheRef.current = new PlaylistItemCache();
-
+    playlistRef.current = null;
+    downloadedRef.current = false;
+    setPlaylist(null);
+    setPendingPlaylist(null);
+    setIndexShift(null);
+    setIsRemoved(false);
     setIsLoadingPlaylist(true);
-
+    setIsLoadingItem(true);
     setError(null);
+  }, [organizationId, playlistId, userId]);
 
+  useEffect(() => {
     void loadPlaylist();
+  }, [loadPlaylist]);
 
-  }, [org?.id, playlistId, userId, loadPlaylist]);
-
-
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadPlaylist);
 
   const loadSectionLeads = useCallback(async () => {
 
@@ -2615,6 +2714,42 @@ export function ReadingPlaylistReaderPage() {
       ? formatPartLinks(currentItem.partLinks, catalogParts)
       : null;
 
+  const openItemLeft =
+    pendingPlaylist !== null && findSetlistEntry(playlist, itemIndex, pendingPlaylist) < 0;
+
+  const openPlaylistItems = () => {
+    // Quem abre a lista quer vê-la atual; só espera se a partitura aberta saiu dela.
+    if (pendingPlaylist && !openItemLeft) {
+      showNewPlaylist(pendingPlaylist);
+    }
+    setPlaylistItemsOpen(true);
+  };
+
+  const handleNoticeAction = () => {
+    if (isRemoved) {
+      navigate(readingPlaylistsPath(orgSlug));
+      return;
+    }
+    if (pendingPlaylist) {
+      showNewPlaylist(pendingPlaylist);
+      setPlaylistItemsOpen(true);
+    }
+  };
+
+  const noticeMessage = isRemoved
+    ? 'Este setlist foi removido'
+    : openItemLeft
+      ? 'Esta partitura saiu do setlist'
+      : pendingPlaylist
+        ? 'Setlist atualizado'
+        : null;
+
+  const noticeKey = [
+    noticeMessage,
+    pendingPlaylist?.name,
+    ...(pendingPlaylist?.items.map((item) => item.id) ?? []),
+  ].join('|');
+
   const previousAvailableIndex = findPreviousAvailableIndex(playlist, itemIndex);
 
   const nextAvailableIndex = findNextAvailableIndex(playlist, itemIndex);
@@ -2625,7 +2760,7 @@ export function ReadingPlaylistReaderPage() {
 
     name: playlist.name,
 
-    onOpenItems: () => setPlaylistItemsOpen(true),
+    onOpenItems: openPlaylistItems,
 
     pieceTitle: currentItem.pieceTitle,
 
@@ -2689,7 +2824,7 @@ export function ReadingPlaylistReaderPage() {
         <div className="flex min-w-0 items-center gap-2">
           <SetlistItemsButton
             name={playlist.name}
-            onClick={() => setPlaylistItemsOpen(true)}
+            onClick={openPlaylistItems}
             compact={lessonMode}
           />
           {lessonMode && lessonSession ? (
@@ -2741,6 +2876,14 @@ export function ReadingPlaylistReaderPage() {
       }
 
     >
+
+      <UpdateNotice
+        // Em tela cheia o aviso espera: nada aparece por cima da partitura.
+        message={readerFullscreen || dismissedNotice === noticeKey ? null : noticeMessage}
+        actionLabel={isRemoved ? 'Voltar aos setlists' : 'Mostrar'}
+        onAction={handleNoticeAction}
+        onDismiss={() => setDismissedNotice(noticeKey)}
+      />
 
       <PdfViewer
 
@@ -2806,7 +2949,7 @@ export function ReadingPlaylistReaderPage() {
 
         playlist={playlistContext}
 
-        initialPage={navState.initialPage ?? startPage ?? 1}
+        initialPage={openPageRef.current.page}
 
         entryDirection={navState.direction}
 

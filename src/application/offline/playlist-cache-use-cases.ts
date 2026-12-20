@@ -10,13 +10,29 @@ import type { PieceFileTocEntryRepository } from '@/application/ports/piece-file
 import type { PieceFileRepository } from '@/application/ports/piece-file-repository';
 import type { PieceRepository } from '@/application/ports/piece-repository';
 import type { ReadingPlaylistRepository } from '@/application/ports/reading-playlist-repository';
-import type { ReadingPlaylistDetail, ReadingPlaylistItemDetail } from '@/domain/repertoire';
+import type {
+  ReadingPlaylist,
+  ReadingPlaylistDetail,
+  ReadingPlaylistItemDetail,
+} from '@/domain/repertoire';
 import { Result } from '@/domain/shared';
 import { cachePieceFileForOffline, isBrowserOnline } from './file-cache-use-cases';
 import type { CachePlaylistProgress } from './types';
 
 function isPlaylistItemAvailable(item: ReadingPlaylistItemDetail): boolean {
   return Boolean(item.pieceId) && !item.pieceDeleted;
+}
+
+/** Ordem das leituras do servidor: uma leitura antiga que termina tarde não apaga uma cópia mais nova. */
+let readSequence = 0;
+const savedSequenceByPlaylist = new Map<string, number>();
+
+function claimCopy(playlistId: string, sequence: number): boolean {
+  if (sequence < (savedSequenceByPlaylist.get(playlistId) ?? 0)) {
+    return false;
+  }
+  savedSequenceByPlaylist.set(playlistId, sequence);
+  return true;
 }
 
 async function referencedPieceFileIds(
@@ -137,7 +153,13 @@ export async function cacheReadingPlaylistForOffline(
     return Result.fail('offline');
   }
 
-  const playlist = await playlistRepo.getDetail(organizationId, playlistId, userId);
+  const sequence = ++readSequence;
+  let playlist: ReadingPlaylistDetail | null;
+  try {
+    playlist = await playlistRepo.getDetail(organizationId, playlistId, userId);
+  } catch {
+    return Result.fail('load_failed');
+  }
   if (!playlist) {
     return Result.fail('not_found');
   }
@@ -185,6 +207,9 @@ export async function cacheReadingPlaylistForOffline(
 
   const pieceFileIds = availableItems.map((item) => item.pieceFileId);
 
+  if (!claimCopy(playlist.id, sequence)) {
+    return Result.ok(progress);
+  }
   await playlistCache.put({
     playlistId: playlist.id,
     organizationId: playlist.organizationId,
@@ -286,7 +311,13 @@ async function cacheUserReadingPlaylistsForOfflineOnce(
     return Result.fail('offline');
   }
 
-  const playlists = await playlistRepo.listForUser(organizationId, userId);
+  let playlists: ReadingPlaylist[];
+  try {
+    playlists = await playlistRepo.listForUser(organizationId, userId);
+  } catch {
+    // Sem resposta não se sabe o que foi excluído: as cópias ficam.
+    return Result.fail('load_failed');
+  }
   const cached = await playlistCache.listForOrganization(organizationId);
   const activeIds = new Set(playlists.map((playlist) => playlist.id));
 
@@ -333,6 +364,45 @@ async function cacheUserReadingPlaylistsForOfflineOnce(
   }
 
   return Result.ok(progress);
+}
+
+/**
+ * Atualiza a cópia com o que acabou de vir do servidor, sem esperar os arquivos. Só para setlists
+ * que já estão no aparelho: os outros ainda não têm partituras para abrir sem conexão.
+ */
+export async function saveReadingPlaylistToCopy(
+  playlistCache: OfflinePlaylistCache,
+  playlist: ReadingPlaylistDetail,
+): Promise<void> {
+  const sequence = ++readSequence;
+  const previous = await playlistCache.get(playlist.id);
+  if (!previous || !claimCopy(playlist.id, sequence)) {
+    return;
+  }
+  // Os arquivos anteriores continuam na lista para a próxima limpeza encontrá-los.
+  const pieceFileIds = new Set([
+    ...previous.pieceFileIds,
+    ...playlist.items.filter(isPlaylistItemAvailable).map((item) => item.pieceFileId),
+  ]);
+  await playlistCache.put({
+    ...previous,
+    name: playlist.name,
+    pieceFileIds: [...pieceFileIds],
+    snapshotJson: JSON.stringify(playlist),
+  });
+}
+
+/** Os setlists do usuário salvos no aparelho, na ordem da lista do servidor. */
+export async function listReadingPlaylistsFromCopy(
+  playlistCache: OfflinePlaylistCache,
+  organizationId: string,
+  userId: string,
+): Promise<ReadingPlaylistDetail[]> {
+  const cached = await playlistCache.listForOrganization(organizationId);
+  return cached
+    .filter((snapshot) => snapshot.ownerUserId === userId)
+    .map((snapshot) => JSON.parse(snapshot.snapshotJson) as ReadingPlaylistDetail)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 export async function getCachedReadingPlaylist(

@@ -14,7 +14,9 @@ import {
   cacheReadingPlaylistForOffline,
   cacheUserReadingPlaylistsForOffline,
   getCachedReadingPlaylist,
+  listReadingPlaylistsFromCopy,
   removeCachedPlaylist,
+  saveReadingPlaylistToCopy,
 } from '@/application/offline/playlist-cache-use-cases';
 
 function createPlaylistCache(): OfflinePlaylistCache {
@@ -366,5 +368,91 @@ describe('cacheUserReadingPlaylistsForOffline', () => {
     expect(await fileCache.getBlob('file-gone')).toBeNull();
     expect(await fileCache.getBlob('file-current')).not.toBeNull();
     expect(await playlistCache.get('playlist-current')).not.toBeNull();
+  });
+});
+
+describe('copy safety', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { onLine: true });
+  });
+
+  function seed(cache: OfflinePlaylistCache, id: string, ownerUserId = 'user-1') {
+    const playlist = { ...makePlaylist(id, `file-${id}`), ownerUserId };
+    return cache.put({
+      playlistId: id,
+      organizationId: 'org-1',
+      ownerUserId,
+      name: id,
+      pieceFileIds: [`file-${id}`],
+      snapshotJson: JSON.stringify(playlist),
+      cachedAt: new Date().toISOString(),
+    });
+  }
+
+  type PlaylistArgs = Parameters<typeof cacheUserReadingPlaylistsForOffline>;
+  type OneArgs = Parameters<typeof cacheReadingPlaylistForOffline>;
+  const none = {} as never;
+
+  it('keeps every copy when the server does not answer', async () => {
+    const cache = createPlaylistCache();
+    await seed(cache, 'safe');
+    const repo = {
+      listForUser: vi.fn(async () => {
+        throw new Error('network');
+      }),
+    } as unknown as ReadingPlaylistRepository;
+    const args: PlaylistArgs = [
+      none, none, none, createFileCache(), repo, cache,
+      none, none, none, none, none, none, none, 'org-1', 'user-1',
+    ];
+
+    const result = await cacheUserReadingPlaylistsForOffline(...args);
+
+    expect(result.ok).toBe(false);
+    expect(await cache.get('safe')).not.toBeNull();
+  });
+
+  it('does not let an older answer overwrite a newer copy', async () => {
+    const cache = createPlaylistCache();
+    await seed(cache, 'race');
+    let answer: (value: ReadingPlaylistDetail) => void = () => {};
+    const repo = {
+      getDetail: vi.fn(() => new Promise<ReadingPlaylistDetail>((resolve) => (answer = resolve))),
+    } as unknown as ReadingPlaylistRepository;
+    const args: OneArgs = [
+      none, none, none, createFileCache(), repo, cache,
+      none, none, none, none, none, none, none, 'org-1', 'race', 'user-1',
+    ];
+
+    const slow = cacheReadingPlaylistForOffline(...args);
+    await saveReadingPlaylistToCopy(cache, { ...makePlaylist('race', 'file-race'), name: 'Novo' });
+    answer({ ...makePlaylist('race', 'file-race'), name: 'Velho', items: [] });
+    await slow;
+
+    expect((await getCachedReadingPlaylist(cache, 'race'))?.name).toBe('Novo');
+  });
+
+  it('keeps the previous files listed for the next cleanup and creates no new copy', async () => {
+    const cache = createPlaylistCache();
+    await seed(cache, 'one');
+    await saveReadingPlaylistToCopy(cache, makePlaylist('one', 'file-new'));
+    await saveReadingPlaylistToCopy(cache, makePlaylist('other', 'file-x'));
+
+    expect((await cache.get('one'))?.pieceFileIds).toEqual(['file-one', 'file-new']);
+    expect(await cache.get('other')).toBeNull();
+  });
+
+  it('lists only the copies of the user, most recent first', async () => {
+    const cache = createPlaylistCache();
+    await seed(cache, 'old');
+    await seed(cache, 'recent');
+    await seed(cache, 'foreign', 'user-2');
+    await saveReadingPlaylistToCopy(cache, {
+      ...makePlaylist('recent', 'file-recent'),
+      updatedAt: '2026-02-01T00:00:00.000Z',
+    });
+
+    const list = await listReadingPlaylistsFromCopy(cache, 'org-1', 'user-1');
+    expect(list.map((playlist) => playlist.id)).toEqual(['recent', 'old']);
   });
 });

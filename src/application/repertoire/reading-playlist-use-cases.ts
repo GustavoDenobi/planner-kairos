@@ -33,8 +33,11 @@ export async function listReadingPlaylists(
   organizationId: string,
   ownerUserId: string,
 ) {
-  const playlists = await playlistRepo.listForUser(organizationId, ownerUserId);
-  return Result.ok(playlists);
+  try {
+    return Result.ok(await playlistRepo.listForUser(organizationId, ownerUserId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function listArchivedReadingPlaylists(
@@ -42,8 +45,11 @@ export async function listArchivedReadingPlaylists(
   organizationId: string,
   ownerUserId: string,
 ) {
-  const playlists = await playlistRepo.listArchivedForUser(organizationId, ownerUserId);
-  return Result.ok(playlists);
+  try {
+    return Result.ok(await playlistRepo.listArchivedForUser(organizationId, ownerUserId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function getReadingPlaylist(
@@ -52,11 +58,12 @@ export async function getReadingPlaylist(
   playlistId: string,
   ownerUserId: string,
 ) {
-  const playlist = await playlistRepo.getDetail(organizationId, playlistId, ownerUserId);
-  if (!playlist) {
-    return Result.fail('not_found');
+  try {
+    const playlist = await playlistRepo.getDetail(organizationId, playlistId, ownerUserId);
+    return playlist ? Result.ok(playlist) : Result.fail('not_found');
+  } catch {
+    return Result.fail('load_failed');
   }
-  return Result.ok(playlist);
 }
 
 export async function createReadingPlaylist(
@@ -96,11 +103,12 @@ export async function updateReadingPlaylist(
     return Result.fail(validationError);
   }
 
-  const updated = await playlistRepo.update(organizationId, playlistId, ownerUserId, input);
-  if (!updated) {
-    return Result.fail('not_found');
+  try {
+    const updated = await playlistRepo.update(organizationId, playlistId, ownerUserId, input);
+    return updated ? Result.ok(updated) : Result.fail('not_found');
+  } catch {
+    return Result.fail('save_failed');
   }
-  return Result.ok(updated);
 }
 
 export async function replaceReadingPlaylistItems(
@@ -126,16 +134,17 @@ export async function replaceReadingPlaylistItems(
     return Result.fail(fileError);
   }
 
-  const updated = await playlistRepo.replaceItems(
-    organizationId,
-    playlistId,
-    ownerUserId,
-    items,
-  );
-  if (!updated) {
-    return Result.fail('not_found');
+  try {
+    const updated = await playlistRepo.replaceItems(
+      organizationId,
+      playlistId,
+      ownerUserId,
+      items,
+    );
+    return updated ? Result.ok(updated) : Result.fail('not_found');
+  } catch {
+    return Result.fail('save_failed');
   }
-  return Result.ok(updated);
 }
 
 export async function deleteReadingPlaylist(

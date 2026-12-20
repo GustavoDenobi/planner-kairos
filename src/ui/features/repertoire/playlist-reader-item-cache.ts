@@ -202,6 +202,18 @@ export class PlaylistItemCache {
     return promise;
   }
 
+  /** Cópia com as partituras já abertas nas posições novas; `newIndexOf` devolve -1 para as que saíram. */
+  moved(newIndexOf: (index: number) => number): PlaylistItemCache {
+    const next = new PlaylistItemCache();
+    for (const [index, item] of this.entries) {
+      const newIndex = newIndexOf(index);
+      if (newIndex >= 0) {
+        next.set(newIndex, item);
+      }
+    }
+    return next;
+  }
+
   prefetch(index: number, loader: () => Promise<CachedPlaylistItem | null>): void {
     const pending = this.inflight.get(index);
     if (this.entries.has(index) || (pending && !pending.signal?.aborted)) {

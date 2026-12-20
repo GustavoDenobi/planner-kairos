@@ -6,6 +6,7 @@ import type {
   UpdateReadingPlaylistInput,
 } from '@/domain/repertoire';
 
+/** Falha de rede ou do servidor lança erro; `null` e lista vazia são respostas de verdade. */
 export type ReadingPlaylistRepository = {
   listForUser(organizationId: string, ownerUserId: string): Promise<ReadingPlaylist[]>;
   listArchivedForUser(organizationId: string, ownerUserId: string): Promise<ReadingPlaylist[]>;

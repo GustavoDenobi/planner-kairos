@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { ReadingPlaylist, ReadingPlaylistDetail } from '@/domain/repertoire';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import type { ReadingPlaylist } from '@/domain/repertoire';
 import { useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -17,24 +16,15 @@ import {
 } from '@/ui/features/repertoire/reading-playlist-routes';
 import { locationPath } from '@kairos/ui/return-to';
 import { ListPageLayout } from '@kairos/ui/ListPageLayout';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
+import { describeSetlistList } from '@/ui/features/repertoire/setlist-view';
 import { matchesSearchText, normalizeSearchText } from '@kairos/ui/normalize-search-text';
 import { clickableRowClass, rowClick } from '@kairos/ui/row-click';
 
-function playlistFromCachedSnapshot(detail: ReadingPlaylistDetail): ReadingPlaylist {
-  return {
-    id: detail.id,
-    organizationId: detail.organizationId,
-    ownerUserId: detail.ownerUserId,
-    name: detail.name,
-    sourceEventId: detail.sourceEventId,
-    sourceEventKind: detail.sourceEventKind,
-    sourceEventAudience: detail.sourceEventAudience ?? null,
-    archivedAt: detail.archivedAt,
-    createdAt: detail.createdAt,
-    updatedAt: detail.updatedAt,
-  };
-}
+const NO_PLAYLISTS: ReadingPlaylist[] = [];
 
 export function ReadingPlaylistsPage() {
   const { orgSlug } = useParams();
@@ -42,97 +32,103 @@ export function ReadingPlaylistsPage() {
   const location = useLocation();
   const repertoire = useRepertoire();
   const offline = useOffline();
-  const { userId } = useAuth();
+  const { userId, isOfflineSession } = useAuth();
   const { resolveOrgBySlug } = useOrg();
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
+  const showOfflineUi = connection === 'offline';
   const org = orgSlug ? resolveOrgBySlug(orgSlug) : null;
+  const organizationId = org?.id;
 
-  const [playlists, setPlaylists] = useState<ReadingPlaylist[]>([]);
+  const viewContext = JSON.stringify([organizationId, userId]);
+  const { shown, hasPending, highlightedKeys, isShowing, showLocal, receive, applyPending } =
+    useLocalFirst<ReadingPlaylist[]>(describeSetlistList);
+  const shownPlaylists = shown?.context === viewContext ? shown.value : null;
+  const playlists = shownPlaylists ?? NO_PLAYLISTS;
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+
   const [archivedPlaylists, setArchivedPlaylists] = useState<ReadingPlaylist[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [cachedPlaylistIds, setCachedPlaylistIds] = useState<Set<string>>(new Set());
-  const [isLoading, setIsLoading] = useState(true);
-  useLoadingBar('reading-playlists', isLoading);
   const [error, setError] = useState<string | null>(null);
-  const [isOfflineList, setIsOfflineList] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const isLoading = !shownPlaylists && !error;
+  useLoadingBar('reading-playlists', isLoading);
 
   const loadPlaylists = useCallback(async () => {
-    if (!org || !userId) {
-      setIsLoading(false);
+    if (!organizationId || !userId) {
       return;
     }
+    const generation = ++loadGenerationRef.current;
+    const isCurrent = () => generation === loadGenerationRef.current;
 
-    setIsLoading(true);
-    setError(null);
-
-    if (!isBrowserOnline()) {
-      const cached = await offline.listCachedPlaylistsForOrganization(org.id);
-      const offlinePlaylists: ReadingPlaylist[] = [];
-      const cachedIds = new Set<string>();
-
-      for (const snapshot of cached) {
-        const detail = JSON.parse(snapshot.snapshotJson) as ReadingPlaylistDetail;
-        offlinePlaylists.push(playlistFromCachedSnapshot(detail));
-        cachedIds.add(detail.id);
-      }
-
-      setPlaylists(offlinePlaylists);
-      setArchivedPlaylists([]);
-      setCachedPlaylistIds(cachedIds);
-      setIsOfflineList(true);
-      setIsLoading(false);
-      return;
-    }
-
-    const [result, archivedResult] = await Promise.all([
-      repertoire.listReadingPlaylists(org.id, userId),
-      repertoire.listArchivedReadingPlaylists(org.id, userId),
-    ]);
-    if (!result.ok) {
-      const cached = await offline.listCachedPlaylistsForOrganization(org.id);
-      if (cached.length > 0) {
-        const offlinePlaylists: ReadingPlaylist[] = [];
-        const cachedIds = new Set<string>();
-
-        for (const snapshot of cached) {
-          const detail = JSON.parse(snapshot.snapshotJson) as ReadingPlaylistDetail;
-          offlinePlaylists.push(playlistFromCachedSnapshot(detail));
-          cachedIds.add(detail.id);
-        }
-
-        setPlaylists(offlinePlaylists);
-        setArchivedPlaylists([]);
-        setCachedPlaylistIds(cachedIds);
-        setIsOfflineList(true);
-        setIsLoading(false);
+    // 1. O que está salvo no aparelho, na hora.
+    if (!isShowing(viewContext)) {
+      const copies = await offline
+        .listReadingPlaylistsFromCopy(organizationId, userId)
+        .catch(() => []);
+      if (!isCurrent()) {
         return;
       }
-
-      setError(readingPlaylistErrorMessage(result.error));
-      setIsLoading(false);
-      return;
+      setError(null);
+      setCachedPlaylistIds(new Set(copies.map((playlist) => playlist.id)));
+      setArchivedPlaylists(copies.filter((playlist) => playlist.archivedAt));
+      const active = copies.filter((playlist) => !playlist.archivedAt);
+      if (active.length > 0 || connection === 'offline') {
+        showLocal(viewContext, active);
+      }
     }
 
-    setIsOfflineList(false);
-    setPlaylists(result.value);
-    setArchivedPlaylists(archivedResult.ok ? archivedResult.value : []);
+    // 2. O servidor, quando ele responder.
+    if (!canAskServer) {
+      return;
+    }
+    lastServerLoadRef.current = Date.now();
+    const [result, archivedResult] = await Promise.all([
+      repertoire.listReadingPlaylists(organizationId, userId),
+      repertoire.listArchivedReadingPlaylists(organizationId, userId),
+    ]);
+    if (!isCurrent()) {
+      return;
+    }
+    if (archivedResult.ok) {
+      setArchivedPlaylists(archivedResult.value);
+    }
+    if (!result.ok) {
+      if (!isShowing(viewContext)) {
+        setError(readingPlaylistErrorMessage(result.error));
+      }
+      return;
+    }
+    setError(null);
+    receive(viewContext, result.value);
 
-    const cached = await offline.listCachedPlaylistsForOrganization(org.id);
-    setCachedPlaylistIds(new Set(cached.map((item) => item.playlistId)));
-    setIsLoading(false);
-
-    void offline.cacheUserReadingPlaylistsForOffline(org.id, userId).then(async () => {
-      const refreshed = await offline.listCachedPlaylistsForOrganization(org.id);
-      setCachedPlaylistIds(new Set(refreshed.map((item) => item.playlistId)));
-    });
-  }, [org, userId, repertoire, offline]);
+    // As partituras dos setlists, em segundo plano.
+    await offline.cacheUserReadingPlaylistsForOffline(organizationId, userId);
+    const copies = await offline.listReadingPlaylistsFromCopy(organizationId, userId);
+    if (isCurrent()) {
+      setCachedPlaylistIds(new Set(copies.map((playlist) => playlist.id)));
+    }
+  }, [
+    organizationId,
+    userId,
+    repertoire,
+    offline,
+    connection,
+    canAskServer,
+    viewContext,
+    isShowing,
+    showLocal,
+    receive,
+  ]);
 
   useEffect(() => {
     void loadPlaylists();
   }, [loadPlaylists]);
 
-  const showOfflineUi = isOfflineList || !online;
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadPlaylists);
 
   const isSearching = normalizeSearchText(searchQuery).length > 0;
   const filteredPlaylists = useMemo(
@@ -140,8 +136,14 @@ export function ReadingPlaylistsPage() {
     [playlists, searchQuery],
   );
   const filteredArchivedPlaylists = useMemo(
-    () => archivedPlaylists.filter((playlist) => matchesSearchText(playlist.name, searchQuery)),
-    [archivedPlaylists, searchQuery],
+    () =>
+      archivedPlaylists.filter(
+        (playlist) =>
+          matchesSearchText(playlist.name, searchQuery) &&
+          // Recém-arquivado, ainda à espera do "Mostrar" na lista de cima.
+          !playlists.some((active) => active.id === playlist.id),
+      ),
+    [archivedPlaylists, playlists, searchQuery],
   );
   const visiblePlaylists = showArchived
     ? [...filteredPlaylists, ...filteredArchivedPlaylists]
@@ -149,8 +151,8 @@ export function ReadingPlaylistsPage() {
   const isEmpty = playlists.length === 0 && archivedPlaylists.length === 0;
   const hasSearchResults = visiblePlaylists.length > 0;
   const archivedIdSet = useMemo(
-    () => new Set(archivedPlaylists.map((playlist) => playlist.id)),
-    [archivedPlaylists],
+    () => new Set(filteredArchivedPlaylists.map((playlist) => playlist.id)),
+    [filteredArchivedPlaylists],
   );
 
   if (!orgSlug) {
@@ -172,7 +174,7 @@ export function ReadingPlaylistsPage() {
         onClick={rowClick(() => openReader(playlist.id))}
         className={`flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3 ${clickableRowClass} ${
           archived ? 'bg-bg' : 'bg-surface'
-        }`}
+        } ${highlightedKeys.has(playlist.id) ? 'update-highlight' : ''}`}
       >
         <div className="min-w-0 flex-1">
           <span className={`font-medium ${archived ? 'text-muted' : 'text-text'}`}>
@@ -257,11 +259,16 @@ export function ReadingPlaylistsPage() {
         ) : undefined
       }
     >
+      <UpdateNotice
+        message={hasPending ? 'Setlists atualizados' : null}
+        actionLabel="Mostrar"
+        onAction={applyPending}
+      />
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
       {isLoading ? (
         <PlaylistListRowsSkeleton />
-      ) : isEmpty ? (
+      ) : isEmpty && !error ? (
         <p className="text-center text-sm text-muted">
           {showOfflineUi
             ? 'Nenhum setlist salvo neste dispositivo. Com conexão, as partituras dos setlists são salvas automaticamente.'
@@ -285,7 +292,7 @@ export function ReadingPlaylistsPage() {
           {filteredPlaylists.length === 0 && filteredArchivedPlaylists.length > 0 && !showArchived && (
             <p className="text-center text-sm text-muted">Nenhum setlist ativo.</p>
           )}
-          {!showOfflineUi && archivedPlaylists.length > 0 && !showArchived && (
+          {filteredArchivedPlaylists.length > 0 && !showArchived && (
             <div className="pt-2 text-center">
               <button
                 type="button"

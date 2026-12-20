@@ -79,7 +79,9 @@ import {
   cacheReadingPlaylistForOffline,
   cacheUserReadingPlaylistsForOffline,
   getCachedReadingPlaylist,
+  listReadingPlaylistsFromCopy,
   removeCachedPlaylist,
+  saveReadingPlaylistToCopy,
   syncPendingOfflineChanges,
 } from './playlist-cache-use-cases';
 import {
@@ -525,8 +527,12 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
     getCachedReadingPlaylist: (playlistId: string) =>
       getCachedReadingPlaylist(playlistCache, playlistId),
 
-    listCachedPlaylistsForOrganization: (organizationId: string) =>
-      playlistCache.listForOrganization(organizationId),
+    listReadingPlaylistsFromCopy: (organizationId: string, userId: string) =>
+      listReadingPlaylistsFromCopy(playlistCache, organizationId, userId),
+
+    saveReadingPlaylistToCopy: (
+      playlist: import('@/domain/repertoire').ReadingPlaylistDetail,
+    ) => saveReadingPlaylistToCopy(playlistCache, playlist),
 
     getIdentitySnapshot: () => getIdentitySnapshot(identityStore),
 

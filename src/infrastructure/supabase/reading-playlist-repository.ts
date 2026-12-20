@@ -114,10 +114,15 @@ async function loadEventsById(eventIds: string[]): Promise<Map<string, EventSour
     return eventById;
   }
 
-  const { data: events } = await supabase
+  const { data: events, error } = await supabase
     .from('events')
     .select('id, starts_at, ends_at, event_types (kind)')
     .in('id', eventIds);
+
+  // Evento que não veio é tratado como encerrado: uma falha aqui arquivaria o setlist.
+  if (error) {
+    throw new Error(error.message);
+  }
 
   for (const event of events ?? []) {
     eventById.set(event.id, event);
@@ -173,7 +178,10 @@ async function activePlaylistOrArchive(playlist: ReadingPlaylist): Promise<Readi
     .eq('id', playlist.sourceEventId)
     .maybeSingle();
 
-  if (error || !data || isEventSourcedPlaylistExpired(data.starts_at, data.ends_at)) {
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data || isEventSourcedPlaylistExpired(data.starts_at, data.ends_at)) {
     const archivedAt = new Date().toISOString();
     await markPlaylistsArchived([playlist.id]);
     return { ...playlist, archivedAt };
@@ -262,8 +270,8 @@ async function loadPartLinksForFiles(
     .eq('organization_id', organizationId)
     .in('piece_file_id', fileIds);
 
-  if (error || !data) {
-    return linksByFile;
+  if (error) {
+    throw new Error(error.message);
   }
 
   for (const row of data) {
@@ -287,8 +295,8 @@ async function loadItemsForPlaylist(
     .eq('playlist_id', playlistId)
     .order('sort_order');
 
-  if (error || !data) {
-    return [];
+  if (error) {
+    throw new Error(error.message);
   }
 
   const rows = data as unknown as ItemRow[];
@@ -313,11 +321,11 @@ async function getPlaylistForOwner(
     .eq('owner_user_id', ownerUserId)
     .maybeSingle();
 
-  if (error || !data) {
-    return null;
+  if (error) {
+    throw new Error(error.message);
   }
 
-  return mapPlaylist(data);
+  return data ? mapPlaylist(data) : null;
 }
 
 export function createReadingPlaylistRepository(): ReadingPlaylistRepository {
@@ -331,8 +339,8 @@ export function createReadingPlaylistRepository(): ReadingPlaylistRepository {
         .is('archived_at', null)
         .order('updated_at', { ascending: false });
 
-      if (error || !data) {
-        return [];
+      if (error) {
+        throw new Error(error.message);
       }
 
       const playlists = data.map((row) => mapPlaylist(row));
@@ -377,8 +385,8 @@ export function createReadingPlaylistRepository(): ReadingPlaylistRepository {
         .not('archived_at', 'is', null)
         .order('archived_at', { ascending: false });
 
-      if (error || !data) {
-        return [];
+      if (error) {
+        throw new Error(error.message);
       }
 
       return enrichPlaylistsWithEventKind(data.map((row) => mapPlaylist(row)));
@@ -483,7 +491,10 @@ export function createReadingPlaylistRepository(): ReadingPlaylistRepository {
         .select(PLAYLIST_COLUMNS)
         .maybeSingle();
 
-      if (error || !data) {
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (!data) {
         return null;
       }
 
@@ -507,23 +518,38 @@ export function createReadingPlaylistRepository(): ReadingPlaylistRepository {
         return null;
       }
 
-      const { error: deleteError } = await supabase
+      const { data: previousRows, error: previousError } = await supabase
         .from('reading_playlist_items')
-        .delete()
+        .select('id')
         .eq('organization_id', organizationId)
         .eq('playlist_id', playlistId);
 
-      if (deleteError) {
-        return null;
+      if (previousError) {
+        throw new Error(previousError.message);
       }
 
+      // Grava os novos antes de apagar os antigos: uma falha no meio não esvazia o setlist.
       if (items.length > 0) {
         const { error: insertError } = await supabase.from('reading_playlist_items').insert(
           items.map((item, index) => itemInsertRow(organizationId, playlistId, item, index)),
         );
 
         if (insertError) {
-          return null;
+          throw new Error(insertError.message);
+        }
+      }
+
+      const previousIds = previousRows.map((row) => row.id);
+      if (previousIds.length > 0) {
+        const { error: deleteError } = await supabase
+          .from('reading_playlist_items')
+          .delete()
+          .eq('organization_id', organizationId)
+          .eq('playlist_id', playlistId)
+          .in('id', previousIds);
+
+        if (deleteError) {
+          throw new Error(deleteError.message);
         }
       }
 

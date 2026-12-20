@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { EventDetail } from '@/domain/agenda';
 import {
@@ -16,6 +16,7 @@ import type {
   PieceLessonRelease,
   PieceLessonReleaseTarget,
   PieceListItem,
+  ReadingPlaylistDetail,
   ReadingPlaylistItemDetail,
   ReadingPlaylistItemReferenceKind,
   ReadingPlaylistPieceCategory,
@@ -52,7 +53,17 @@ import {
   listScrollAreaClass,
 } from '@kairos/ui/ListPageLayout';
 import { OfflinePlaylistDownloadButton } from '@/ui/features/pwa/OfflineDownloadButton';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
+import {
+  SETLIST_HEADER_KEY,
+  describeSetlist,
+  findSetlistEntry,
+  keepSetlistItemIds,
+  setlistEntryKeys,
+} from '@/ui/features/repertoire/setlist-view';
 import {
   readPlaylistEventProgramSyncPref,
   writePlaylistEventProgramSyncPref,
@@ -314,6 +325,63 @@ export function ReadingPlaylistNewPage() {
   );
 }
 
+function toEditableItem(item: ReadingPlaylistItemDetail): EditableItem {
+  return {
+    id: item.id,
+    pieceFileId: item.pieceFileId,
+    pieceId: item.pieceId,
+    pieceTitle: item.pieceTitle,
+    fileTitle: item.fileTitle,
+    label: item.label ?? '',
+    notes: item.notes ?? '',
+    referenceKind: item.referenceKind ?? null,
+    startPage: item.startPage ?? null,
+    endPage: item.endPage ?? null,
+    pieceFileTocEntryId: item.pieceFileTocEntryId ?? null,
+    navigationShortcutId: item.navigationShortcutId ?? null,
+    pieceCategory: item.pieceCategory,
+    partLinks: item.partLinks,
+    referencePages:
+      item.referenceKind === 'toc'
+        ? { start: item.pieceFileTocEntryTargetPage, end: item.pieceFileTocEntryEndPage }
+        : item.referenceKind === 'shortcut'
+          ? { start: item.navigationShortcutTargetPage, end: null }
+          : null,
+  };
+}
+
+/** O setlist em edição e a versão do servidor de que ele partiu. */
+type SetlistEditor = {
+  source: ReadingPlaylistDetail;
+  name: string;
+  items: EditableItem[];
+  baseline: PlaylistSnapshot;
+};
+
+/** Um nome ainda não salvo sobrevive à chegada de uma versão nova. */
+function toSetlistEditor(
+  source: ReadingPlaylistDetail,
+  previous: SetlistEditor | null,
+): SetlistEditor {
+  const items = source.items.map(toEditableItem);
+  const keepName =
+    previous?.source.id === source.id && previous.name.trim() !== previous.baseline.name;
+  return {
+    source,
+    name: keepName ? previous.name : source.name,
+    items,
+    baseline: toSnapshot(source.name, items),
+  };
+}
+
+function isEditorDirty(editor: SetlistEditor): boolean {
+  return !snapshotsEqual(toSnapshot(editor.name, editor.items), editor.baseline);
+}
+
+function sameItems(left: PlaylistSnapshot, right: PlaylistSnapshot): boolean {
+  return snapshotsEqual({ name: '', items: left.items }, { name: '', items: right.items });
+}
+
 export function ReadingPlaylistEditPage() {
   const { orgSlug, playlistId } = useParams();
   const navigate = useNavigate();
@@ -322,122 +390,195 @@ export function ReadingPlaylistEditPage() {
   const agenda = useAgenda();
   const ensemble = useEnsemble();
   const offline = useOffline();
-  const { userId } = useAuth();
+  const { userId, isOfflineSession } = useAuth();
   const { organizations } = useOrg();
   const org = organizations.find((item) => item.slug === orgSlug);
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === 'online' && !isOfflineSession;
 
-  const [name, setName] = useState('');
-  const [sourceEventId, setSourceEventId] = useState<string | null>(null);
-  const [sourceEventTitle, setSourceEventTitle] = useState<string | null>(null);
+  const viewContext = JSON.stringify([org?.id, userId, playlistId]);
+  const {
+    shown,
+    hasPending,
+    highlightedKeys,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+    applyPending,
+  } = useLocalFirst(describeSetlist);
+  const setlist = shown?.context === viewContext ? shown.value : null;
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+
+  const [editorState, setEditorState] = useState<SetlistEditor | null>(null);
+  if (setlist && editorState?.source !== setlist) {
+    setEditorState(toSetlistEditor(setlist, editorState));
+  }
+  const editor = setlist ? editorState : null;
+  /** O mais recente, para salvar na ordem em que as mudanças foram feitas. */
+  const editorRef = useRef<SetlistEditor | null>(null);
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
+  const replaceEditor = useCallback((next: SetlistEditor) => {
+    editorRef.current = next;
+    setEditorState(next);
+  }, []);
+  const changeEditor = useCallback(
+    (changes: Partial<Pick<SetlistEditor, 'name' | 'items' | 'baseline'>>) => {
+      if (editorRef.current) {
+        replaceEditor({ ...editorRef.current, ...changes });
+      }
+    },
+    [replaceEditor],
+  );
+
+  /** Contexto do setlist que o servidor diz não existir mais. */
+  const [removedContext, setRemovedContext] = useState<string | null>(null);
+  const isRemoved = removedContext === viewContext;
+  const readOnly = !canAskServer || isRemoved;
+
   const [sourceEventDetail, setSourceEventDetail] = useState<EventDetail | null>(null);
   const [sourceEventCanWrite, setSourceEventCanWrite] = useState(false);
-  const [sourceEventAudience, setSourceEventAudience] =
-    useState<ReadingPlaylistSourceEventAudience | null>(null);
+  const sourceEventId = setlist?.sourceEventId ?? null;
+  // A audiência fica gravada na criação a partir do evento.
+  const sourceEventAudience = setlist?.sourceEventAudience ?? null;
+  const sourceEventTitle =
+    sourceEventDetail && sourceEventDetail.id === sourceEventId
+      ? eventDisplayTitle(sourceEventDetail, { name: sourceEventDetail.type.name })
+      : null;
   const [syncAddToEventProgram, setSyncAddToEventProgram] = useState(() =>
     readPlaylistEventProgramSyncPref(),
   );
-  const [items, setItems] = useState<EditableItem[]>([]);
   const [parts, setParts] = useState<PartWithDivisions[]>([]);
   const [userPartIds, setUserPartIds] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  useLoadingBar('reading-playlist-edit', isLoading);
   const [isSaving, setIsSaving] = useState(false);
+  const isSavingRef = useRef(false);
+  const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const [error, setError] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState<PlaylistSnapshot | null>(null);
-  const saveTimeoutRef = useRef<number | null>(null);
+  useLoadingBar('reading-playlist-edit', !setlist && !error);
 
   const loadPlaylist = useCallback(async () => {
     if (!org || !userId || !playlistId) {
-      setIsLoading(false);
       return;
     }
+    const generation = ++loadGenerationRef.current;
+    const isCurrent = () => generation === loadGenerationRef.current;
 
-    setIsLoading(true);
-    setError(null);
-
-    const result = await repertoire.getReadingPlaylist(org.id, playlistId, userId);
-    if (!result.ok) {
-      setError(readingPlaylistErrorMessage(result.error));
-      setIsLoading(false);
-      return;
-    }
-
-    const playlist = result.value;
-    setName(playlist.name);
-    // O snapshot de audiência fica gravado na criação a partir do evento.
-    // Trocar sourceEventId aqui exigiria recarregar o evento e enviar um snapshot novo.
-    setSourceEventId(playlist.sourceEventId);
-    setSourceEventAudience(playlist.sourceEventAudience);
-
-    if (playlist.sourceEventId) {
-      const [eventResult, audienceResult] = await Promise.all([
-        agenda.getEvent(org.id, playlist.sourceEventId),
-        userId ? agenda.listAssociableAudience(org.id, userId) : Promise.resolve(null),
-      ]);
-
-      if (eventResult.ok) {
-        const detail = eventResult.value;
-        setSourceEventDetail(detail);
-        setSourceEventTitle(eventDisplayTitle(detail, { name: detail.type.name }));
-
-        const audience = audienceResult && audienceResult.ok ? audienceResult.value : null;
-        setSourceEventCanWrite(
-          Boolean(
-            online &&
-              userId &&
-              canWriteEvent({
-                isPrivileged: isAdmin,
-                isGroupWriter: Boolean(audience?.isGroupWriter),
-                userId,
-                createdBy: detail.createdBy,
-                eventGroupIds: detail.groups.map((group) => group.id),
-                writableGroupIds: audience?.writableGroupIds ?? [],
-              }),
-          ),
-        );
-      } else {
-        setSourceEventDetail(null);
-        setSourceEventTitle(null);
-        setSourceEventCanWrite(false);
+    // 1. O que está salvo no aparelho, na hora.
+    if (!isShowing(viewContext)) {
+      const cached = await offline.getCachedReadingPlaylist(playlistId).catch(() => null);
+      if (!isCurrent()) {
+        return;
       }
-    } else {
-      setSourceEventDetail(null);
-      setSourceEventTitle(null);
-      setSourceEventCanWrite(false);
+      if (cached && cached.organizationId === org.id && cached.ownerUserId === userId) {
+        setError(null);
+        showLocal(viewContext, cached);
+      } else {
+        setError(
+          connection === 'offline' ? 'Setlist não disponível offline.' : null,
+        );
+      }
     }
 
-    const nextItems = playlist.items.map((item: ReadingPlaylistItemDetail) => ({
-      id: item.id,
-      pieceFileId: item.pieceFileId,
-      pieceId: item.pieceId,
-      pieceTitle: item.pieceTitle,
-      fileTitle: item.fileTitle,
-      label: item.label ?? '',
-      notes: item.notes ?? '',
-      referenceKind: item.referenceKind,
-      startPage: item.startPage,
-      endPage: item.endPage,
-      pieceFileTocEntryId: item.pieceFileTocEntryId,
-      navigationShortcutId: item.navigationShortcutId,
-      pieceCategory: item.pieceCategory,
-      partLinks: item.partLinks,
-      referencePages:
-        item.referenceKind === 'toc'
-          ? { start: item.pieceFileTocEntryTargetPage, end: item.pieceFileTocEntryEndPage }
-          : item.referenceKind === 'shortcut'
-            ? { start: item.navigationShortcutTargetPage, end: null }
-            : null,
-    }));
-    setItems(nextItems);
-    setBaseline(toSnapshot(playlist.name, nextItems));
-    setIsLoading(false);
-  }, [org, userId, playlistId, repertoire, agenda, online, isAdmin]);
+    // 2. O servidor, quando ele responder.
+    if (!canAskServer) {
+      return;
+    }
+    lastServerLoadRef.current = Date.now();
+    const result = await repertoire.getReadingPlaylist(org.id, playlistId, userId);
+    if (!isCurrent()) {
+      return;
+    }
+    if (!result.ok) {
+      if (!isShowing(viewContext)) {
+        setError(readingPlaylistErrorMessage(result.error));
+      } else if (result.error === 'not_found') {
+        setRemovedContext(viewContext);
+      }
+      return;
+    }
+
+    const current = isShowing(viewContext) ? getLatest() : null;
+    setRemovedContext(null);
+    void offline.saveReadingPlaylistToCopy(result.value).catch(() => {});
+    receive(viewContext, current ? keepSetlistItemIds(current, result.value) : result.value, {
+      hold:
+        isSavingRef.current ||
+        (editorRef.current !== null && isEditorDirty(editorRef.current)),
+    });
+  }, [
+    org,
+    userId,
+    playlistId,
+    repertoire,
+    offline,
+    connection,
+    canAskServer,
+    viewContext,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+  ]);
 
   useEffect(() => {
-    if (!org || !userId) {
+    void loadPlaylist();
+  }, [loadPlaylist]);
+
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadPlaylist);
+
+  useEffect(() => {
+    if (!org || !userId || !sourceEventId) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const cached = await offline
+        .getCachedEventDetail(org.id, userId, sourceEventId)
+        .catch(() => null);
+      if (cancelled) {
+        return;
+      }
+      setSourceEventCanWrite(false);
+      if (cached) {
+        setSourceEventDetail((current) => (current?.id === cached.id ? current : cached));
+      }
+      if (!canAskServer) {
+        return;
+      }
+      const [eventResult, audienceResult] = await Promise.all([
+        agenda.getEvent(org.id, sourceEventId),
+        agenda.listAssociableAudience(org.id, userId),
+      ]);
+      if (cancelled || !eventResult.ok) {
+        return;
+      }
+      const detail = eventResult.value;
+      const audience = audienceResult.ok ? audienceResult.value : null;
+      setSourceEventDetail(detail);
+      setSourceEventCanWrite(
+        canWriteEvent({
+          isPrivileged: isAdmin,
+          isGroupWriter: Boolean(audience?.isGroupWriter),
+          userId,
+          createdBy: detail.createdBy,
+          eventGroupIds: detail.groups.map((group) => group.id),
+          writableGroupIds: audience?.writableGroupIds ?? [],
+        }),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [org, userId, sourceEventId, agenda, offline, canAskServer, isAdmin]);
+
+  useEffect(() => {
+    if (!org || !userId || !canAskServer) {
       return;
     }
 
@@ -463,134 +604,188 @@ export function ReadingPlaylistEditPage() {
         );
       }
     });
-  }, [org, userId, ensemble]);
+  }, [org, userId, ensemble, canAskServer]);
 
-  const isDirty = useMemo(
-    () => baseline !== null && !snapshotsEqual(toSnapshot(name, items), baseline),
-    [baseline, name, items],
-  );
+  const isDirty = editor !== null && isEditorDirty(editor);
 
-  const isDirtyRef = useRef(false);
-  const loadedPlaylistIdRef = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    isDirtyRef.current = isDirty;
-  }, [isDirty]);
-
-  useEffect(() => {
-    // Conexão ou sessão mudou com o setlist em edição: recarregar apagaria o que foi feito.
-    if (isDirtyRef.current && loadedPlaylistIdRef.current === playlistId) {
-      return;
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    const current = editorRef.current;
+    if (!org || !userId || !playlistId || !current) {
+      return false;
     }
-    loadedPlaylistIdRef.current = playlistId;
-    void loadPlaylist();
-  }, [loadPlaylist, playlistId]);
+    const { source, baseline, items } = current;
+    const snapshot = toSnapshot(current.name, items);
+    if (snapshotsEqual(snapshot, baseline)) {
+      return true;
+    }
+    if (!canAskServer) {
+      setError(readingPlaylistErrorMessage('save_failed'));
+      return false;
+    }
+    if (snapshot.name.length === 0) {
+      return false;
+    }
+    const nameChanged = snapshot.name !== baseline.name;
+    const itemsChanged = !sameItems(snapshot, baseline);
+    if (itemsChanged && items.length === 0) {
+      setError(readingPlaylistErrorMessage('empty_playlist'));
+      return false;
+    }
 
-  const persistChanges = useCallback(
-    async (overrides?: { name?: string; items?: EditableItem[] }): Promise<boolean> => {
-      if (!org || !userId || !playlistId || baseline === null) {
+    // Resposta pedida antes daqui traria o setlist de antes da mudança.
+    loadGenerationRef.current += 1;
+    setError(null);
+
+    if (itemsChanged) {
+      // Salvar troca a lista inteira: confere antes se outro aparelho já a mudou.
+      const latest = await repertoire.getReadingPlaylist(org.id, playlistId, userId);
+      if (!latest.ok) {
+        if (latest.error === 'not_found') {
+          setRemovedContext(viewContext);
+        }
+        setError(readingPlaylistErrorMessage(latest.error));
         return false;
       }
-
-      if (saveTimeoutRef.current !== null) {
-        window.clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
+      if (!sameItems(toSnapshot('', latest.value.items.map(toEditableItem)), baseline)) {
+        const next = keepSetlistItemIds(source, latest.value);
+        replaceEditor(toSetlistEditor(next, editorRef.current));
+        receive(viewContext, next, { quiet: true });
+        void offline.saveReadingPlaylistToCopy(latest.value).catch(() => {});
+        setError(
+          'O setlist mudou em outro aparelho e foi atualizado aqui. Confira e refaça sua última alteração.',
+        );
+        return false;
       }
+    }
 
-      const nextName = overrides?.name ?? name;
-      const nextItems = overrides?.items ?? items;
-      const snapshot = toSnapshot(nextName, nextItems);
-      if (snapshotsEqual(snapshot, baseline)) {
+    let saved: ReadingPlaylistDetail | null = null;
+    if (nameChanged) {
+      const result = await repertoire.updateReadingPlaylist(org.id, playlistId, userId, {
+        name: snapshot.name,
+      });
+      if (!result.ok) {
+        setError(readingPlaylistErrorMessage(result.error));
+        return false;
+      }
+      saved = result.value;
+      changeEditor({ baseline: { ...baseline, name: snapshot.name } });
+    }
+    if (itemsChanged) {
+      const result = await repertoire.replaceReadingPlaylistItems(
+        org.id,
+        playlistId,
+        userId,
+        snapshot.items.map((item) => ({
+          ...item,
+          label: item.label || null,
+          notes: item.notes || null,
+        })),
+      );
+      if (!result.ok) {
+        setError(readingPlaylistErrorMessage(result.error));
+        return false;
+      }
+      saved = result.value;
+    }
+    if (!saved) {
+      return true;
+    }
+
+    loadGenerationRef.current += 1;
+    const next = keepSetlistItemIds(source, {
+      ...saved,
+      sourceEventKind: source.sourceEventKind,
+    });
+    if (sameItems(toSnapshot('', next.items.map(toEditableItem)), snapshot)) {
+      // Já está na tela, com o que mais a pessoa tiver mudado enquanto salvava.
+      if (editorRef.current) {
+        replaceEditor({ ...editorRef.current, source: next, baseline: snapshot });
+      }
+      receive(viewContext, next, { quiet: true });
+    } else {
+      // Só o nome foi salvo, e a lista já era outra no servidor.
+      receive(viewContext, next);
+    }
+    await offline.saveReadingPlaylistToCopy(next).catch(() => {});
+    void offline.cacheReadingPlaylistForOffline(org.id, playlistId, userId);
+    return true;
+  }, [
+    org,
+    userId,
+    playlistId,
+    canAskServer,
+    viewContext,
+    repertoire,
+    offline,
+    receive,
+    changeEditor,
+    replaceEditor,
+  ]);
+
+  /** Um salvamento por vez: dois ao mesmo tempo duplicariam itens. */
+  const persistChanges = useCallback((): Promise<boolean> => {
+    const run = saveQueueRef.current.then(async () => {
+      if (!editorRef.current || !isEditorDirty(editorRef.current)) {
         return true;
       }
-
-      if (snapshot.name.length === 0) {
-        return false;
-      }
-
-      const nameChanged = snapshot.name !== baseline.name;
-      const itemsChanged = !snapshotsEqual(
-        { name: '', items: snapshot.items },
-        { name: '', items: baseline.items },
-      );
-
-      if (!nameChanged && itemsChanged && nextItems.length === 0) {
-        return false;
-      }
-
+      isSavingRef.current = true;
       setIsSaving(true);
-      setError(null);
-
-      let nextBaseline = baseline;
-
-      if (nameChanged) {
-        const nameResult = await repertoire.updateReadingPlaylist(org.id, playlistId, userId, {
-          name: snapshot.name,
-        });
-
-        if (!nameResult.ok) {
-          setIsSaving(false);
-          setError(readingPlaylistErrorMessage(nameResult.error));
-          return false;
-        }
-
-        nextBaseline = { ...nextBaseline, name: snapshot.name };
+      try {
+        return await saveNow();
+      } catch {
+        setError(readingPlaylistErrorMessage('save_failed'));
+        return false;
+      } finally {
+        isSavingRef.current = false;
+        setIsSaving(false);
       }
+    });
+    saveQueueRef.current = run;
+    return run;
+  }, [saveNow]);
 
-      if (itemsChanged && nextItems.length > 0) {
-        const itemsResult = await repertoire.replaceReadingPlaylistItems(
-          org.id,
-          playlistId,
-          userId,
-          nextItems.map((item) => ({
-            pieceFileId: item.pieceFileId,
-            label: item.label.trim() || null,
-            notes: item.notes.trim() || null,
-            referenceKind: item.referenceKind,
-            startPage: item.startPage,
-            endPage: item.endPage,
-            pieceFileTocEntryId: item.pieceFileTocEntryId,
-            navigationShortcutId: item.navigationShortcutId,
-          })),
-        );
-
-        if (!itemsResult.ok) {
-          setIsSaving(false);
-          setError(readingPlaylistErrorMessage(itemsResult.error));
-          return false;
-        }
-
-        nextBaseline = snapshot;
-      }
-
-      setBaseline(nextBaseline);
-      setIsSaving(false);
-      void offline.cacheReadingPlaylistForOffline(org.id, playlistId, userId);
-      return true;
-    },
-    [org, userId, playlistId, baseline, name, items, repertoire, offline],
-  );
-
+  const editedName = editor?.name.trim();
+  const savedName = editor?.baseline.name;
   useEffect(() => {
-    if (baseline === null || isLoading) {
+    if (readOnly || editedName === savedName) {
       return;
     }
+    const timeout = window.setTimeout(() => void persistChanges(), AUTO_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [editedName, savedName, readOnly, persistChanges]);
 
-    if (name.trim() === baseline.name) {
+  const highlightedItemIds = useMemo(() => {
+    const source = setlist?.items ?? [];
+    const keys = setlistEntryKeys(source);
+    return new Set(
+      source.filter((_, index) => highlightedKeys.has(keys[index])).map((item) => item.id),
+    );
+  }, [setlist?.items, highlightedKeys]);
+
+  function handleNoticeAction() {
+    if (isRemoved) {
+      navigate(readingPlaylistsPath(orgSlug ?? ''));
       return;
     }
+    applyPending();
+  }
 
-    saveTimeoutRef.current = window.setTimeout(() => {
-      saveTimeoutRef.current = null;
-      void persistChanges();
-    }, AUTO_SAVE_DEBOUNCE_MS);
-
-    return () => {
-      if (saveTimeoutRef.current !== null) {
-        window.clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-    };
-  }, [name, baseline, isLoading, persistChanges]);
+  function handleOpenReader(itemIndex: number) {
+    if (!orgSlug || !playlistId) {
+      return;
+    }
+    // O leitor abre a versão mais recente: a posição pode ter mudado.
+    const latest = getLatest();
+    const target =
+      hasPending && setlist && latest ? findSetlistEntry(setlist, itemIndex, latest) : itemIndex;
+    if (target < 0) {
+      applyPending();
+      return;
+    }
+    navigate(readingPlaylistReaderPath(orgSlug, playlistId, target), {
+      state: { returnTo: locationPath(location) },
+    });
+  }
 
   async function handleDelete(): Promise<boolean> {
     if (!org || !userId || !playlistId || !orgSlug) {
@@ -606,20 +801,22 @@ export function ReadingPlaylistEditPage() {
       return false;
     }
 
-    void offline.removeCachedPlaylist(playlistId);
+    // Antes de voltar: a lista abre pela cópia e mostraria o excluído.
+    await offline.removeCachedPlaylist(playlistId).catch(() => {});
     navigate(readingPlaylistsPath(orgSlug));
     return true;
   }
 
   function handleReorder(nextItems: EditableItem[]) {
-    setItems(nextItems);
-    void persistChanges({ items: nextItems });
+    changeEditor({ items: nextItems });
+    void persistChanges();
   }
 
   function handleRemove(id: string) {
-    const nextItems = items.filter((item) => item.id !== id);
-    setItems(nextItems);
-    void persistChanges({ items: nextItems });
+    changeEditor({
+      items: (editorRef.current?.items ?? []).filter((item) => item.id !== id),
+    });
+    void persistChanges();
   }
 
   async function handleAddFile(
@@ -654,11 +851,10 @@ export function ReadingPlaylistEditPage() {
       partLinks: file.partLinks,
       referencePages: reference.referencePages ?? null,
     };
-    const nextItems = [...items, newItem];
-    setItems(nextItems);
     setPickerOpen(false);
+    changeEditor({ items: [...(editorRef.current?.items ?? []), newItem] });
 
-    const saved = await persistChanges({ items: nextItems });
+    const saved = await persistChanges();
     if (!saved) {
       return;
     }
@@ -705,20 +901,27 @@ export function ReadingPlaylistEditPage() {
     return null;
   }
 
-  if (isLoading) {
+  if (!editor) {
     return (
-      <div className={`${pageContentClass} ${listPageHeightClass}`}>
-        <p className="text-sm text-muted">Carregando…</p>
+      <div className={`${pageContentClass} ${listPageHeightClass} space-y-4`}>
+        <BackButton fallbackTo={readingPlaylistsPath(orgSlug)} />
+        {error ? (
+          <p className="text-sm text-red-600">{error}</p>
+        ) : (
+          <p className="text-sm text-muted">Carregando…</p>
+        )}
       </div>
     );
   }
+
+  const { name, items } = editor;
 
   return (
     <PlaylistEditorShell
       backTo={readingPlaylistsPath(orgSlug)}
       orgSlug={orgSlug}
       name={name}
-      onNameChange={setName}
+      onNameChange={(nextName) => changeEditor({ name: nextName })}
       items={items}
       parts={parts}
       onReorder={handleReorder}
@@ -728,10 +931,7 @@ export function ReadingPlaylistEditPage() {
       onDelete={handleDelete}
       onOpenReader={
         items.length > 0
-          ? (itemIndex) =>
-              navigate(readingPlaylistReaderPath(orgSlug, playlistId, itemIndex), {
-                state: { returnTo: locationPath(location) },
-              })
+          ? handleOpenReader
           : undefined
       }
       playlistId={playlistId}
@@ -739,12 +939,23 @@ export function ReadingPlaylistEditPage() {
       autoSave
       isSaving={isSaving}
       error={error}
+      readOnly={readOnly}
+      offline={connection === 'offline'}
+      highlightedItemIds={highlightedItemIds}
+      nameHighlighted={highlightedKeys.has(SETLIST_HEADER_KEY)}
+      notice={
+        <UpdateNotice
+          message={isRemoved ? 'Este setlist foi removido' : hasPending ? 'Setlist atualizado' : null}
+          actionLabel={isRemoved ? 'Voltar aos setlists' : 'Mostrar'}
+          onAction={handleNoticeAction}
+        />
+      }
       isDirty={isDirty}
       canSave={isDirty && name.trim().length > 0 && items.length > 0}
       sourceEventId={sourceEventId}
       sourceEventTitle={sourceEventTitle}
       eventProgramSync={
-        sourceEventId && sourceEventTitle && sourceEventCanWrite
+        sourceEventId && sourceEventTitle && sourceEventCanWrite && !readOnly
           ? {
               eventTitle: sourceEventTitle,
               checked: syncAddToEventProgram,
@@ -799,12 +1010,18 @@ type PlaylistEditorShellProps = {
   onReorder: (items: EditableItem[]) => void;
   onRemove: (id: string) => void;
   onAddClick: () => void;
-  onSave: (overrides?: { name?: string; items?: EditableItem[] }) => Promise<boolean>;
+  onSave: () => Promise<boolean>;
   onDelete?: () => Promise<boolean>;
   onOpenReader?: (itemIndex: number) => void;
   playlistId?: string;
   userId?: string;
   autoSave?: boolean;
+  /** Sem servidor para salvar: dá para ver e abrir o leitor, não para mudar. */
+  readOnly?: boolean;
+  offline?: boolean;
+  highlightedItemIds?: ReadonlySet<string>;
+  nameHighlighted?: boolean;
+  notice?: ReactNode;
   isSaving: boolean;
   error: string | null;
   isDirty: boolean;
@@ -849,6 +1066,11 @@ function PlaylistEditorShell({
   playlistId,
   userId,
   autoSave = false,
+  readOnly = false,
+  offline = false,
+  highlightedItemIds,
+  nameHighlighted = false,
+  notice,
   isSaving,
   error,
   isDirty,
@@ -868,6 +1090,9 @@ function PlaylistEditorShell({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const heading = name.trim() || 'este setlist';
   const bypassBlockRef = useRef(false);
+  const isDirtyRef = useRef(isDirty);
+  /** O salvamento automático falhou ao sair: a pessoa decide se sai assim mesmo. */
+  const [leaveSaveFailed, setLeaveSaveFailed] = useState(false);
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -877,13 +1102,18 @@ function PlaylistEditorShell({
   );
 
   useEffect(() => {
+    isDirtyRef.current = isDirty;
     if (isDirty) {
       bypassBlockRef.current = false;
     }
   }, [isDirty]);
 
   useEffect(() => {
-    if (!autoSave || blocker.state !== 'blocked') {
+    if (blocker.state !== 'blocked') {
+      setLeaveSaveFailed(false);
+      return;
+    }
+    if (!autoSave || leaveSaveFailed) {
       return;
     }
 
@@ -895,11 +1125,15 @@ function PlaylistEditorShell({
         return;
       }
 
-      if (blocker.state === 'blocked') {
+      // Espera a tela receber o resultado: se nada ficou por salvar, é só ficar aqui.
+      await new Promise((resolve) => window.setTimeout(resolve));
+      if (isDirtyRef.current) {
+        setLeaveSaveFailed(true);
+      } else {
         blocker.reset();
       }
     })();
-  }, [autoSave, blocker.state, onSave]);
+  }, [autoSave, blocker.state, onSave, leaveSaveFailed]);
 
   useEffect(() => {
     if (autoSave || !isDirty) {
@@ -957,18 +1191,22 @@ function PlaylistEditorShell({
     }
   }
 
-  const leaveOpen = !autoSave && blocker.state === 'blocked';
+  const leaveOpen = blocker.state === 'blocked' && (!autoSave || leaveSaveFailed);
 
   return (
     <div className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}>
+      {notice}
       <div className={listScrollAreaClass}>
         <section className="mb-6 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <BackButton fallbackTo={backTo} />
-            <div className="min-w-0 flex-1 ml-1">
+            <div
+              className={`min-w-0 flex-1 ml-1 ${nameHighlighted ? 'update-highlight' : ''}`}
+            >
               <input
                 type="text"
                 value={name}
+                readOnly={readOnly}
                 onChange={(e) => onNameChange(e.target.value)}
                 placeholder="Insira um nome"
                 aria-label="Nome do setlist"
@@ -1008,6 +1246,9 @@ function PlaylistEditorShell({
 
         <div className="space-y-6">
           {error && <p className="text-sm text-red-600">{error}</p>}
+          {offline && (
+            <p className="text-sm text-muted">Sem conexão. Para editar, conecte-se à internet.</p>
+          )}
           {autoSave && isSaving && (
             <p className="text-sm text-muted">Salvando alterações…</p>
           )}
@@ -1037,6 +1278,7 @@ function PlaylistEditorShell({
               <SortableList
                 items={items}
                 onReorder={onReorder}
+                disabled={readOnly}
                 ariaLabel="Ordem das partituras"
                 className="space-y-2"
                 renderItem={(item, handle) => {
@@ -1051,7 +1293,11 @@ function PlaylistEditorShell({
                   ]).filter((part) => part.toLocaleLowerCase('pt-BR') !== pieceKey);
 
                   return (
-                    <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2">
+                    <div
+                      className={`flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2 ${
+                        highlightedItemIds?.has(item.id) ? 'update-highlight' : ''
+                      }`}
+                    >
                       <SortableDragHandle {...handle} label="Reordenar" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
@@ -1087,7 +1333,8 @@ function PlaylistEditorShell({
                               <button
                                 type="button"
                                 onClick={() => onRemove(item.id)}
-                                className="rounded-lg border border-border p-2 text-muted hover:text-red-600"
+                                disabled={readOnly}
+                                className="rounded-lg border border-border p-2 text-muted hover:text-red-600 disabled:opacity-50"
                                 aria-label="Remover"
                               >
                                 <IconTrash className="h-4 w-4" />
@@ -1106,7 +1353,8 @@ function PlaylistEditorShell({
               <button
                 type="button"
                 onClick={onAddClick}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                disabled={readOnly}
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
                 <IconPlus className="h-4 w-4" />
                 Partitura
@@ -1134,7 +1382,7 @@ function PlaylistEditorShell({
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            disabled={isSaving}
+            disabled={isSaving || readOnly}
             className="w-full rounded-lg border border-red-600/40 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 md:w-auto"
           >
             Excluir setlist
