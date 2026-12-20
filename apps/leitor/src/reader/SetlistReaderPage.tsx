@@ -187,8 +187,6 @@ export function SetlistReaderPage() {
                 ? Math.min(item.endPage ?? score.pdf.numPages, score.pdf.numPages)
                 : (item.startPage ?? 1),
             entryDirection: shown.entry,
-            pageRange:
-              item.startPage === null ? null : { start: item.startPage, end: item.endPage },
             fullscreenRef,
             flushRef,
           }}

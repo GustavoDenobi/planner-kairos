@@ -75,7 +75,6 @@ export type SetlistPlayback = {
   pdf: PDFDocumentProxy;
   initialPage: number;
   entryDirection?: 'next' | 'prev';
-  pageRange: { start: number; end: number | null } | null;
   /** A tela cheia continua de uma obra para a outra. */
   fullscreenRef: MutableRefObject<boolean>;
   /** Grava as anotações pendentes antes de trocar de obra. */
@@ -122,7 +121,6 @@ export function ScoreView({ url, content, setlist }: ScoreViewProps) {
     preloadedPdf: setlist?.pdf,
     initialPage: setlist?.initialPage,
     entryDirection: setlist?.entryDirection,
-    pageRange: setlist?.pageRange,
     initialFullscreen: setlist?.fullscreenRef.current,
     annotations,
     canAnnotate: true,

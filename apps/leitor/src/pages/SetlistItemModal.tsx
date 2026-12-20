@@ -128,8 +128,9 @@ export function SetlistItemModal({
               Trecho
             </label>
             <FieldHelp label="Trecho">
-              Ao virar a última página do trecho, o leitor passa para a próxima partitura do
-              setlist. Os trechos do sumário acompanham as mudanças feitas nele.
+              O leitor abre a partitura no começo do trecho, e as outras páginas continuam à mão.
+              Para trocar de partitura, use a barra superior. Os trechos do sumário acompanham as
+              mudanças feitas nele.
             </FieldHelp>
           </div>
           <select
