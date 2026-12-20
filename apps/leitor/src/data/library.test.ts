@@ -331,18 +331,40 @@ describe('gravações', () => {
 
     const [listed] = await recordings.list('local', 'local');
     expect(listed).toMatchObject({ title: 'Novo', durationMs: 1500, byteSize: 3 });
-    expect(await listed!.blob.text()).toBe('som');
+    expect(listed!.blob).toBeUndefined();
+    expect(await (await recordings.readAudio!(added.id)).text()).toBe('som');
 
     await recordings.remove(added.id);
+    await expect(recordings.readAudio!(added.id)).rejects.toThrow();
     expect(await recordings.list('local', 'local')).toEqual([]);
     expect(stored.size).toBe(0);
   });
 
   it('um áudio perdido não esconde as outras gravações', async () => {
-    await library.recordings.add(input);
+    const { recordings } = library;
+    const lost = await recordings.add(input);
     stored.clear();
-    await library.recordings.add(input);
-    expect(await library.recordings.list('local', 'local')).toHaveLength(2);
+    await recordings.add(input);
+    expect(await recordings.list('local', 'local')).toHaveLength(2);
+    await expect(recordings.readAudio!(lost.id)).rejects.toThrow();
+  });
+
+  it('continua na lista, sem o vínculo, quando a obra ou a partitura são excluídas', async () => {
+    const { recordings, repertoire } = library;
+    const { pieceId, fileId } = await importOne();
+    await recordings.add({ ...input, pieceId, pieceFileId: fileId, startPage: 2 });
+    const links = async () => {
+      const [row] = await recordings.list('local', 'local');
+      return [row!.pieceId, row!.pieceFileId];
+    };
+    expect(await links()).toEqual([pieceId, fileId]);
+
+    const piece = await repertoire.getPiece(pieceId);
+    await repertoire.removeFile(piece!.files[0]!);
+    expect(await links()).toEqual([pieceId, null]);
+
+    await repertoire.removePiece(pieceId);
+    expect(await links()).toEqual([null, null]);
   });
 
   it('recupera uma vez só a gravação interrompida, com os trechos em ordem', async () => {
@@ -365,7 +387,7 @@ describe('gravações', () => {
     expect(recovered).toMatchObject({ title: 'Estudo (recuperada)', pieceFileId: 'f1' });
     const listed = await recordings.list('local', 'local');
     expect(listed).toHaveLength(1);
-    expect(await listed[0]!.blob.text()).toBe('umdoisdez');
+    expect(await (await recordings.readAudio!(listed[0]!.id)).text()).toBe('umdoisdez');
     expect(stored.size).toBe(1);
   });
 

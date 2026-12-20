@@ -146,33 +146,42 @@ export function createRecordingStore(db: SqlDatabase, files: FileStorage): Study
 
   return {
     async list() {
+      // A gravação sobrevive à obra e à partitura; o que foi excluído sai como nulo.
       const rows = await db.query<RecordingRow>(
-        'SELECT * FROM recordings WHERE deleted_at IS NULL ORDER BY created_at DESC',
+        `SELECT r.*,
+                (SELECT p.id FROM pieces p
+                  WHERE p.id = r.piece_id AND p.deleted_at IS NULL) AS piece_id,
+                (SELECT f.id FROM piece_files f
+                  WHERE f.id = r.piece_file_id AND f.deleted_at IS NULL) AS piece_file_id
+           FROM recordings r
+          WHERE r.deleted_at IS NULL
+          ORDER BY r.created_at DESC`,
       );
-      return Promise.all(
-        rows.map(
-          async (row): Promise<StudyRecordingRecord> => ({
-            id: row.id,
-            organizationId: LOCAL_LIBRARY_ID,
-            userId: LOCAL_USER_ID,
-            title: row.title,
-            createdAt: row.created_at,
-            durationMs: row.duration_ms,
-            mimeType: row.mime_type,
-            byteSize: row.byte_size,
-            // Um arquivo perdido não pode esconder as outras gravações.
-            blob: await files.read(row.storage_path, row.mime_type).catch((error: unknown) => {
-              console.error('Áudio da gravação não encontrado', error);
-              return new Blob([], { type: row.mime_type });
-            }),
-            pieceId: row.piece_id,
-            pieceFileId: row.piece_file_id,
-            startPage: row.start_page,
-            pageMarks: JSON.parse(row.page_marks) as StudyRecordingPageMark[],
-            ...(row.recovered ? { recovered: true } : {}),
-          }),
-        ),
+      return rows.map((row): StudyRecordingRecord => ({
+        id: row.id,
+        organizationId: LOCAL_LIBRARY_ID,
+        userId: LOCAL_USER_ID,
+        title: row.title,
+        createdAt: row.created_at,
+        durationMs: row.duration_ms,
+        mimeType: row.mime_type,
+        byteSize: row.byte_size,
+        pieceId: row.piece_id,
+        pieceFileId: row.piece_file_id,
+        startPage: row.start_page,
+        pageMarks: JSON.parse(row.page_marks) as StudyRecordingPageMark[],
+        ...(row.recovered ? { recovered: true } : {}),
+      }));
+    },
+    async readAudio(id) {
+      const [row] = await db.query<Pick<RecordingRow, 'storage_path' | 'mime_type'>>(
+        'SELECT storage_path, mime_type FROM recordings WHERE id = ? AND deleted_at IS NULL',
+        [id],
       );
+      if (!row) {
+        throw new Error('Gravação não encontrada');
+      }
+      return files.read(row.storage_path, row.mime_type);
     },
     add,
     async rename(id, title) {

@@ -5,6 +5,7 @@ import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';
 import { StudyTimerCard } from '@kairos/tools/StudyTimerCard';
 import { StudyTunerCard } from '@kairos/tools/StudyTunerCard';
 import { pageContentClass } from '@kairos/ui/ListPageLayout';
+import { useOpenRecordingScore } from '../app/useOpenRecordingScore';
 import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
 
 /** Sem cadastro de instrumentos: a transposição é escolhida só pelo tom. */
@@ -12,6 +13,7 @@ const NO_PARTS: TransposePartOption[] = [];
 
 export function ToolsPage() {
   const { isMicrophoneClaimed } = useStudyRecordingSession();
+  const openScore = useOpenRecordingScore();
 
   return (
     <div className={`${pageContentClass} space-y-6`}>
@@ -27,7 +29,11 @@ export function ToolsPage() {
           <StudyTimerCard />
         </div>
         <div className="lg:col-span-2">
-          <StudyRecorderCard organizationId={LOCAL_LIBRARY_ID} userId={LOCAL_USER_ID} />
+          <StudyRecorderCard
+            organizationId={LOCAL_LIBRARY_ID}
+            userId={LOCAL_USER_ID}
+            onOpenScore={openScore}
+          />
         </div>
       </div>
     </div>

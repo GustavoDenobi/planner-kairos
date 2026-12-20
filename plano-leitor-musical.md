@@ -15,7 +15,7 @@ src/                  Planner (fica onde está)
 packages/reader/      leitor, com sumário e atalhos (pronto)
 packages/ui/          pronto: tema, ícones, Modal, Tabs, Toast, lista ordenável, barras de navegação, moldura do leitor
 packages/tools/       pronto: metrônomo, afinador, gravador, cronômetro
-apps/leitor/          o app, com projeto Android próprio (fases 2 a 5 prontas)
+apps/leitor/          o app, com projeto Android próprio (fases 2 a 6 prontas)
 ```
 
 O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho agora.
@@ -26,7 +26,7 @@ O Planner continua na raiz: movê-lo para `apps/` mexeria no deploy sem ganho ag
 | --- | --- | --- |
 | Repertório | Obras com título, compositor, categoria e arquivos (PDF e áudio); busca e filtros | Visual do Planner, tela nova |
 | Setlist | Criar, ordenar e tocar em sequência | Visual do Planner, tela nova; cabeçalho e lista de itens do leitor em `packages/reader` |
-| Ferramentas | Metrônomo, afinador, gravador, cronômetro | Compartilhado |
+| Ferramentas | Metrônomo, afinador, gravador, cronômetro; gravador também na tela da obra | Compartilhado |
 | Leitor | Partitura, anotações, sumário, atalhos, ferramentas na barra | Compartilhado |
 
 Saem Agenda, Tarefas, Músicos, Grupos, Partes e Instrumentos, além de permissões, naipes e camadas dirigidas. As telas de repertório e setlist do Planner são presas a organização, partes e eventos; por isso são refeitas menores, com os mesmos componentes visuais.
@@ -45,13 +45,14 @@ Saem Agenda, Tarefas, Músicos, Grupos, Partes e Instrumentos, além de permiss�
 3. **Repertório.** Obras, vários arquivos, importação em lote, busca, categorias, "Compartilhar com".
 4. **Leitor completo.** Sumário e atalhos no pacote, áudio da obra, exportar e compartilhar com anotações.
 5. **Setlists.** Criar, ordenar, trecho de páginas, tocar em sequência.
-6. **Ferramentas.** Aba própria e gravações ligadas à obra.
+6. **Ferramentas.** Aba própria e gravações ligadas à obra: a tela da obra grava e lista as dela, e a gravação abre a partitura na página em que começou.
 7. **Backup e publicação.** Exportar e importar, ícone, política de privacidade, teste fechado na Play Store.
 
 ## Riscos
 
 - **Recursos de navegador que não existem no app nativo.** Compartilhar, baixar e imprimir usam funções da web; no Android embutido precisam de plugins.
 - **Microfone.** O projeto Android atual só declara a permissão de internet. Afinador e gravador precisam da permissão de áudio.
+- **Gravar com o app fora da tela.** O Android silencia o microfone de apps em segundo plano. A tela fica ligada durante a gravação, mas sair do app a interrompe ou a deixa muda; resolver exige um serviço nativo.
 - **Atraso do áudio e da caneta** variam por aparelho. Medir no tablet já na fase 2.
 - **iOS** exige um Mac e conta de desenvolvedor Apple. As escolhas acima já consideram o iOS.
 

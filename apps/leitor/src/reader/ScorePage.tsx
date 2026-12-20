@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 import { useLibrary } from '../app/library-context';
 import { loadScore, type ScoreContent } from './load-score';
@@ -11,6 +11,7 @@ type LoadState =
 
 export function ScorePage() {
   const { fileId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const library = useLibrary();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
@@ -42,6 +43,7 @@ export function ScorePage() {
     };
   }, [fileId, library]);
 
+  const initialPage = Number.parseInt(searchParams.get('pagina') ?? '', 10) || undefined;
   const score = state.status === 'ready' ? state.content.score : null;
 
   return (
@@ -51,7 +53,7 @@ export function ScorePage() {
       backTo={score ? `/repertorio/${score.pieceId}` : '/repertorio'}
     >
       {state.status === 'ready' ? (
-        <ScoreView key={state.url} url={state.url} content={state.content} />
+        <ScoreView key={state.url} url={state.url} content={state.content} initialPage={initialPage} />
       ) : state.status === 'failed' ? (
         <p className="p-4 text-sm text-red-600">Não foi possível abrir esta partitura.</p>
       ) : null}

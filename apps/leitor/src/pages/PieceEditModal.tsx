@@ -81,7 +81,8 @@ export function PieceEditModal({ piece, onClose, onSaved, onRemoved }: PieceEdit
         message={
           <span>
             Excluir <strong>{piece.title}</strong>, seus arquivos e anotações? A obra também sai dos
-            setlists. Os arquivos originais, fora do app, não são apagados.
+            setlists. As gravações continuam em Ferramentas, e os arquivos originais, fora do app,
+            não são apagados.
           </span>
         }
         confirmLabel="Excluir"

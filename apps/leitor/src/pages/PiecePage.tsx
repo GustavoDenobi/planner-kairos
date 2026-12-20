@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';
 import { BackButton } from '@kairos/ui/BackButton';
 import { CategoryBadge } from '@kairos/ui/CategoryBadge';
 import { IconPencil, IconPlay, IconScoreSheet, IconShare } from '@kairos/ui/icons';
@@ -12,6 +13,8 @@ import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { useImport } from '../app/import-context';
 import { useLibrary } from '../app/library-context';
 import { useFileShare } from '../app/useFileShare';
+import { useOpenRecordingScore } from '../app/useOpenRecordingScore';
+import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
 import { isScoreFile, type ImportResult, type Piece, type PieceFile } from '../data/repertoire';
 import { AudioFilePlayer } from './AudioFilePlayer';
 import { FileEditModal } from './FileEditModal';
@@ -30,6 +33,7 @@ export function PiecePage() {
   const { categories, reload: reloadCategories } = useCategories();
   const navigate = useNavigate();
   const goBack = useGoBack(REPERTOIRE);
+  const openRecordingScore = useOpenRecordingScore();
   const [piece, setPiece] = useState<Piece | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
@@ -188,6 +192,16 @@ export function PiecePage() {
               );
             }}
           />
+        ) : null}
+        {piece ? (
+          <div className="mt-6">
+            <StudyRecorderCard
+              organizationId={LOCAL_LIBRARY_ID}
+              userId={LOCAL_USER_ID}
+              piece={piece}
+              onOpenScore={openRecordingScore}
+            />
+          </div>
         ) : null}
       </ListPageLayout>
 

@@ -84,11 +84,13 @@ export type SetlistPlayback = {
 type ScoreViewProps = {
   url: string;
   content: ScoreContent;
+  /** Página em que a partitura abre; num setlist, vale a do item. */
+  initialPage?: number;
   setlist?: SetlistPlayback;
 };
 
 /** Leitor do app: o `ScoreReader` compartilhado com as ferramentas de estudo em volta. */
-export function ScoreView({ url, content, setlist }: ScoreViewProps) {
+export function ScoreView({ url, content, initialPage, setlist }: ScoreViewProps) {
   const { score } = content;
   const { repertoire } = useLibrary();
   const closeTo = useContext(ReaderCloseContext);
@@ -119,7 +121,7 @@ export function ScoreView({ url, content, setlist }: ScoreViewProps) {
   const reader = useScoreReader<ScoreAnnotation, AnnotationInput>({
     url,
     preloadedPdf: setlist?.pdf,
-    initialPage: setlist?.initialPage,
+    initialPage: setlist?.initialPage ?? initialPage,
     entryDirection: setlist?.entryDirection,
     initialFullscreen: setlist?.fullscreenRef.current,
     annotations,
