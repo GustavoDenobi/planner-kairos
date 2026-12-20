@@ -74,6 +74,13 @@ describe('loadWriterContext cache', () => {
     expect(r.membershipRepo.getByUserAndOrg).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a network failure as such and tries again next time', async () => {
+    const r = repos();
+    vi.mocked(r.assignmentRepo.listForMusician).mockRejectedValueOnce(new Error('offline'));
+    expect(await load(r)).toEqual({ ok: false, error: 'load_failed' });
+    expect((await load(r)).ok).toBe(true);
+  });
+
   it('loads again after the TTL expires', async () => {
     vi.useFakeTimers();
     try {

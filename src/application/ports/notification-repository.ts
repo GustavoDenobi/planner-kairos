@@ -4,6 +4,10 @@ export type ListNotificationsOptions = {
   limit: number;
   /** Paginação: só avisos com updated_at anterior a este instante. */
   before?: string;
+  /** Só avisos com updated_at a partir deste instante. */
+  since?: string;
+  /** Quantos avisos pular, na mesma ordem. */
+  offset?: number;
 };
 
 /** Leitura sujeita ao RLS: cada usuário só recebe os próprios avisos. */

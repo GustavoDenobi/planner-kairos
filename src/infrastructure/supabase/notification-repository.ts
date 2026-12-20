@@ -78,15 +78,19 @@ function mapNotification(row: NotificationRow): Notification {
 
 export function createNotificationRepository(): NotificationRepository {
   return {
-    async list(organizationId, { limit, before }) {
+    async list(organizationId, { limit, before, since, offset = 0 }) {
       let query = supabase
         .from('notifications')
         .select(COLUMNS)
         .eq('organization_id', organizationId)
         .order('updated_at', { ascending: false })
-        .limit(limit);
+        .order('id')
+        .range(offset, offset + limit - 1);
       if (before) {
         query = query.lt('updated_at', before);
+      }
+      if (since) {
+        query = query.gte('updated_at', since);
       }
       const { data, error } = await query;
       if (error) {

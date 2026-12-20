@@ -7,8 +7,11 @@ export async function listPieceThemes(
   themeRepo: PieceThemeRepository,
   organizationId: string,
 ) {
-  const themes = await themeRepo.listForOrg(organizationId);
-  return Result.ok(themes);
+  try {
+    return Result.ok(await themeRepo.listForOrg(organizationId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function createPieceTheme(

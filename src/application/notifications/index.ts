@@ -4,6 +4,9 @@ import type { Notification } from '@/domain/notifications';
 import { Result } from '@/domain/shared';
 
 export const NOTIFICATIONS_PAGE_SIZE = 30;
+/** Estes dias ficam inteiros no aparelho, mesmo que passem de uma página. */
+const RECENT_DAYS = 7;
+const RECENT_BATCH_SIZE = 200;
 
 export type NotificationPage = {
   items: Notification[];
@@ -26,6 +29,41 @@ async function attempt<T>(run: () => Promise<T>): Promise<Result<T, 'request_fai
   }
 }
 
+/**
+ * Os avisos que abrem sem internet: todos os dos últimos 7 dias e nunca menos que a
+ * primeira página (os 30 mais recentes).
+ */
+async function loadRecentNotifications(
+  repo: NotificationRepository,
+  organizationId: string,
+  now: Date,
+): Promise<NotificationPage> {
+  const first = await repo.list(organizationId, { limit: NOTIFICATIONS_PAGE_SIZE + 1 });
+  const firstPage = first.slice(0, NOTIFICATIONS_PAGE_SIZE);
+  const next = first[NOTIFICATIONS_PAGE_SIZE];
+  const since = new Date(now);
+  since.setDate(since.getDate() - RECENT_DAYS);
+  if (!next || new Date(next.updatedAt) < since) {
+    return { items: firstPage, hasMore: next !== undefined };
+  }
+
+  const byId = new Map<string, Notification>();
+  let batch: Notification[];
+  let offset = 0;
+  do {
+    batch = await repo.list(organizationId, {
+      limit: RECENT_BATCH_SIZE,
+      since: since.toISOString(),
+      offset,
+    });
+    batch.forEach((item) => byId.set(item.id, item));
+    offset += batch.length;
+  } while (batch.length === RECENT_BATCH_SIZE);
+
+  const older = await repo.list(organizationId, { limit: 1, before: since.toISOString() });
+  return { items: [...byId.values()], hasMore: older.length > 0 };
+}
+
 export function createNotificationUseCases({ notificationRepo, pushDevice }: NotificationUseCaseDeps) {
   return {
     /** Primeira página, ou a seguinte quando `before` é o updatedAt do último aviso. */
@@ -41,6 +79,8 @@ export function createNotificationUseCases({ notificationRepo, pushDevice }: Not
           hasMore: items.length > NOTIFICATIONS_PAGE_SIZE,
         };
       }),
+    listRecent: (organizationId: string) =>
+      attempt(() => loadRecentNotifications(notificationRepo, organizationId, new Date())),
     unreadCounts: () => attempt(() => notificationRepo.countUnreadByOrg()),
     canReceive: (organizationId: string) =>
       attempt(() => notificationRepo.canReceive(organizationId)),

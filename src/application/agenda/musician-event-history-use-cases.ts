@@ -8,12 +8,15 @@ export async function getMusicianEventHistory(
   organizationId: string,
   musicianId: string,
 ) {
-  const assignments = await assignmentRepo
-    .listForMusician(organizationId, musicianId)
-    .catch(() => []);
-  const groupIds = [...new Set(assignments.map((assignment) => assignment.groupId))];
-  const history = await eventRepo.getMusicianEventHistory(organizationId, musicianId, groupIds);
-  return Result.ok(history);
+  try {
+    const assignments = await assignmentRepo.listForMusician(organizationId, musicianId);
+    const groupIds = [...new Set(assignments.map((assignment) => assignment.groupId))];
+    return Result.ok(
+      await eventRepo.getMusicianEventHistory(organizationId, musicianId, groupIds),
+    );
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 /** Histórico de eventos de vários músicos (ex.: integrantes de um grupo), com a mesma regra do histórico individual. */
@@ -27,15 +30,18 @@ export async function getMusiciansEventHistory(
   const groupIdsByMusician = new Map<string, string[]>(
     uniqueMusicianIds.map((id) => [id, []]),
   );
-  if (uniqueMusicianIds.length > 0) {
-    const assignments = await assignmentRepo.listForMusicians(organizationId, uniqueMusicianIds);
-    for (const assignment of assignments) {
-      const groupIds = groupIdsByMusician.get(assignment.musicianId);
-      if (groupIds && !groupIds.includes(assignment.groupId)) {
-        groupIds.push(assignment.groupId);
+  try {
+    if (uniqueMusicianIds.length > 0) {
+      const assignments = await assignmentRepo.listForMusicians(organizationId, uniqueMusicianIds);
+      for (const assignment of assignments) {
+        const groupIds = groupIdsByMusician.get(assignment.musicianId);
+        if (groupIds && !groupIds.includes(assignment.groupId)) {
+          groupIds.push(assignment.groupId);
+        }
       }
     }
+    return Result.ok(await eventRepo.getMusiciansEventHistory(organizationId, groupIdsByMusician));
+  } catch {
+    return Result.fail('load_failed');
   }
-  const history = await eventRepo.getMusiciansEventHistory(organizationId, groupIdsByMusician);
-  return Result.ok(history);
 }

@@ -120,7 +120,8 @@ export function createPracticeSubmissionRepository(): PracticeSubmissionReposito
         .in('task_id', taskIds);
 
       if (error || !data) {
-        return [];
+        // Falha não é "ninguém entregou": quem chama mostra o erro.
+        throw new Error(error?.message ?? 'practice_submissions_list_failed');
       }
       return (data as unknown as SubmissionRow[]).map(mapSubmission);
     },

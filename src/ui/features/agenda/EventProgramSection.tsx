@@ -226,6 +226,7 @@ export function EventProgramSection({
   const [preparePlaylistOpen, setPreparePlaylistOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<PieceListItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -265,11 +266,8 @@ export function EventProgramSection({
     async (query: string) => {
       setIsSearching(true);
       const result = await repertoire.searchPieces(organizationId, { query: query || undefined });
-      if (result.ok) {
-        setSearchResults(result.value);
-      } else {
-        setSearchResults([]);
-      }
+      setSearchResults(result.ok ? result.value : []);
+      setSearchFailed(!result.ok);
       setIsSearching(false);
     },
     [organizationId, repertoire],
@@ -690,6 +688,7 @@ export function EventProgramSection({
         pieces={searchResults}
         onSearch={searchPieces}
         isSearching={isSearching}
+        searchFailed={searchFailed}
         onSelect={(pieceId) => void handleAdd(pieceId)}
       />
 

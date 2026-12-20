@@ -103,7 +103,7 @@ export function createPieceFileRepository(): PieceFileRepository {
         .order('title');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const linksByFile = await loadPartLinksForFiles(

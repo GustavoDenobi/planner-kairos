@@ -34,7 +34,6 @@ export function MusicianInstrumentLoansSection({
       setLoans(result.value);
       setError(null);
     } else {
-      setLoans([]);
       setError(instrumentErrorMessage(result.error));
     }
   }, [instruments, organizationId, musician.id]);
@@ -63,7 +62,7 @@ export function MusicianInstrumentLoansSection({
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         {loans === null ? (
-          <p className="text-sm text-muted">Carregando…</p>
+          error ? null : <p className="text-sm text-muted">Carregando…</p>
         ) : open.length === 0 ? (
           <p className="text-sm text-muted">Nenhum instrumento emprestado.</p>
         ) : (

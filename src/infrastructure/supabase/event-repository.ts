@@ -1155,7 +1155,7 @@ export function createEventRepository(): EventRepository {
         .eq('piece_id', pieceId);
 
       if (error || !data) {
-        return { events: [], performancesThisYear: 0, lastPerformanceAt: null };
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const sourceRows: PieceEventHistorySourceRow[] = [];
@@ -1227,8 +1227,9 @@ export function createEventRepository(): EventRepository {
           .eq('musician_id', musicianId),
       ]);
 
-      if (directResult.error || indirectResult.error || absencesResult.error) {
-        return buildMusicianEventHistory([]);
+      const failure = directResult.error ?? indirectResult.error ?? absencesResult.error;
+      if (failure) {
+        throw new Error(failure.message);
       }
 
       const absentEventIds = new Set(
@@ -1315,10 +1316,7 @@ export function createEventRepository(): EventRepository {
       ]);
 
       if (!directRows || !groupRows || !absenceRows) {
-        for (const musicianId of musicianIds) {
-          result.set(musicianId, buildMusicianEventHistory([]));
-        }
-        return result;
+        throw new Error('load_failed');
       }
 
       const absentKeys = new Set(absenceRows.map((row) => `${row.musician_id}:${row.event_id}`));

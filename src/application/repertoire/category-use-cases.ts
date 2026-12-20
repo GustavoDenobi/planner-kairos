@@ -8,8 +8,11 @@ export async function listPieceCategories(
   categoryRepo: PieceCategoryRepository,
   organizationId: string,
 ) {
-  const categories = await categoryRepo.listForOrg(organizationId);
-  return Result.ok(categories);
+  try {
+    return Result.ok(await categoryRepo.listForOrg(organizationId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function createPieceCategory(
@@ -64,12 +67,11 @@ export async function deletePieceCategory(
   organizationId: string,
   categoryId: string,
 ) {
-  const count = await categoryRepo.countPiecesUsingCategory(organizationId, categoryId);
-  if (count > 0) {
-    return Result.fail('category_in_use');
-  }
-
   try {
+    const count = await categoryRepo.countPiecesUsingCategory(organizationId, categoryId);
+    if (count > 0) {
+      return Result.fail('category_in_use');
+    }
     await categoryRepo.delete(organizationId, categoryId);
     return Result.ok(undefined);
   } catch {

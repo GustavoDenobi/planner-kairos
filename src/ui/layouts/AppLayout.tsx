@@ -3,6 +3,7 @@ import { Outlet, useLocation, useParams } from 'react-router-dom';
 import { useLoadingBarPlacement } from '@kairos/ui/useLoadingBar';
 import { NotificationInboxProvider } from '@/ui/features/notifications/NotificationsContext';
 import { OfflineUnavailableMessage } from '@/ui/features/pwa/OfflineUnavailableMessage';
+import { isOfflineAllowedPath } from '@/ui/features/pwa/offline-paths';
 import { PwaInstallMobileBanner } from '@/ui/features/pwa/PwaInstallMobileBanner';
 import { usePwaUpdatePending } from '@/ui/features/pwa/PwaUpdateContext';
 import { PwaUpdateMobileBanner } from '@/ui/features/pwa/PwaUpdateIndicators';
@@ -12,28 +13,6 @@ import { BottomNav } from '@/ui/layouts/BottomNav';
 import { MobileHeader } from '@/ui/layouts/MobileHeader';
 import { Sidebar } from '@/ui/layouts/Sidebar';
 import { spacing } from '@kairos/ui/tokens';
-
-function isOfflineAllowedPath(pathname: string): boolean {
-  if (pathname.includes('/setlist')) {
-    return true;
-  }
-  if (pathname.includes('/agenda')) {
-    return true;
-  }
-  if (pathname.includes('/eventos/')) {
-    return true;
-  }
-  if (pathname.includes('/musicos')) {
-    return true;
-  }
-  if (pathname.includes('/grupos')) {
-    return true;
-  }
-  if (pathname.includes('/ferramentas')) {
-    return true;
-  }
-  return false;
-}
 
 export function AppLayout() {
   const { orgSlug = 'org' } = useParams();

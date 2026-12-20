@@ -183,6 +183,8 @@ export function CreateLoanModal(props: CreateLoanModalProps) {
           <div className="max-h-64 overflow-y-auto rounded-lg border border-border bg-surface">
             {isLoadingOptions ? (
               <p className="px-3 py-3 text-muted">Carregando…</p>
+            ) : error && options.length === 0 && !query ? (
+              <p className="px-3 py-3 text-muted">A lista não foi carregada.</p>
             ) : options.length === 0 ? (
               <p className="px-3 py-3 text-muted">
                 {fixedInstrument

@@ -103,6 +103,7 @@ export function PracticeTaskForm({
 
   const [audience, setAudience] = useState<AssociableAudience | null>(null);
   const [events, setEvents] = useState<EventListItem[]>([]);
+  const [eventsFailed, setEventsFailed] = useState(false);
   const [existing, setExisting] = useState<PracticeTask | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -157,6 +158,7 @@ export function PracticeTaskForm({
       }
       setAudience(audienceResult.value);
       setEvents(eventsResult.ok ? eventsResult.value : []);
+      setEventsFailed(!eventsResult.ok);
 
       if (taskResult) {
         if (!taskResult.ok) {
@@ -536,7 +538,9 @@ export function PracticeTaskForm({
             {dueMatchesEvent && linkedEvent
               ? `Até o encontro "${eventShortLabel(linkedEvent)}" de ${formatPracticeDueAt(linkedEvent.startsAt)}.`
               : groupIds.length + musicianIds.length > 0 && !dueTouchedRef.current
-                ? 'Nenhum encontro desse público nas próximas semanas; prazo de uma semana.'
+                ? eventsFailed
+                  ? 'Não foi possível carregar a agenda; prazo de uma semana.'
+                  : 'Nenhum encontro desse público nas próximas semanas; prazo de uma semana.'
                 : null}
           </p>
           <label className="flex items-start gap-2 pt-1 text-sm text-text">

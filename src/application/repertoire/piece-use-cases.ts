@@ -8,8 +8,11 @@ export async function searchPieces(
   organizationId: string,
   options?: SearchPiecesOptions,
 ) {
-  const pieces = await pieceRepo.search(organizationId, options);
-  return Result.ok(pieces);
+  try {
+    return Result.ok(await pieceRepo.search(organizationId, options));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function getPiece(
@@ -17,11 +20,12 @@ export async function getPiece(
   organizationId: string,
   pieceId: string,
 ) {
-  const piece = await pieceRepo.getById(organizationId, pieceId);
-  if (!piece) {
-    return Result.fail('not_found');
+  try {
+    const piece = await pieceRepo.getById(organizationId, pieceId, { failOnError: true });
+    return piece ? Result.ok(piece) : Result.fail('not_found');
+  } catch {
+    return Result.fail('load_failed');
   }
-  return Result.ok(piece);
 }
 
 export async function catalogPiece(

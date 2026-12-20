@@ -12,7 +12,12 @@ export type SearchPiecesOptions = {
 
 export type PieceRepository = {
   search(organizationId: string, options?: SearchPiecesOptions): Promise<PieceListItem[]>;
-  getById(organizationId: string, pieceId: string): Promise<PieceDetail | null>;
+  /** Com `failOnError`, falha de rede lança erro em vez de parecer obra inexistente. */
+  getById(
+    organizationId: string,
+    pieceId: string,
+    options?: { failOnError?: boolean },
+  ): Promise<PieceDetail | null>;
   create(organizationId: string, input: PieceInput): Promise<PieceDetail>;
   update(organizationId: string, pieceId: string, input: PieceInput): Promise<PieceDetail>;
   softDelete(organizationId: string, pieceId: string): Promise<void>;

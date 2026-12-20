@@ -103,7 +103,7 @@ export function createGroupInviteRepository(): GroupInviteRepository {
       });
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return (data as Array<{

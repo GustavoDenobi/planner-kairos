@@ -8,11 +8,11 @@ import { useNotificationInbox } from './NotificationsContext';
  */
 export function useMarkSubjectNotificationsRead(subjectId: string | undefined) {
   const notifications = useNotifications();
-  const { enabled, unread, refresh } = useNotificationInbox();
+  const { confirmed, enabled, unread, refresh } = useNotificationInbox();
   const hasUnread = unread > 0;
 
   useEffect(() => {
-    if (!subjectId || !enabled || !hasUnread) {
+    if (!subjectId || !confirmed || !enabled || !hasUnread) {
       return;
     }
     void notifications.markSubjectRead(subjectId).then((result) => {
@@ -22,5 +22,5 @@ export function useMarkSubjectNotificationsRead(subjectId: string | undefined) {
     });
     // Só ao abrir a página (ou trocar de assunto), não a cada mudança do contador.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectId, enabled]);
+  }, [subjectId, confirmed, enabled]);
 }

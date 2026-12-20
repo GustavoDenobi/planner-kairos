@@ -7,8 +7,11 @@ export async function listEventTypes(
   eventTypeRepo: EventTypeRepository,
   organizationId: string,
 ) {
-  const types = await eventTypeRepo.list(organizationId);
-  return Result.ok(types);
+  try {
+    return Result.ok(await eventTypeRepo.list(organizationId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }
 
 export async function createEventType(
@@ -59,12 +62,11 @@ export async function deleteEventType(
   organizationId: string,
   typeId: string,
 ) {
-  const count = await eventTypeRepo.countEventsUsingType(organizationId, typeId);
-  if (count > 0) {
-    return Result.fail('type_in_use');
-  }
-
   try {
+    const count = await eventTypeRepo.countEventsUsingType(organizationId, typeId);
+    if (count > 0) {
+      return Result.fail('type_in_use');
+    }
     await eventTypeRepo.delete(organizationId, typeId);
     return Result.ok(undefined);
   } catch {

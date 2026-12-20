@@ -238,8 +238,8 @@ export function GroupHistorySection({
           <ul className="flex flex-col gap-2">
             {listedMembers.map((member) => {
               const summary = summaries.get(member.musicianId) ?? { events: 0, absences: 0 };
-              const rate = isLoading ? null : absenceRateLabel(summary.absences, summary.events);
-              const hasAbsences = !isLoading && summary.absences > 0;
+              const rate = isLoading || error ? null : absenceRateLabel(summary.absences, summary.events);
+              const hasAbsences = !isLoading && !error && summary.absences > 0;
 
               return (
                 <li key={member.musicianId}>
@@ -257,7 +257,7 @@ export function GroupHistorySection({
                     <div className="flex shrink-0 items-start gap-4 text-right">
                       <div>
                         <p className="text-lg font-semibold tabular-nums text-text">
-                          {isLoading ? '…' : summary.events}
+                          {isLoading ? '…' : error ? '—' : summary.events}
                         </p>
                         <p className="text-xs text-muted" title={statLabels.events}>
                           Eventos
@@ -269,7 +269,7 @@ export function GroupHistorySection({
                             hasAbsences ? 'text-red-600 dark:text-red-400' : 'text-text'
                           }`}
                         >
-                          {isLoading ? '…' : summary.absences}
+                          {isLoading ? '…' : error ? '—' : summary.absences}
                           {rate && hasAbsences && (
                             <span className="ml-1 text-xs font-medium text-red-800/80 dark:text-red-400/80">
                               {rate}

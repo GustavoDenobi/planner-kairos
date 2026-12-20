@@ -33,7 +33,7 @@ export function createEventTypeRepository(): EventTypeRepository {
         .order('name');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map(mapEventType);
@@ -100,7 +100,7 @@ export function createEventTypeRepository(): EventTypeRepository {
         .eq('type_id', typeId);
 
       if (error) {
-        return 0;
+        throw new Error(error.message);
       }
 
       return count ?? 0;

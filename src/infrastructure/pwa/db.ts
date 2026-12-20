@@ -120,6 +120,12 @@ export type CachedOrgImageRecord = {
   blob: Blob;
 };
 
+export type CachedScreenRecord = {
+  cacheKey: string;
+  cachedAt: string;
+  json: string;
+};
+
 export type CachedNavigationShortcutRecord = {
   clientId: string;
   id: string;
@@ -189,6 +195,7 @@ export class PlannerKairosOfflineDb extends Dexie {
   studyRecordings!: Table<StudyRecordingRecord, string>;
   studyRecordingDrafts!: Table<StudyRecordingDraftRecord, string>;
   studyRecordingDraftChunks!: Table<StudyRecordingDraftChunkRecord, [string, number]>;
+  cachedScreens!: Table<CachedScreenRecord, string>;
 
   constructor() {
     super('planner-kairos-offline');
@@ -341,6 +348,8 @@ export class PlannerKairosOfflineDb extends Dexie {
       studyRecordingDrafts: 'id, userId, updatedAt',
       studyRecordingDraftChunks: '[draftId+seq], draftId',
     });
+    // As tabelas não citadas continuam como estavam.
+    this.version(12).stores({ cachedScreens: 'cacheKey' });
   }
 }
 

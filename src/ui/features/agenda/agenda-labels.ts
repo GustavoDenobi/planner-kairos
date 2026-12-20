@@ -37,6 +37,7 @@ export const AGENDA_ERROR_MESSAGES: Record<string, string> = {
   audience_group_not_allowed: 'Você só pode associar grupos em que é professor ou regente.',
   audience_musician_not_allowed: 'Você só pode associar músicos dos grupos em que é professor ou regente.',
   not_allowed: 'Você não tem permissão para alterar este evento.',
+  load_failed: 'Não foi possível carregar. Verifique a conexão e tente novamente.',
   not_a_member: 'Você não faz parte desta organização.',
   invalid_musician: 'Este músico não faz parte do evento.',
   absence_failed: 'Não foi possível registrar a ausência. Tente novamente.',

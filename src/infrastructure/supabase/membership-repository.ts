@@ -22,7 +22,7 @@ function mapRpcError(message: string): never {
 
 export function createMembershipRepository(): MembershipRepository {
   return {
-    async getByUserAndOrg(organizationId, userId) {
+    async getByUserAndOrg(organizationId, userId, options) {
       const { data, error } = await supabase
         .from('memberships')
         .select('id, organization_id, user_id, access_role')
@@ -30,6 +30,9 @@ export function createMembershipRepository(): MembershipRepository {
         .eq('user_id', userId)
         .maybeSingle();
 
+      if (error && options?.failOnError) {
+        throw new Error(error.message);
+      }
       if (error || !data) {
         return null;
       }

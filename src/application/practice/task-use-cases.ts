@@ -25,6 +25,7 @@ import { studentGroupIds, type PracticeAccessContext, type PracticeDeps } from '
 export type PracticeTaskWriteError =
   | PracticeTaskValidationError
   | 'not_a_member'
+  | 'load_failed'
   | 'not_allowed'
   | 'audience_not_allowed'
   | 'audience_without_score_access'
@@ -523,7 +524,7 @@ export async function getPracticeTaskDetail(
   organizationId: string,
   userId: string,
   taskId: string,
-): Promise<Result<PracticeTaskDetail, 'not_a_member' | 'not_found'>> {
+): Promise<Result<PracticeTaskDetail, 'not_a_member' | 'load_failed' | 'not_found'>> {
   const contextResult = await deps.loadContext(organizationId, userId);
   if (!contextResult.ok) {
     return contextResult;
@@ -624,7 +625,7 @@ async function loadManagedTask(
 ): Promise<
   Result<
     { task: PracticeTask; context: PracticeAccessContext },
-    'not_a_member' | 'not_found' | 'not_allowed'
+    'not_a_member' | 'load_failed' | 'not_found' | 'not_allowed'
   >
 > {
   const contextResult = await deps.loadContext(organizationId, userId);
@@ -686,7 +687,7 @@ export async function setPracticeTaskClosed(
   userId: string,
   taskId: string,
   closed: boolean,
-): Promise<Result<PracticeTask, 'not_a_member' | 'not_found' | 'not_allowed' | 'save_failed'>> {
+): Promise<Result<PracticeTask, 'not_a_member' | 'load_failed' | 'not_found' | 'not_allowed' | 'save_failed'>> {
   const loaded = await loadManagedTask(deps, organizationId, userId, taskId);
   if (!loaded.ok) {
     return loaded;
@@ -708,7 +709,7 @@ export async function deletePracticeTask(
   organizationId: string,
   userId: string,
   taskId: string,
-): Promise<Result<void, 'not_a_member' | 'not_found' | 'not_allowed' | 'delete_failed'>> {
+): Promise<Result<void, 'not_a_member' | 'load_failed' | 'not_found' | 'not_allowed' | 'delete_failed'>> {
   const loaded = await loadManagedTask(deps, organizationId, userId, taskId);
   if (!loaded.ok) {
     return loaded;

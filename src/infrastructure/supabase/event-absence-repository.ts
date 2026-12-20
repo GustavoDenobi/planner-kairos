@@ -24,7 +24,7 @@ export function createEventAbsenceRepository(): EventAbsenceRepository {
         .eq('event_id', eventId);
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map(mapAbsence);

@@ -11,6 +11,7 @@ import {
   resolveRepertoireCategoryChoices,
   resolveRepertoireGroupChoices,
 } from '@/domain/repertoire/repertoire-picker-counts';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { CategoryBadge } from '@kairos/ui/CategoryBadge';
 import {
   RepertoireCategoryPickerSkeleton,
@@ -36,6 +37,9 @@ type RepertoirePiecesSectionProps = {
   categories: PieceCategory[];
   themes: PieceTheme[];
   isLoading: boolean;
+  /** A consulta da etapa atual (categorias ou obras) falhou. */
+  loadFailed: boolean;
+  onRetry: () => void;
   isCategoriesLoading?: boolean;
   showCategoryPicker?: boolean;
   pickerGroups: RepertoireGroupPickerOption[];
@@ -104,6 +108,8 @@ export function RepertoirePiecesSection({
   categories,
   themes,
   isLoading,
+  loadFailed,
+  onRetry,
   isCategoriesLoading = false,
   showCategoryPicker = false,
   pickerGroups,
@@ -186,6 +192,8 @@ export function RepertoirePiecesSection({
       <div className="flex min-h-0 flex-1 flex-col">
         {isCategoriesLoading ? (
           <RepertoireCategoryPickerSkeleton />
+        ) : loadFailed ? (
+          <LoadFailure what="o repertório" onRetry={onRetry} />
         ) : (
           <RepertoireCategoryPicker
             groups={pickerGroups}
@@ -316,6 +324,8 @@ export function RepertoirePiecesSection({
       >
         {isLoading ? (
           <RepertoirePieceRowsSkeleton />
+        ) : loadFailed ? (
+          <LoadFailure what="as obras" onRetry={onRetry} />
         ) : pieces.length === 0 ? (
           <p className="text-sm text-muted">Nenhuma obra encontrada.</p>
         ) : (

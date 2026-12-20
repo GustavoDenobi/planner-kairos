@@ -4,6 +4,7 @@ import type { EventDetail, EventKind, EventType } from '@/domain/agenda';
 import { eventHasNoAudience, extraAudienceMusicianIds, listMusicianBirthdaysInRange } from '@/domain/agenda';
 import type { AssociableAudience } from '@/application/agenda';
 import { isAgendaCopyOutdated } from '@/application/offline/agenda-cache-use-cases';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useAgenda, useOffline, usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -149,6 +150,8 @@ export function AgendaPage() {
   } | null>(null);
   const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
   const [offlineRangeError, setOfflineRangeError] = useState(false);
+  const [failedContext, setFailedContext] = useState<string | null>(null);
+  const [typesFailed, setTypesFailed] = useState(false);
   const loadGenerationRef = useRef(0);
   const lastServerLoadRef = useRef(0);
 
@@ -172,7 +175,8 @@ export function AgendaPage() {
   ]);
   const currentView = shown?.context === viewContext ? shown.value : null;
   const { events, birthdays, tasks: assignedTasks } = currentView ?? EMPTY_VIEW;
-  const isLoading = showEventTypesView ? isLoadingTypes : !currentView && !offlineRangeError;
+  const loadFailed = !currentView && failedContext === viewContext;
+  const isLoading = showEventTypesView ? isLoadingTypes : !currentView && !offlineRangeError && !loadFailed;
   const currentNotice =
     importantNotice?.context === viewContext
       ? importantNotice.message
@@ -221,6 +225,7 @@ export function AgendaPage() {
     if (typesResult.ok) {
       setEventTypes(typesResult.value);
     }
+    setTypesFailed(!typesResult.ok);
   }, [agenda, org]);
 
   useEffect(() => {
@@ -441,9 +446,7 @@ export function AgendaPage() {
     }
     if (!eventsResult.ok) {
       // Sem resposta confiável: fica o que já está na tela.
-      if (!isShowing(viewContext)) {
-        receive(viewContext, EMPTY_VIEW);
-      }
+      setFailedContext(viewContext);
       return;
     }
 
@@ -478,6 +481,7 @@ export function AgendaPage() {
       options,
     );
     setOfflineRangeError(false);
+    setFailedContext(null);
 
     if (outcome.result === 'applied' || outcome.result === 'pending') {
       const important = options.quiet
@@ -850,6 +854,8 @@ export function AgendaPage() {
           ) : showEventTypesView ? (
             isLoading ? (
               <AgendaEventTypesListSkeleton />
+            ) : typesFailed && eventTypes.length === 0 ? (
+              <LoadFailure what="os tipos de evento" onRetry={() => void loadData()} />
             ) : (
               <AgendaEventTypesSection
                 types={eventTypes}
@@ -862,6 +868,8 @@ export function AgendaPage() {
               Esta semana está fora do intervalo disponível offline (semana atual até 90 dias à
               frente).
             </p>
+          ) : loadFailed ? (
+            <LoadFailure what="a agenda" onRetry={() => void loadData()} />
           ) : viewMode === 'columns' ? (
             <AgendaWeekKanban
               orgSlug={orgSlug ?? ''}

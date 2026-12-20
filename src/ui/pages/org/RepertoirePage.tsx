@@ -9,6 +9,7 @@ import type {
   RepertoirePieceMembership,
 } from '@/domain/repertoire';
 import { DEFAULT_PIECE_LIST_SORT } from '@/domain/repertoire';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -137,6 +138,9 @@ export function RepertoirePage() {
   const [categories, setCategories] = useState<PieceCategory[]>([]);
   const [themes, setThemes] = useState<PieceTheme[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [piecesFailed, setPiecesFailed] = useState(false);
+  const [taxonomyFailed, setTaxonomyFailed] = useState(false);
+  const [pickerFailed, setPickerFailed] = useState(false);
   const [isTaxonomyLoading, setIsTaxonomyLoading] = useState(true);
   const [memberFiltersReady, setMemberFiltersReady] = useState(isAdmin);
   const [pickerContextReady, setPickerContextReady] = useState(false);
@@ -214,6 +218,7 @@ export function RepertoirePage() {
     if (themesResult.ok) {
       setThemes(themesResult.value);
     }
+    setTaxonomyFailed(!categoriesResult.ok || !themesResult.ok);
 
     setIsTaxonomyLoading(false);
   }, [org, repertoire, categoryId]);
@@ -258,6 +263,7 @@ export function RepertoirePage() {
     setPieceMemberships(membershipsResult.ok ? membershipsResult.value : []);
 
     let nextAssignments: AssignmentWithDetails[] = [];
+    let failed = !groupsResult.ok || !membershipsResult.ok;
     if (!isAdmin && userId) {
       const musicianResult = await ensemble.getMyMusician(org.id, userId);
       if (musicianResult.ok) {
@@ -266,8 +272,10 @@ export function RepertoirePage() {
           musicianResult.value.id,
         );
         nextAssignments = assignmentsResult.ok ? assignmentsResult.value : [];
+        failed = failed || !assignmentsResult.ok;
       }
     }
+    setPickerFailed(failed);
     setAssignments(nextAssignments);
 
     const assignedGroupIds = [...new Set(nextAssignments.map((assignment) => assignment.groupId))];
@@ -295,11 +303,13 @@ export function RepertoirePage() {
     }
 
     const categoriesResult = await repertoire.listPieceCategories(org.id);
-    const categoryList = categoriesResult.ok ? categoriesResult.value : [];
 
     const saved = loadRepertoireMemberFilters(org.id, userId);
+    // Sem resposta, a escolha gravada continua valendo.
     const resolvedCategoryId =
-      saved?.categoryId && categoryList.some((category) => category.id === saved.categoryId)
+      saved?.categoryId &&
+      (!categoriesResult.ok ||
+        categoriesResult.value.some((category) => category.id === saved.categoryId))
         ? saved.categoryId
         : '';
 
@@ -334,9 +344,9 @@ export function RepertoirePage() {
 
     const piecesResult = await repertoire.searchPieces(org.id, searchOptions);
 
-    if (piecesResult.ok) {
-      setPieces(piecesResult.value);
-    }
+    // Em caso de falha, a lista anterior não serve: ela pode ser de outro filtro.
+    setPieces(piecesResult.ok ? piecesResult.value : []);
+    setPiecesFailed(!piecesResult.ok);
     setIsLoading(false);
   }, [
     org,
@@ -399,6 +409,13 @@ export function RepertoirePage() {
 
   if (!org) {
     return null;
+  }
+
+  function retryLoad() {
+    void loadTaxonomy();
+    void loadPickerContext();
+    void loadMemberFilters();
+    void loadPieces();
   }
 
   function handleCategoryPickerSelect(
@@ -665,6 +682,10 @@ export function RepertoirePage() {
             categories={categories}
             themes={themes}
             isLoading={isLoading}
+            loadFailed={
+              showCategoryPicker ? taxonomyFailed || pickerFailed : piecesFailed
+            }
+            onRetry={retryLoad}
             isCategoriesLoading={isTaxonomyLoading || !memberFiltersReady || !pickerContextReady}
             showCategoryPicker={showCategoryPicker}
             pickerGroups={pickerGroups}
@@ -705,6 +726,8 @@ export function RepertoirePage() {
         >
           {isTaxonomyLoading ? (
             <OrgListRowsSkeleton count={5} />
+          ) : taxonomyFailed && categories.length === 0 ? (
+            <LoadFailure what="as categorias" onRetry={retryLoad} />
           ) : (
             <RepertoireCategoriesSection
               categories={categories}
@@ -723,6 +746,8 @@ export function RepertoirePage() {
         >
           {isTaxonomyLoading ? (
             <OrgListRowsSkeleton count={5} />
+          ) : taxonomyFailed && themes.length === 0 ? (
+            <LoadFailure what="os temas" onRetry={retryLoad} />
           ) : (
             <RepertoireThemesSection themes={themes} onEdit={openEditThemeModal} />
           )}

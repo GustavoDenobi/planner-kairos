@@ -32,7 +32,7 @@ export function createPieceThemeRepository(): PieceThemeRepository {
         .order('name');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map(mapTheme);

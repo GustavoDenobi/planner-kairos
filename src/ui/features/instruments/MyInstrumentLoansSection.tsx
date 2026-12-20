@@ -33,7 +33,6 @@ export function MyInstrumentLoansSection({
         setLoans(result.value);
       } else {
         setError(instrumentErrorMessage(result.error));
-        setLoans([]);
       }
     });
     return () => {
@@ -42,7 +41,11 @@ export function MyInstrumentLoansSection({
   }, [instruments, organizationId, userId]);
 
   if (loans === null) {
-    return <p className="text-sm text-muted">Carregando…</p>;
+    return error ? (
+      <p className="text-sm text-red-600">{error}</p>
+    ) : (
+      <p className="text-sm text-muted">Carregando…</p>
+    );
   }
 
   const pending = loans.filter((loan) => loan.status === 'pending_acceptance');

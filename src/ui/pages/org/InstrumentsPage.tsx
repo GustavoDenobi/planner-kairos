@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import type { InstrumentDisplayStatus, InstrumentListItem } from '@/domain/instruments';
 import { instrumentDisplayStatus, isLoanOverdue } from '@/domain/instruments';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -16,7 +17,6 @@ import { instrumentPath } from '@/ui/features/instruments/instrument-routes';
 import {
   conditionLabel,
   formatLocalDate,
-  instrumentErrorMessage,
 } from '@/ui/features/instruments/instrument-labels';
 import { useOrgToday } from '@/ui/features/instruments/useOrgToday';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
@@ -63,7 +63,7 @@ function CollectionTab({
   const [items, setItems] = useState<InstrumentListItem[]>([]);
   const [parts, setParts] = useState<PartWithDivisions[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [formOpen, setFormOpen] = useState(false);
@@ -74,10 +74,8 @@ function CollectionTab({
     setIsLoading(false);
     if (result.ok) {
       setItems(result.value);
-      setError(null);
-    } else {
-      setError(instrumentErrorMessage(result.error));
     }
+    setLoadFailed(!result.ok);
   }, [instruments, organizationId]);
 
   useEffect(() => {
@@ -175,12 +173,13 @@ function CollectionTab({
             </div>
           </>
         )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
 
       <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${scrollContentEndPaddingClass}`}>
         {isLoading ? (
           <p className="text-sm text-muted">Carregando…</p>
+        ) : loadFailed && items.length === 0 ? (
+          <LoadFailure what="os instrumentos" onRetry={() => void load()} />
         ) : items.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
             Nenhum instrumento cadastrado. Cadastre o acervo da organização para controlar com quem

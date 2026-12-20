@@ -7,9 +7,13 @@ export async function getPieceEventHistory(
   organizationId: string,
   pieceId: string,
 ) {
-  const history: PieceEventHistory = await eventRepo.getPieceEventHistory(
-    organizationId,
-    pieceId,
-  );
-  return Result.ok(history);
+  try {
+    const history: PieceEventHistory = await eventRepo.getPieceEventHistory(
+      organizationId,
+      pieceId,
+    );
+    return Result.ok(history);
+  } catch {
+    return Result.fail('load_failed');
+  }
 }

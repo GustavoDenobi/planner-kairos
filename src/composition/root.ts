@@ -3,6 +3,7 @@ import { startConnectionMonitor } from '@/application/offline/connection';
 import { createAgendaUseCases, invalidateWriterContextCache } from '@/application/agenda';
 import { createOfflineUseCases } from '@/application/offline';
 import { noteOwnAgendaChange } from '@/application/offline/agenda-cache-use-cases';
+import { noteOwnTaskChange } from '@/application/offline/screen-copy-use-cases';
 import { createRepertoireUseCases } from '@/application/repertoire';
 import { createEnsembleUseCases } from '@/application/ensemble';
 import { createIdentityUseCases } from '@/application/identity';
@@ -255,8 +256,16 @@ export function createAppServices() {
   });
 
   const practice = createPracticeUseCases({
-    taskRepo: createPracticeTaskRepository(),
-    submissionRepo: createPracticeSubmissionRepository(),
+    taskRepo: afterWrites(
+      createPracticeTaskRepository(),
+      ['create', 'update', 'setAudience', 'setClosed', 'delete'],
+      noteOwnTaskChange,
+    ),
+    submissionRepo: afterWrites(
+      createPracticeSubmissionRepository(),
+      ['create', 'review', 'delete'],
+      noteOwnTaskChange,
+    ),
     assignmentRepo,
     groupRepo,
     lessonReleaseRepo,

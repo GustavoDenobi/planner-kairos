@@ -206,7 +206,7 @@ export function createAssignmentRepository(): AssignmentRepository {
         .in('group_id', groupIds);
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map((row): AssignmentGroupingRow => {

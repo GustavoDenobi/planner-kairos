@@ -76,6 +76,7 @@ export function PracticeReferenceField({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<PieceListItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [piece, setPiece] = useState<PieceDetail | null>(null);
   const [tocEntries, setTocEntries] = useState<PieceFileTocEntry[]>([]);
 
@@ -128,6 +129,7 @@ export function PracticeReferenceField({
         query: query || undefined,
       });
       setSearchResults(result.ok ? result.value : []);
+      setSearchFailed(!result.ok);
       setIsSearching(false);
     },
     [organizationId, repertoire],
@@ -207,6 +209,7 @@ export function PracticeReferenceField({
           pieces={searchResults}
           onSearch={(query) => void searchPieces(query)}
           isSearching={isSearching}
+          searchFailed={searchFailed}
           onSelect={(selectedPieceId) =>
             onChange({ kind: "piece", pieceId: selectedPieceId })
           }

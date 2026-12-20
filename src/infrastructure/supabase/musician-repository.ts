@@ -274,7 +274,7 @@ export function createMusicianRepository(): MusicianRepository {
       return data ? mapMusician(data) : null;
     },
 
-    async getByUserId(organizationId, userId) {
+    async getByUserId(organizationId, userId, options) {
       const { data, error } = await supabase
         .from('musicians')
         .select(MUSICIAN_COLUMNS)
@@ -282,6 +282,9 @@ export function createMusicianRepository(): MusicianRepository {
         .eq('user_id', userId)
         .maybeSingle();
 
+      if (error && options?.failOnError) {
+        throw new Error(error.message);
+      }
       if (error || !data) {
         return null;
       }

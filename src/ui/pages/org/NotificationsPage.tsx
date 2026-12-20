@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   describeNotification,
@@ -13,9 +13,16 @@ import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { IconCheck, IconClipboardCheck, IconUsers } from '@kairos/ui/icons';
 import { useNotificationInbox } from '@/ui/features/notifications/NotificationsContext';
+import {
+  describeNotices,
+  joinNotices,
+  withNoticesRead,
+} from '@/ui/features/notifications/notice-updates';
 import { formatNotificationTime } from '@/ui/features/notifications/notification-time';
 import { PushOptInCard } from '@/ui/features/notifications/PushOptInCard';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { useIsOrgAdmin } from '@/ui/hooks/useIsOrgAdmin';
 import {
   listPageHeightClass,
@@ -35,10 +42,12 @@ function KindIcon({ notification }: { notification: Notification }) {
 function NotificationCard({
   notification,
   now,
+  highlighted,
   onOpen,
 }: {
   notification: Notification;
   now: Date;
+  highlighted: boolean;
   onOpen: (notification: Notification) => void;
 }) {
   const unread = isUnread(notification);
@@ -52,7 +61,7 @@ function NotificationCard({
         aria-label={`${notificationPlainText(notification)}${unread ? ', não lido' : ''}`}
         className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:border-primary/40 ${
           unread ? 'border-primary/30 bg-surface' : 'border-border bg-surface'
-        }`}
+        } ${highlighted ? 'update-highlight' : ''}`}
       >
         <KindIcon notification={notification} />
         <div className="min-w-0 flex-1">
@@ -78,6 +87,8 @@ function NotificationCard({
   );
 }
 
+const describeRecent = (recent: { items: Notification[] }) => describeNotices(recent.items);
+
 export function NotificationsPage() {
   const { orgSlug = '' } = useParams();
   const navigate = useNavigate();
@@ -86,66 +97,79 @@ export function NotificationsPage() {
   const org = organizations.find((o) => o.slug === orgSlug);
   const isAdmin = useIsOrgAdmin(org);
   const inbox = useNotificationInbox();
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
+  const online = connection === 'online';
 
-  const [items, setItems] = useState<Notification[] | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState(false);
+  const orgId = org?.id ?? null;
+  const { recent } = inbox;
+  const { shown, hasPending, highlightedKeys, receive, applyPending } =
+    useLocalFirst<NonNullable<typeof recent>>(describeRecent);
+  const shownRecent = orgId && shown?.context === orgId ? shown.value : null;
+  /** A próxima lista traz só o que a própria pessoa fez aqui: entra sem aviso. */
+  const ownChangeRef = useRef(false);
+  /** Mais antigos que os do aparelho, carregados nesta visita. */
+  const [older, setOlder] = useState<{
+    context: string;
+    items: Notification[];
+    hasMore: boolean;
+  } | null>(null);
+  const shownOlder = older?.context === orgId ? older : null;
+  const [moreError, setMoreError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  useLoadingBar('notifications', items === null && !error && online);
 
-  const orgId = org?.id ?? null;
+  const items = useMemo(
+    () => shownRecent && joinNotices(shownRecent.items, shownOlder?.items ?? []),
+    [shownRecent, shownOlder],
+  );
+  const hasMore = online && (shownOlder ?? shownRecent)?.hasMore === true;
+  const error = inbox.recentFailed && !items;
+  useLoadingBar('notifications', !items && !error && connection !== 'offline');
 
-  const loadFirstPage = useCallback(async () => {
-    if (!orgId) {
-      return;
-    }
-    const result = await notifications.listPage(orgId);
-    setNow(new Date());
-    if (!result.ok) {
-      setError(true);
-      return;
-    }
-    setError(false);
-    setItems(result.value.items);
-    setHasMore(result.value.hasMore);
-  }, [notifications, orgId]);
-
-  // Recarrega quando chega aviso novo (inbox.version muda pelo Realtime).
   useEffect(() => {
-    if (online) {
-      void loadFirstPage();
+    if (!orgId || !recent) {
+      return;
     }
-  }, [loadFirstPage, online, inbox.version]);
+    setNow(new Date());
+    const quiet = ownChangeRef.current;
+    ownChangeRef.current = false;
+    if (receive(orgId, recent, { quiet }).result === 'same') {
+      // Só mudou o que já foi lido: entra sem aviso.
+      receive(orgId, recent, { quiet: true });
+    }
+  }, [orgId, recent, receive]);
 
   async function loadMore() {
-    if (!orgId || !items || items.length === 0) {
+    const last = items?.[items.length - 1];
+    if (!orgId || !items || !last) {
       return;
     }
     setLoadingMore(true);
-    const result = await notifications.listPage(orgId, items[items.length - 1]!.updatedAt);
+    const result = await notifications.listPage(orgId, last.updatedAt);
     setLoadingMore(false);
-    if (!result.ok) {
-      setError(true);
-      return;
+    setMoreError(!result.ok);
+    if (result.ok) {
+      setOlder({
+        context: orgId,
+        items: joinNotices(items, result.value.items),
+        hasMore: result.value.hasMore,
+      });
     }
-    const known = new Set(items.map((item) => item.id));
-    setItems([...items, ...result.value.items.filter((item) => !known.has(item.id))]);
-    setHasMore(result.value.hasMore);
   }
 
-  function markLocallyRead(ids: Set<string>) {
+  function markLocallyRead(ids: ReadonlySet<string>) {
     const readAt = new Date().toISOString();
-    setItems((current) =>
-      current?.map((item) => (ids.has(item.id) && !item.readAt ? { ...item, readAt } : item)) ??
-      null,
+    ownChangeRef.current = !hasPending;
+    inbox.markReadLocally(ids);
+    setOlder((current) =>
+      current && { ...current, items: withNoticesRead(current.items, ids, readAt) },
     );
   }
 
-  async function handleOpen(notification: Notification) {
-    if (isUnread(notification)) {
+  function handleOpen(notification: Notification) {
+    // Sem conexão o servidor não fica sabendo: continua como não lido.
+    if (online && isUnread(notification)) {
       markLocallyRead(new Set([notification.id]));
       void notifications.markRead([notification.id]).then(() => inbox.refresh());
     }
@@ -163,7 +187,10 @@ export function NotificationsPage() {
     const result = await notifications.markAllRead(orgId);
     setMarkingAll(false);
     if (result.ok) {
-      markLocallyRead(new Set(items?.map((item) => item.id) ?? []));
+      applyPending();
+      markLocallyRead(
+        new Set([...(recent?.items ?? []), ...(items ?? [])].map((item) => item.id)),
+      );
       inbox.refresh();
     }
   }
@@ -173,6 +200,11 @@ export function NotificationsPage() {
 
   return (
     <div className={`flex flex-col ${pageContentClass} ${listPageHeightClass}`}>
+      <UpdateNotice
+        message={hasPending ? 'Há avisos novos' : null}
+        actionLabel="Mostrar"
+        onAction={applyPending}
+      />
       <div className="flex shrink-0 items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-text">Avisos</h1>
         <button
@@ -188,22 +220,27 @@ export function NotificationsPage() {
 
       <div className={`mt-4 max-w-2xl ${listScrollAreaClass}`}>
         {online ? <PushOptInCard /> : null}
-        {!online ? (
+        {connection === 'offline' && items ? (
+          <p className="mb-3 text-sm text-muted">
+            Sem conexão. Estes são os avisos salvos neste aparelho.
+          </p>
+        ) : null}
+        {connection === 'offline' && !items ? (
           <div className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-muted">
-            Sem conexão. Os avisos aparecem quando a internet voltar.
+            Sem conexão. Ainda não há avisos salvos neste aparelho.
           </div>
-        ) : error && items === null ? (
+        ) : error ? (
           <div className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm">
             <p className="text-red-600 dark:text-red-400">Não foi possível carregar os avisos.</p>
             <button
               type="button"
-              onClick={() => void loadFirstPage()}
+              onClick={inbox.refresh}
               className="mt-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white"
             >
               Tentar de novo
             </button>
           </div>
-        ) : items !== null && items.length === 0 ? (
+        ) : items?.length === 0 ? (
           <div className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
             <p className="font-medium text-text">Nenhum aviso por aqui.</p>
             <p className="mt-1">
@@ -223,13 +260,14 @@ export function NotificationsPage() {
                       key={item.id}
                       notification={item}
                       now={now}
-                      onOpen={(n) => void handleOpen(n)}
+                      highlighted={highlightedKeys.has(item.id)}
+                      onOpen={handleOpen}
                     />
                   ))}
                 </ul>
               </section>
             ))}
-            {error ? (
+            {moreError ? (
               <p className="mb-3 text-sm text-red-600 dark:text-red-400">
                 Não foi possível carregar mais avisos.
               </p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { ClampedText } from '@kairos/ui/ClampedText';
 import { useMarkSubjectNotificationsRead } from '@/ui/features/notifications/useMarkSubjectNotificationsRead';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -325,6 +326,8 @@ export function PieceDetailPage() {
     }
   }
 
+  const [pieceFailed, setPieceFailed] = useState(false);
+
   async function loadPiece() {
     if (!org || !pieceId) {
       return;
@@ -341,9 +344,13 @@ export function PieceDetailPage() {
     if (pieceResult.ok) {
       setPiece(pieceResult.value);
       await refreshResolvedAccess(pieceResult.value);
-    } else {
+    } else if (pieceResult.error === 'not_found') {
       setPiece(null);
+    } else {
+      // Sem resposta: a obra já aberta continua na tela.
+      setPiece((current) => (current?.id === pieceId ? current : null));
     }
+    setPieceFailed(!pieceResult.ok && pieceResult.error !== 'not_found');
 
     if (categoriesResult.ok) {
       setCategories(categoriesResult.value);
@@ -384,7 +391,11 @@ export function PieceDetailPage() {
     return (
       <div className="space-y-4">
         <BackButton fallbackTo={repertoirePath(orgSlug!, 'pieces')} />
-        <p className="text-sm text-muted">Obra não encontrada.</p>
+        {pieceFailed ? (
+          <LoadFailure what="a obra" onRetry={() => void loadPiece()} />
+        ) : (
+          <p className="text-sm text-muted">Obra não encontrada.</p>
+        )}
       </div>
     );
   }

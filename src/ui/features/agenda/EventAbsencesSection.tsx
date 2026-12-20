@@ -165,20 +165,18 @@ export function EventAbsencesSection({
 
   return (
     <section className="space-y-4">
-      <div>
-        <p className="text-sm text-muted">
-          Participantes: {participants.length}
-        </p>
-        <p className="text-sm text-muted">
-          Ausentes: {absentCount}
-        </p>
-      </div>
+      {snapshot && (
+        <div>
+          <p className="text-sm text-muted">Participantes: {participants.length}</p>
+          <p className="text-sm text-muted">Ausentes: {absentCount}</p>
+        </div>
+      )}
 
       {error && (
         <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
       )}
 
-      {participants.length === 0 ? (
+      {!snapshot ? null : participants.length === 0 ? (
         <p className="text-sm text-muted">Nenhum participante associado a este evento.</p>
       ) : (
         <>

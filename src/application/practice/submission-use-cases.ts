@@ -30,6 +30,7 @@ export type SubmitPracticeRecordingInput = {
 export type SubmitPracticeRecordingError =
   | PracticeSubmissionValidationError
   | 'not_a_member'
+  | 'load_failed'
   | 'not_found'
   | 'not_a_student'
   | 'task_closed'
@@ -158,6 +159,7 @@ export async function reviewPracticeSubmission(
   Result<
     PracticeSubmission,
     | 'not_a_member'
+    | 'load_failed'
     | 'not_found'
     | 'not_allowed'
     | 'feedback_too_long'
@@ -209,7 +211,7 @@ export async function withdrawPracticeSubmission(
   organizationId: string,
   userId: string,
   submissionId: string,
-): Promise<Result<void, 'not_a_member' | 'not_found' | 'not_allowed' | 'delete_failed'>> {
+): Promise<Result<void, 'not_a_member' | 'load_failed' | 'not_found' | 'not_allowed' | 'delete_failed'>> {
   const contextResult = await deps.loadContext(organizationId, userId);
   if (!contextResult.ok) {
     return contextResult;

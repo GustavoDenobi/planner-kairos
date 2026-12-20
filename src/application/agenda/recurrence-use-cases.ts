@@ -200,7 +200,7 @@ export async function getRecurrence(
   organizationId: string,
   userId: string,
   recurrenceId: string,
-): Promise<Result<EventRecurrence, 'not_found' | 'not_allowed' | 'not_a_member'>> {
+): Promise<Result<EventRecurrence, 'not_found' | 'not_allowed' | 'not_a_member' | 'load_failed'>> {
   const contextResult = await loadWriterContext(
     membershipRepo,
     musicianRepo,

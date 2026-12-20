@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PieceListItem } from '@/domain/repertoire';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { Modal } from '@kairos/ui/Modal';
 
 type EventProgramPiecePickerProps = {
@@ -8,6 +9,7 @@ type EventProgramPiecePickerProps = {
   pieces: PieceListItem[];
   onSearch: (query: string) => void;
   isSearching: boolean;
+  searchFailed: boolean;
   onSelect: (pieceId: string) => void;
 };
 
@@ -17,6 +19,7 @@ export function EventProgramPiecePicker({
   pieces,
   onSearch,
   isSearching,
+  searchFailed,
   onSelect,
 }: EventProgramPiecePickerProps) {
   const [query, setQuery] = useState('');
@@ -52,6 +55,8 @@ export function EventProgramPiecePicker({
 
         {isSearching ? (
           <p className="text-sm text-muted">Buscando…</p>
+        ) : searchFailed ? (
+          <LoadFailure what="as obras" onRetry={() => onSearch(query)} />
         ) : pieces.length === 0 ? (
           <p className="text-sm text-muted">Nenhuma obra disponível.</p>
         ) : (

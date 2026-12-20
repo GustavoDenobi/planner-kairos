@@ -15,14 +15,22 @@ export type EventAbsencesSnapshot = {
   absentMusicianIds: string[];
 };
 
-async function loadEventAbsencesSnapshot(
+/** Falha de rede vira `load_failed`, em vez de parecer evento sem participantes. */
+function orLoadFailed<A extends unknown[], T>(run: (...args: A) => Promise<T>) {
+  return (...args: A) => run(...args).catch(() => Result.fail('load_failed' as const));
+}
+
+const loadEventAbsencesSnapshot = orLoadFailed(fetchEventAbsencesSnapshot);
+const assertCanManageAbsences = orLoadFailed(checkCanManageAbsences);
+
+async function fetchEventAbsencesSnapshot(
   eventRepo: EventRepository,
   assignmentRepo: AssignmentRepository,
   absenceRepo: EventAbsenceRepository,
   organizationId: string,
   eventId: string,
 ): Promise<Result<EventAbsencesSnapshot, 'not_found'>> {
-  const event = await eventRepo.getById(organizationId, eventId);
+  const event = await eventRepo.getById(organizationId, eventId, { failOnError: true });
   if (!event) {
     return Result.fail('not_found');
   }
@@ -70,7 +78,7 @@ async function loadEventAbsencesSnapshot(
   });
 }
 
-async function assertCanManageAbsences(
+async function checkCanManageAbsences(
   membershipRepo: MembershipRepository,
   musicianRepo: MusicianRepository,
   assignmentRepo: AssignmentRepository,
@@ -92,7 +100,7 @@ async function assertCanManageAbsences(
     return contextResult;
   }
 
-  const event = await eventRepo.getById(organizationId, eventId);
+  const event = await eventRepo.getById(organizationId, eventId, { failOnError: true });
   if (!event) {
     return Result.fail('not_found' as const);
   }
@@ -204,11 +212,22 @@ export async function toggleEventAbsence(
     return Result.fail('absence_failed' as const);
   }
 
-  return loadEventAbsencesSnapshot(
+  const fresh = await loadEventAbsencesSnapshot(
     eventRepo,
     assignmentRepo,
     absenceRepo,
     organizationId,
     eventId,
   );
+  if (fresh.ok || fresh.error !== 'load_failed') {
+    return fresh;
+  }
+  // A presença já foi gravada; só a releitura falhou.
+  const { participants, absentMusicianIds } = snapshotResult.value;
+  return Result.ok({
+    participants,
+    absentMusicianIds: isAbsent
+      ? absentMusicianIds.filter((id) => id !== musicianId)
+      : [...absentMusicianIds, musicianId],
+  });
 }

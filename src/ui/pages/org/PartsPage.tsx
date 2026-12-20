@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { PartDivision, PartKind } from '@/domain/ensemble';
 import type { PartRemovalImpact, PartWithDivisions } from '@/application/ports/part-repository';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
@@ -54,6 +55,7 @@ export function PartsPage() {
   const [isLoadingPartRemovalImpact, setIsLoadingPartRemovalImpact] = useState(false);
   const [isDeletingPart, setIsDeletingPart] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const isAdmin = org?.accessRole === 'admin' || org?.accessRole === 'owner';
   const isSearching = normalizeSearchText(searchQuery).length > 0;
@@ -61,19 +63,22 @@ export function PartsPage() {
     () => parts.filter((part) => matchesSearchText(part.name, searchQuery)),
     [parts, searchQuery],
   );
-  useEffect(() => {
+  const loadParts = useCallback(async () => {
     if (!org) {
       return;
     }
-
     setIsLoading(true);
-    ensemble.listParts(org.id).then((result) => {
-      if (result.ok) {
-        setParts(result.value);
-      }
-      setIsLoading(false);
-    });
+    const result = await ensemble.listParts(org.id);
+    if (result.ok) {
+      setParts(result.value);
+    }
+    setLoadFailed(!result.ok);
+    setIsLoading(false);
   }, [ensemble, org]);
+
+  useEffect(() => {
+    void loadParts();
+  }, [loadParts]);
 
   if (!org) {
     return null;
@@ -406,6 +411,8 @@ export function PartsPage() {
     >
       {isLoading ? (
         <PartsListSkeleton />
+      ) : loadFailed && parts.length === 0 ? (
+        <LoadFailure what="as partes" onRetry={() => void loadParts()} />
       ) : parts.length === 0 ? (
         <p className="text-sm text-muted">Nenhuma parte cadastrada.</p>
       ) : filteredParts.length === 0 ? (

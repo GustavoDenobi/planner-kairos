@@ -123,7 +123,7 @@ async function loadPieceIdsAccessibleForPart(
     ]);
 
   if (piecePartError || error || !files) {
-    return [];
+    throw new Error((piecePartError ?? error)?.message ?? 'load_failed');
   }
 
   const restrictedPartIdsByPiece = new Map<string, Set<string>>();
@@ -213,7 +213,7 @@ async function loadUnlinkedPieceIds(organizationId: string): Promise<string[]> {
     .eq('organization_id', organizationId);
 
   if (linkedError) {
-    return [];
+    throw new Error(linkedError.message);
   }
 
   const linkedPieceIds = new Set((linkedRows ?? []).map((row) => row.piece_id));
@@ -225,7 +225,7 @@ async function loadUnlinkedPieceIds(organizationId: string): Promise<string[]> {
     .is('deleted_at', null);
 
   if (piecesError || !pieces) {
-    return [];
+    throw new Error(piecesError?.message ?? 'load_failed');
   }
 
   return pieces.filter((piece) => !linkedPieceIds.has(piece.id)).map((piece) => piece.id);
@@ -239,7 +239,7 @@ async function loadThemesForPiece(organizationId: string, pieceId: string) {
     .eq('piece_id', pieceId);
 
   if (error || !data) {
-    return [];
+    throw new Error(error?.message ?? 'load_failed');
   }
 
   return data
@@ -338,7 +338,7 @@ export function createPieceRepository(): PieceRepository {
           .in('theme_id', options.themeIds);
 
         if (linkError || !linkRows) {
-          return [];
+          throw new Error(linkError?.message ?? 'load_failed');
         }
 
         const counts = new Map<string, number>();
@@ -372,7 +372,7 @@ export function createPieceRepository(): PieceRepository {
           .eq('group_id', options.groupId);
 
         if (groupError || !groupRows) {
-          return [];
+          throw new Error(groupError?.message ?? 'load_failed');
         }
 
         const groupPieceIds = groupRows.map((row) => row.piece_id);
@@ -416,7 +416,7 @@ export function createPieceRepository(): PieceRepository {
       const { data, error } = await query;
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       const normalizedQuery = options?.query?.trim().toLowerCase() ?? '';
@@ -472,7 +472,7 @@ export function createPieceRepository(): PieceRepository {
       return sortPieceListItems(items, options?.sort ?? DEFAULT_PIECE_LIST_SORT);
     },
 
-    async getById(organizationId, pieceId) {
+    async getById(organizationId, pieceId, options) {
       const { data, error } = await supabase
         .from('pieces')
         .select(`${PIECE_COLUMNS}, piece_categories (${CATEGORY_COLUMNS})`)
@@ -480,6 +480,9 @@ export function createPieceRepository(): PieceRepository {
         .eq('id', pieceId)
         .maybeSingle();
 
+      if (error && options?.failOnError) {
+        throw new Error(error.message);
+      }
       if (error || !data) {
         return null;
       }
@@ -493,7 +496,8 @@ export function createPieceRepository(): PieceRepository {
         color: string | null;
       };
 
-      return buildPieceDetail(organizationId, data, mapCategory(categoryRow));
+      const detail = buildPieceDetail(organizationId, data, mapCategory(categoryRow));
+      return options?.failOnError ? detail : detail.catch(() => null);
     },
 
     async create(organizationId, input: PieceInput) {

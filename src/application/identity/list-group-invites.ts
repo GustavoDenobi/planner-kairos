@@ -5,6 +5,9 @@ export async function listGroupInvites(
   inviteRepo: GroupInviteRepository,
   organizationId: string,
 ) {
-  const invites = await inviteRepo.listForOrg(organizationId);
-  return Result.ok(invites);
+  try {
+    return Result.ok(await inviteRepo.listForOrg(organizationId));
+  } catch {
+    return Result.fail('load_failed');
+  }
 }

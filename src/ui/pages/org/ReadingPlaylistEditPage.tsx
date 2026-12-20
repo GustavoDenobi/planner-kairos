@@ -28,6 +28,7 @@ import {
   programUnitFromPlaylistItem,
   releaseMatchesTarget,
 } from '@/domain/repertoire';
+import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -1530,6 +1531,8 @@ function AddScoreFileModal({
 }: AddScoreFileModalProps) {
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
   const [pieceTitle, setPieceTitle] = useState('');
   const [pieceCategory, setPieceCategory] = useState<ReadingPlaylistPieceCategory | null>(
@@ -1567,16 +1570,13 @@ function AddScoreFileModal({
     const timeout = window.setTimeout(async () => {
       setIsSearching(true);
       const result = await repertoire.searchPieces(orgId, { query: query || undefined });
-      if (result.ok) {
-        setSearchResults(result.value);
-      } else {
-        setSearchResults([]);
-      }
+      setSearchResults(result.ok ? result.value : []);
+      setSearchFailed(!result.ok);
       setIsSearching(false);
     }, 300);
 
     return () => window.clearTimeout(timeout);
-  }, [open, query, orgId, repertoire]);
+  }, [open, query, orgId, repertoire, searchAttempt]);
 
   async function handleSelectPiece(pieceId: string, title: string) {
     setSelectedPieceId(pieceId);
@@ -1818,6 +1818,11 @@ function AddScoreFileModal({
             />
             {isSearching ? (
               <p className="text-sm text-muted">Buscando…</p>
+            ) : searchFailed ? (
+              <LoadFailure
+                what="as obras"
+                onRetry={() => setSearchAttempt((attempt) => attempt + 1)}
+              />
             ) : searchResults.length === 0 ? (
               <p className="text-sm text-muted">Nenhuma obra encontrada.</p>
             ) : (

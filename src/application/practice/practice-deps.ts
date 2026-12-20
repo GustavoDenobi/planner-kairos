@@ -19,7 +19,7 @@ export type PracticeAccessContext = PracticeWriterContext & {
 export type LoadPracticeAccessContext = (
   organizationId: string,
   userId: string,
-) => Promise<Result<PracticeAccessContext, 'not_a_member'>>;
+) => Promise<Result<PracticeAccessContext, 'not_a_member' | 'load_failed'>>;
 
 export type PracticeDeps = {
   taskRepo: PracticeTaskRepository;

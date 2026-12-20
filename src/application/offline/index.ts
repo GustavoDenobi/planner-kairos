@@ -11,6 +11,8 @@ import type { OfflinePlaylistCache } from '@/application/ports/offline-playlist-
 import type { OfflineAgendaCache } from '@/application/ports/offline-agenda-cache';
 import type { OfflineMusicianCache } from '@/application/ports/offline-musician-cache';
 import type { OfflineOrgImageCache } from '@/application/ports/offline-org-image-cache';
+import type { OfflineScreenCache } from '@/application/ports/offline-screen-cache';
+import type { PracticeTaskList } from '@/application/practice';
 import type { EventRepository } from '@/application/ports/event-repository';
 import type { EventTypeRepository } from '@/application/ports/event-type-repository';
 import type { AssignmentRepository } from '@/application/ports/assignment-repository';
@@ -128,6 +130,13 @@ import {
   removeOrgImageFromCache,
   resolveOrgImageObjectUrl,
 } from './org-image-cache-use-cases';
+import {
+  getNoticesCopy,
+  getPracticeTasksCopy,
+  saveNoticesCopy,
+  savePracticeTasksCopy,
+  type NoticesCopy,
+} from './screen-copy-use-cases';
 import type { CachePlaylistProgress } from './types';
 
 export type OfflineStoragePorts = {
@@ -140,6 +149,7 @@ export type OfflineStoragePorts = {
   agendaCache: OfflineAgendaCache;
   musicianCache: OfflineMusicianCache;
   orgImageCache: OfflineOrgImageCache;
+  screenCache: OfflineScreenCache;
 };
 
 export type OfflineUseCaseDeps = {
@@ -173,6 +183,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
   const agendaCache = deps.offlineStorage.agendaCache;
   const musicianCache = deps.offlineStorage.musicianCache;
   const orgImageCache = deps.offlineStorage.orgImageCache;
+  const screenCache = deps.offlineStorage.screenCache;
   const getOrgImageSignedUrl = (storageKey: string) => deps.fileStorage.getSignedUrl(storageKey);
 
   return {
@@ -623,6 +634,18 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
     getCachedAgendaMeta: (organizationId: string, userId: string) =>
       getCachedAgendaMeta(agendaCache, organizationId, userId),
 
+    getPracticeTasksCopy: (organizationId: string, userId: string) =>
+      getPracticeTasksCopy(screenCache, organizationId, userId),
+
+    savePracticeTasksCopy: (organizationId: string, userId: string, list: PracticeTaskList) =>
+      savePracticeTasksCopy(screenCache, organizationId, userId, list),
+
+    getNoticesCopy: (organizationId: string, userId: string) =>
+      getNoticesCopy(screenCache, organizationId, userId),
+
+    saveNoticesCopy: (organizationId: string, userId: string, copy: NoticesCopy) =>
+      saveNoticesCopy(screenCache, organizationId, userId, copy),
+
     cacheMusiciansForOffline: (organizationId: string, userId: string) =>
       cacheMusiciansForOffline(
         deps.musicianRepo,
@@ -734,10 +757,12 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
       await fileCache.clearAll();
       await annotationStore.clearAll();
       await navigationShortcutStore.clearAll();
+      await tocEntryStore.clearAll();
       await playlistCache.clearAll();
       await agendaCache.clearAll();
       await musicianCache.clearAll();
       await orgImageCache.clearAll();
+      await screenCache.clearAll();
       await clearIdentitySnapshot(identityStore);
     },
   };
@@ -745,6 +770,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
 
 export type OfflineUseCases = ReturnType<typeof createOfflineUseCases>;
 
+export type { NoticesCopy } from './screen-copy-use-cases';
 export type { CachePlaylistProgress, OfflineStatus, ResolvedPieceFile } from './types';
 export type { OfflineFileStatus } from './types';
 export type { CachedEventsInRangeOptions, CachedEventsInRangeResult } from './agenda-cache-use-cases';

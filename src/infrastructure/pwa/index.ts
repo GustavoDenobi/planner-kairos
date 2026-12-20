@@ -7,6 +7,7 @@ import { createOfflineOrgImageCache } from './offline-org-image-cache';
 import { createOfflineNavigationShortcutStore } from './offline-navigation-shortcut-store';
 import { createOfflineTocEntryStore } from './offline-toc-entry-store';
 import { createOfflinePlaylistCache } from './offline-playlist-cache';
+import { createOfflineScreenCache } from './offline-screen-cache';
 
 export type OfflineStorage = {
   fileCache: ReturnType<typeof createOfflineFileCache>;
@@ -18,6 +19,7 @@ export type OfflineStorage = {
   agendaCache: ReturnType<typeof createOfflineAgendaCache>;
   musicianCache: ReturnType<typeof createOfflineMusicianCache>;
   orgImageCache: ReturnType<typeof createOfflineOrgImageCache>;
+  screenCache: ReturnType<typeof createOfflineScreenCache>;
 };
 
 export function createOfflineStorage(): OfflineStorage {
@@ -31,6 +33,7 @@ export function createOfflineStorage(): OfflineStorage {
     agendaCache: createOfflineAgendaCache(),
     musicianCache: createOfflineMusicianCache(),
     orgImageCache: createOfflineOrgImageCache(),
+    screenCache: createOfflineScreenCache(),
   };
 }
 
@@ -43,5 +46,6 @@ export async function clearAllOfflineData(storage: OfflineStorage): Promise<void
   await storage.agendaCache.clearAll();
   await storage.musicianCache.clearAll();
   await storage.orgImageCache.clearAll();
+  await storage.screenCache.clearAll();
   await storage.identityStore.clear();
 }

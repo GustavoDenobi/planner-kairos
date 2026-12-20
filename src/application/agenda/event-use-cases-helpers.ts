@@ -16,7 +16,7 @@ export type EventWriterContext = {
   musicianGroupIdsByMusicianId: Record<string, string[]>;
 };
 
-type WriterContextResult = Result<EventWriterContext, 'not_a_member'>;
+type WriterContextResult = Result<EventWriterContext, 'not_a_member' | 'load_failed'>;
 
 // Quase todo caso de uso de agenda, prática e anotações começa carregando este
 // contexto (membership, platform admin, músico, assignments). Ele muda pouco, então
@@ -63,6 +63,7 @@ export function loadWriterContext(
   const entry: WriterContextCacheEntry = {
     generation: writerContextGeneration,
     expiresAt: now + WRITER_CONTEXT_TTL_MS,
+    // Falha de rede não é "não é membro".
     promise: fetchWriterContext(
       membershipRepo,
       musicianRepo,
@@ -70,24 +71,17 @@ export function loadWriterContext(
       orgRepo,
       organizationId,
       userId,
-    ),
+    ).catch(() => Result.fail('load_failed')),
   };
   byKey.set(key, entry);
 
   const cache = byKey;
   // Só guarda sucesso: "não é membro" e erros são buscados de novo na próxima vez.
-  entry.promise.then(
-    (result) => {
-      if (!result.ok && cache.get(key) === entry) {
-        cache.delete(key);
-      }
-    },
-    () => {
-      if (cache.get(key) === entry) {
-        cache.delete(key);
-      }
-    },
-  );
+  void entry.promise.then((result) => {
+    if (!result.ok && cache.get(key) === entry) {
+      cache.delete(key);
+    }
+  });
 
   return entry.promise;
 }
@@ -101,7 +95,7 @@ async function fetchWriterContext(
   userId: string,
 ): Promise<WriterContextResult> {
   const [membership, isPlatformAdmin] = await Promise.all([
-    membershipRepo.getByUserAndOrg(organizationId, userId),
+    membershipRepo.getByUserAndOrg(organizationId, userId, { failOnError: true }),
     orgRepo.isPlatformAdmin(userId),
   ]);
 
@@ -113,9 +107,9 @@ async function fetchWriterContext(
     isPlatformAdmin ||
     membership?.accessRole === 'owner' ||
     membership?.accessRole === 'admin';
-  const musician = await musicianRepo.getByUserId(organizationId, userId);
+  const musician = await musicianRepo.getByUserId(organizationId, userId, { failOnError: true });
   const assignments = musician
-    ? await assignmentRepo.listForMusician(organizationId, musician.id).catch(() => [])
+    ? await assignmentRepo.listForMusician(organizationId, musician.id)
     : [];
   const writableGroupIds = [
     ...new Set(

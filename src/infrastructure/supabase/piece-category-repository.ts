@@ -35,7 +35,7 @@ export function createPieceCategoryRepository(): PieceCategoryRepository {
         .order('name');
 
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'load_failed');
       }
 
       return data.map(mapCategory);
@@ -105,7 +105,7 @@ export function createPieceCategoryRepository(): PieceCategoryRepository {
         .is('deleted_at', null);
 
       if (error) {
-        return 0;
+        throw new Error(error.message);
       }
 
       return count ?? 0;

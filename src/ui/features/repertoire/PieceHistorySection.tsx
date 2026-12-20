@@ -130,7 +130,7 @@ export function PieceHistorySection({
         <div className="rounded-xl border border-border bg-surface px-4 py-3">
           <p className="text-sm font-medium text-text">Execuções neste ano</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-text">
-            {isLoading ? '…' : performancesThisYear}
+            {isLoading ? '…' : error ? '—' : performancesThisYear}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-surface px-4 py-3">
@@ -147,7 +147,9 @@ export function PieceHistorySection({
               </p>
             </>
           ) : (
-            <p className="mt-1 text-sm text-muted">Nenhuma execução registrada</p>
+            <p className="mt-1 text-sm text-muted">
+              {error ? '—' : 'Nenhuma execução registrada'}
+            </p>
           )}
         </div>
       </div>
