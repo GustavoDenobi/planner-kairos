@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { practiceSubmissionFileExtension } from '@/domain/practice';
 import { usePractice } from '@/ui/app/AppServicesContext';
+import { downloadFromUrl } from '@kairos/ui/download-url';
 import { IconDownload, IconLoader, IconPlay } from '@kairos/ui/icons';
 import { canBrowserPlayAudio } from '@/ui/features/practice/audio-playback';
 import { practiceErrorMessage } from '@/ui/features/practice/practice-labels';
@@ -53,20 +54,7 @@ export function PracticeSubmissionAudio({
     setIsDownloading(true);
     setError(null);
     try {
-      // A URL assinada é de outro domínio: `download` no link seria ignorado.
-      const response = await fetch(target);
-      if (!response.ok) {
-        throw new Error(String(response.status));
-      }
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = `entrega.${practiceSubmissionFileExtension(mimeType)}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+      await downloadFromUrl(target, `entrega.${practiceSubmissionFileExtension(mimeType)}`);
     } catch {
       setError('Não foi possível baixar o áudio. Tente novamente.');
     } finally {

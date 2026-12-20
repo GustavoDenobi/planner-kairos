@@ -100,6 +100,19 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 O arquivo sai em `apps/leitor/android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## App Android
+
+Precisa do Android Studio, de um Java 21 (Settings → Build Tools → Gradle → Download JDK) e de `.env.native.local` com `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `VITE_APP_URL` de produção.
+
+| Script | Descrição |
+|---|---|
+| `npm run android:apk` | APK para instalar direto no aparelho |
+| `npm run android:release` | Pacote assinado da Play Store (AAB) |
+| `npm run android:keystore` | Cria a chave de envio (uma vez só) |
+| `npm run android:assets` | Regera ícones, tela de abertura e imagens da loja |
+
+O passo a passo da publicação está em [`play-store/README.md`](play-store/README.md).
+
 ## Seed de desenvolvimento
 
 Após `npx supabase db reset`:

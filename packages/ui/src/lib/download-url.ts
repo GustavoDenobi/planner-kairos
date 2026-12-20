@@ -1,3 +1,5 @@
+import { getNativeFiles } from './native-files';
+
 function clickDownloadLink(href: string, filename?: string) {
   const link = document.createElement('a');
   link.href = href;
@@ -16,10 +18,16 @@ export async function downloadFromUrl(url: string, filename?: string): Promise<v
     throw new Error('Download failed');
   }
 
-  downloadBlob(await response.blob(), filename);
+  await downloadBlob(await response.blob(), filename);
 }
 
-export function downloadBlob(blob: Blob, filename?: string): void {
+export async function downloadBlob(blob: Blob, filename?: string): Promise<void> {
+  const nativeFiles = getNativeFiles();
+  if (nativeFiles) {
+    await nativeFiles.save(new File([blob], filename ?? 'arquivo', { type: blob.type }));
+    return;
+  }
+
   const objectUrl = URL.createObjectURL(blob);
   try {
     clickDownloadLink(objectUrl, filename);

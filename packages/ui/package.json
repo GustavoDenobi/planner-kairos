@@ -44,6 +44,7 @@
     "./floating-panel-position": "./src/lib/floating-panel-position.ts",
     "./icons": "./src/icons.tsx",
     "./initials": "./src/lib/initials.ts",
+    "./native-files": "./src/lib/native-files.ts",
     "./normalize-search-text": "./src/lib/normalize-search-text.ts",
     "./reader-close-context": "./src/layout/reader-close-context.ts",
     "./return-to": "./src/lib/return-to.ts",

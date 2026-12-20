@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { McpConnectedClient, McpOrgSettings, McpToolUsage } from '@/application/mcp';
-import { useMcpConnector } from '@/ui/app/AppServicesContext';
+import { useDevice, useMcpConnector } from '@/ui/app/AppServicesContext';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { MarkdownContent } from '@kairos/ui/MarkdownContent';
@@ -44,6 +44,7 @@ function formatDateTime(iso: string | null): string {
 
 export function McpConnectorSection({ organizationId, isOwner }: McpConnectorSectionProps) {
   const mcp = useMcpConnector();
+  const { isNative } = useDevice();
   const publicUrl = usePublicUrl();
   const serverUrl = publicUrl('/mcp');
 
@@ -158,7 +159,8 @@ export function McpConnectorSection({ organizationId, isOwner }: McpConnectorSec
     );
   }
 
-  const statusLabel = !settings.available ? 'Não contratado' : settings.enabled ? 'Ligado' : 'Desligado';
+  const unavailableLabel = isNative ? 'Não disponível' : 'Não contratado';
+  const statusLabel = !settings.available ? unavailableLabel : settings.enabled ? 'Ligado' : 'Desligado';
   const statusClass = !settings.available
     ? 'bg-bg text-muted'
     : settings.enabled
@@ -181,7 +183,12 @@ export function McpConnectorSection({ organizationId, isOwner }: McpConnectorSec
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusClass}`}>{statusLabel}</span>
         </div>
 
-        {!settings.available && (
+        {/* No app da loja não há convite à compra; a contratação é feita pelo site. */}
+        {!settings.available && isNative && (
+          <p className="mt-3 text-sm text-text">O conector não está disponível para esta organização.</p>
+        )}
+
+        {!settings.available && !isNative && (
           <div className="mt-3 flex flex-col gap-3">
             <p className="text-sm text-text">
               Use o Planner Musical dentro da sua IA favorita. O conector é contratado à parte.

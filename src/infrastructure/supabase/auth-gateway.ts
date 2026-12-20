@@ -9,6 +9,11 @@ import type {
 } from '@/application/ports/auth-gateway';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import {
+  isNativeApp,
+  NATIVE_OAUTH_REDIRECT,
+  openNativeOAuth,
+} from '@/infrastructure/device/native-app';
 import { supabase } from './client';
 import { readStoredSession, removeStoredSession } from './stored-session';
 
@@ -235,6 +240,15 @@ export function createAuthGateway(): AuthGateway {
     },
 
     async signInWithGoogle(redirectTo) {
+      if (isNativeApp()) {
+        // O Google recusa login dentro de WebView: abre no navegador do sistema.
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: NATIVE_OAUTH_REDIRECT, skipBrowserRedirect: true },
+        });
+        return { ok: !error && data.url ? await openNativeOAuth(data.url) : false };
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo },

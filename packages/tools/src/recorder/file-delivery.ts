@@ -1,4 +1,6 @@
 import { createContext, useContext } from 'react';
+import { downloadBlob } from '@kairos/ui/download-url';
+import { getNativeFiles } from '@kairos/ui/native-files';
 
 /** Como o app entrega um arquivo para fora (compartilhar e baixar). */
 export type FileDelivery = {
@@ -10,22 +12,23 @@ export type FileDelivery = {
 
 export const webFileDelivery: FileDelivery = {
   canShare: (file) =>
-    typeof navigator.share === 'function' &&
-    typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: [file] }),
+    getNativeFiles() !== null ||
+    (typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })),
   share: async (file) => {
+    const nativeFiles = getNativeFiles();
+    if (nativeFiles) {
+      await nativeFiles.share(file);
+      return;
+    }
     if (!webFileDelivery.canShare(file)) {
       throw new Error('share_unavailable');
     }
     await navigator.share({ files: [file], title: file.name });
   },
   download: (file) => {
-    const url = URL.createObjectURL(file);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = file.name;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    void downloadBlob(file, file.name).catch((error) => console.error('download failed:', error));
   },
 };
 

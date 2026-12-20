@@ -9,6 +9,8 @@ const config: CapacitorConfig = {
   appId: 'com.d9digital.plannermusical',
   appName: process.env.APP_DISPLAY_NAME ?? 'Planner Musical',
   webDir: 'dist',
+  // O log do Capacitor mostra o que passa pelos plugins, inclusive a sessão de login.
+  loggingBehavior: 'none',
   android: {
     // Gravações e PDFs grandes são lidos via blob/IndexedDB; não precisamos de conteúdo misto.
     allowMixedContent: false,

@@ -1,5 +1,9 @@
 import type { AiSuggestionError } from '@/application/ports';
 
+/** No app da loja não há convite à compra: plano e cobrança ficam no site. */
+const PLAN_CHANGE_HINT =
+  import.meta.env.MODE === 'native' ? '' : ' ou fale com a equipe para mudar de plano';
+
 const COMMON_MESSAGES: Record<AiSuggestionError, string> = {
   forbidden: 'Você não tem permissão para fazer esta análise.',
   not_found: 'Arquivo não encontrado.',
@@ -7,7 +11,7 @@ const COMMON_MESSAGES: Record<AiSuggestionError, string> = {
   too_large: 'O PDF é grande demais para a análise automática (máximo de 50 MB).',
   rate_limited: 'Muitas análises seguidas. Tente de novo daqui a pouco.',
   quota_exceeded:
-    'A organização já usou todas as análises de IA deste mês. Elas renovam no dia 1º; até lá, faça manualmente ou fale com a equipe para mudar de plano.',
+    `A organização já usou todas as análises de IA deste mês. Elas renovam no dia 1º; até lá, faça manualmente${PLAN_CHANGE_HINT}.`,
   ai_disabled: 'As análises de IA não estão disponíveis no plano atual.',
   ai_busy: 'O serviço de IA está sobrecarregado neste momento. Tente de novo em alguns minutos.',
   not_configured: 'A análise de IA ainda não está configurada no servidor.',

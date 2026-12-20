@@ -146,7 +146,7 @@ export function InstrumentLoanPage() {
         checkoutPhotos,
         returnPhotos,
       });
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), loanPdfFilename(loan));
+      await downloadBlob(new Blob([bytes], { type: 'application/pdf' }), loanPdfFilename(loan));
     } catch (error) {
       console.error('loan pdf export failed:', error);
       setActionError('Não foi possível gerar o PDF. Tente de novo.');

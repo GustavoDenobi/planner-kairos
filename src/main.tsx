@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { whenConnectionSettled } from '@/application/offline/connection';
-import { createAppServices } from '@/composition';
+import { createAppServices, setupNativeApp } from '@/composition';
 import { App } from '@/ui/app/App';
 import { AppBootstrap } from '@/ui/app/AppBootstrap';
 import { Providers } from '@/ui/app/providers';
@@ -13,6 +13,8 @@ import '@/ui/theme/globals.css';
 import { ensureSmuflFontLoaded } from '@kairos/reader/fonts';
 
 void ensureSmuflFontLoaded();
+
+setupNativeApp();
 
 const services = createAppServices();
 

@@ -1,3 +1,4 @@
+import { getNativeFiles } from '@kairos/ui/native-files';
 import * as pdfjs from 'pdfjs-dist';
 import type { PdfDownloadProgressHandler } from './load-progress';
 import { classifyPdfLoadError, type PdfLoadFailureReason } from './pdf-load-errors';
@@ -147,6 +148,15 @@ export async function printPdfDocument(pdf: pdfjs.PDFDocumentProxy): Promise<voi
 }
 
 export async function printPdfBytes(data: Uint8Array): Promise<void> {
+  // O WebView do app nativo não imprime: quem imprime é o sistema.
+  const nativeFiles = getNativeFiles();
+  if (nativeFiles) {
+    await nativeFiles.print(
+      new File([new Blob([data])], 'partitura.pdf', { type: 'application/pdf' }),
+    );
+    return;
+  }
+
   const blobUrl = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
 
   await new Promise<void>((resolve, reject) => {

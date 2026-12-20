@@ -469,7 +469,7 @@ export function PdfViewer({
     if (!bytes) {
       return;
     }
-    downloadPdfBytes(await bytes, readerInfo?.downloadName);
+    await downloadPdfBytes(await bytes, readerInfo?.downloadName);
   }, [allowDownload, getAnnotatedPdf, readerInfo?.downloadName]);
 
   const handlePrint = useCallback(() => {

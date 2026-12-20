@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import type { OrganizationPlanOverview } from '@/domain/platform/plan';
 import type { OrganizationBillingOverview } from '@/domain/platform/billing';
-import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
+import { useDevice, useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { BackButton } from '@kairos/ui/BackButton';
 import { MarkdownContent } from '@kairos/ui/MarkdownContent';
@@ -32,6 +32,7 @@ export function OrganizationSettingsPage() {
   const [showRulesPreview, setShowRulesPreview] = useState(false);
   const [planOverview, setPlanOverview] = useState<OrganizationPlanOverview | null>(null);
   const [isPlanLoading, setIsPlanLoading] = useState(true);
+  const { isNative } = useDevice();
   const [billingOverview, setBillingOverview] = useState<OrganizationBillingOverview | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,11 +66,14 @@ export function OrganizationSettingsPage() {
     let cancelled = false;
     setIsPlanLoading(true);
 
-    void identity.getOrganizationBillingOverview(organization.id).then((result) => {
-      if (!cancelled) {
-        setBillingOverview(result.ok ? result.value : null);
-      }
-    });
+    // A cobrança fica só no site: a loja não aceita outro meio de pagamento dentro do app.
+    if (!isNative) {
+      void identity.getOrganizationBillingOverview(organization.id).then((result) => {
+        if (!cancelled) {
+          setBillingOverview(result.ok ? result.value : null);
+        }
+      });
+    }
 
     void identity.getOrganizationPlanOverview(organization.id).then((result) => {
       if (cancelled) {
@@ -87,7 +91,7 @@ export function OrganizationSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [organization?.id, isAdmin, identity]);
+  }, [organization?.id, isAdmin, identity, isNative]);
 
   if (!organization) {
     return (

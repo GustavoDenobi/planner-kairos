@@ -15,6 +15,7 @@ if (!url || !anonKey) {
 /**
  * No app nativo a sessão fica no armazenamento do sistema (SharedPreferences /
  * UserDefaults), que é mais durável que o localStorage do WebView.
+ * O login com Google volta por um link do app, então usa PKCE: o link traz só um código.
  */
 const nativeAuthStorage: SupportedStorage = {
   async getItem(key) {
@@ -49,7 +50,7 @@ export const supabase = createClient(url, anonKey, {
     persistSession: true,
     autoRefreshToken: true,
     storageKey: authStorageKey,
-    ...(isNative ? { storage: nativeAuthStorage } : {}),
+    ...(isNative ? { storage: nativeAuthStorage, flowType: 'pkce' as const } : {}),
   },
   global: { fetch: connectionFetch },
   storage: {
