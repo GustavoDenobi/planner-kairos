@@ -38,6 +38,7 @@ export async function openWebPlatform(): Promise<{ db: SqlDatabase; files: FileS
         }
         return new Blob([row.data], { type: mimeType });
       },
+      size: async (path) => (await dexie.files.get(path))?.data.size ?? null,
       remove: (path) => dexie.files.delete(path),
     },
   };

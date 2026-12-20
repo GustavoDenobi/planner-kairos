@@ -52,6 +52,10 @@ const tuner = preferenceSection<TunerPreferences>('afinador', {
   tunerReferenceA4Hz: DEFAULT_TUNER_REFERENCE_A4_HZ,
 });
 
+export const backupPreferences = preferenceSection<{ lastBackupAt: string | null }>('backup', {
+  lastBackupAt: null,
+});
+
 export const shortcutPreferences = preferenceSection('atalhos', { visible: true });
 
 export const readerPreferences: ScoreReaderPreferencesAdapter = {

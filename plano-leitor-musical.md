@@ -36,7 +36,7 @@ Saem Agenda, Tarefas, Músicos, Grupos, Partes e Instrumentos, além de permiss�
 - **Arquivos:** copiados para a pasta privada do app. Abrem offline e não dependem de o original continuar existindo.
 - **Cadastro e anotações:** banco SQLite do aparelho. O armazenamento do navegador embutido (usado no cache do Planner) pode ser apagado pelo sistema, sobretudo no iOS. No Planner isso é só cache; aqui seria a única cópia.
 - **Importação:** seletor de arquivos do sistema, que já mostra o Google Drive quando o app dele está instalado, sem login próprio. E também "Compartilhar com" e "Abrir com" a partir de outros apps.
-- **Backup:** exportar e importar um arquivo único com tudo.
+- **Backup:** um arquivo único (ZIP comum, até 4 GB) com o banco e os arquivos, salvo onde o usuário escolher. Restaurar substitui o acervo inteiro; se falhar no meio, nada muda. Tabela nova com conteúdo do usuário entra em `BACKUP_TABLES`.
 
 ## Fases
 
@@ -46,7 +46,7 @@ Saem Agenda, Tarefas, Músicos, Grupos, Partes e Instrumentos, além de permiss�
 4. **Leitor completo.** Sumário e atalhos no pacote, áudio da obra, exportar e compartilhar com anotações.
 5. **Setlists.** Criar, ordenar, trecho de páginas, tocar em sequência.
 6. **Ferramentas.** Aba própria e gravações ligadas à obra: a tela da obra grava e lista as dela, e a gravação abre a partitura na página em que começou.
-7. **Backup e publicação.** Exportar e importar, ícone, política de privacidade, teste fechado na Play Store.
+7. **Backup e publicação.** Exportar e importar (pronto, em Ferramentas), ícone, política de privacidade, teste fechado na Play Store.
 
 ## Riscos
 

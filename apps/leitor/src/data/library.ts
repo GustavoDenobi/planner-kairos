@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { createBackups } from './backup';
 import { createCategories } from './categories';
 import type { FileStorage } from './file-storage';
 import { migrate } from './migrations';
@@ -15,6 +16,7 @@ export function createLibrary(db: SqlDatabase, files: FileStorage) {
     categories: createCategories(db),
     setlists: createSetlists(db),
     recordings: createRecordingStore(db, files),
+    backups: createBackups(db, files),
   };
 }
 

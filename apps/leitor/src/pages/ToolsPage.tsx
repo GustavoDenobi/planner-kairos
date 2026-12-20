@@ -7,6 +7,7 @@ import { StudyTunerCard } from '@kairos/tools/StudyTunerCard';
 import { pageContentClass } from '@kairos/ui/ListPageLayout';
 import { useOpenRecordingScore } from '../app/useOpenRecordingScore';
 import { LOCAL_LIBRARY_ID, LOCAL_USER_ID } from '../data/recordings';
+import { BackupCard } from './BackupCard';
 
 /** Sem cadastro de instrumentos: a transposição é escolhida só pelo tom. */
 const NO_PARTS: TransposePartOption[] = [];
@@ -34,6 +35,9 @@ export function ToolsPage() {
             userId={LOCAL_USER_ID}
             onOpenScore={openScore}
           />
+        </div>
+        <div className="lg:col-span-2">
+          <BackupCard />
         </div>
       </div>
     </div>

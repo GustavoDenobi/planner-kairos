@@ -41,6 +41,7 @@ beforeEach(async () => {
       }
       return data;
     },
+    size: async (path) => stored.get(path)?.size ?? null,
     remove: async (path) => void stored.delete(path),
   };
   await migrate(db);

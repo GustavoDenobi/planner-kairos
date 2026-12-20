@@ -44,6 +44,13 @@ const files: FileStorage = {
     }
     return new Blob([await response.arrayBuffer()], { type: mimeType });
   },
+  size: async (path) => {
+    try {
+      return (await Filesystem.stat({ path, directory: Directory.Data })).size;
+    } catch {
+      return null;
+    }
+  },
   remove: async (path) => {
     try {
       await Filesystem.deleteFile({ path, directory: Directory.Data });

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(IncomingFilesPlugin.class);
+        registerPlugin(SaveFilePlugin.class);
         if (savedInstanceState != null) {
             // O sistema recriou a tela: o arquivo recebido já foi tratado da primeira vez.
             setIntent(new Intent(Intent.ACTION_MAIN));
