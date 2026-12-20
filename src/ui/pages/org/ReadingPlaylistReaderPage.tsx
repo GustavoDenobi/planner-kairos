@@ -95,7 +95,7 @@ import { ReaderLayout } from '@kairos/ui/ReaderLayout';
 
 import { readReturnTo } from '@kairos/ui/return-to';
 
-import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
+import { ConnectionIndicator } from '@/ui/features/pwa/ConnectionIndicator';
 
 import {
   OfflineDownloadButton,
@@ -285,7 +285,6 @@ export function ReadingPlaylistReaderPage() {
 
   const [skipUnavailable, setSkipUnavailable] = useState(false);
 
-  const [isCachedLocally, setIsCachedLocally] = useState(false);
 
   const online = useOnlineStatus();
 
@@ -765,7 +764,6 @@ export function ReadingPlaylistReaderPage() {
 
         setTocEntries(cached.tocEntries);
 
-        setIsCachedLocally(cached.isCachedLocally);
 
         setSkipUnavailable(false);
 
@@ -866,7 +864,6 @@ export function ReadingPlaylistReaderPage() {
 
       setTocEntries(result.tocEntries);
 
-      setIsCachedLocally(result.isCachedLocally);
 
       setSkipUnavailable(false);
 
@@ -2724,7 +2721,7 @@ export function ReadingPlaylistReaderPage() {
 
       headerActions={
         <>
-          <OfflineIndicator isCached={isCachedLocally} />
+          <ConnectionIndicator />
           {org && currentItem.pieceId && (
             <OfflineDownloadButton
               organizationId={org.id}

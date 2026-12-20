@@ -7,14 +7,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import { getConnectionStatus, whenConnectionSettled } from '@/application/offline/connection';
 import type { AuthSession } from '@/application/ports';
 import { useIdentity, useNotifications, useOffline } from '@/ui/app/AppServicesContext';
+import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 type AuthContextValue = {
   session: AuthSession | null;
   isLoading: boolean;
   userId: string | null;
+  /** Aberta pela cópia do aparelho; o servidor ainda não confirmou. */
   isOfflineSession: boolean;
 };
 
@@ -23,42 +25,48 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const identity = useIdentity();
   const offline = useOffline();
+  const online = useOnlineStatus();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isOfflineSession, setIsOfflineSession] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  const confirmSession = useCallback((next: AuthSession) => {
+    setSession((current) =>
+      current?.user.id === next.user.id && current.accessToken === next.accessToken
+        ? current
+        : next,
+    );
+    setIsOfflineSession(false);
+    setIsLoading(false);
+  }, []);
+
   useEffect(() => {
     let active = true;
+    let answered = false;
 
     async function bootstrap() {
-      // Sem internet, `getSession` com token vencido passa ~25 s tentando renová-lo.
-      // A cópia do aparelho abre o app na hora; a sessão real chega por onAuthStateChange.
-      if (!isBrowserOnline()) {
-        const snapshot = await offline.getIdentitySnapshot();
-        if (!active) {
-          return;
-        }
-        const restored = offline.sessionFromOfflineSnapshot(isBrowserOnline(), snapshot);
-        if (restored) {
-          setSession((current) => current ?? restored);
-          setIsOfflineSession(true);
-          setIsLoading(false);
-          return;
-        }
-      }
-
-      const initial = await identity.getSession();
-      if (!active) {
+      // Abre com a sessão do aparelho, sem esperar a rede. O servidor confirma (ou recusa)
+      // depois, por onAuthStateChange.
+      const stored = await identity.getStoredSession();
+      if (!active || answered) {
         return;
       }
-
-      if (initial) {
-        setSession(initial);
-        setIsOfflineSession(false);
+      if (stored) {
+        setSession((current) => current ?? stored);
+        setIsOfflineSession(true);
         setIsLoading(false);
         return;
       }
 
+      await whenConnectionSettled();
+      const initial = await identity.getSession();
+      if (!active || answered) {
+        return;
+      }
+      if (initial) {
+        confirmSession(initial);
+        return;
+      }
       await restoreFromSnapshotIfOffline();
     }
 
@@ -68,7 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const restored = offline.sessionFromOfflineSnapshot(isBrowserOnline(), snapshot);
+      const restored = offline.sessionFromOfflineSnapshot(
+        getConnectionStatus() !== 'offline',
+        snapshot,
+      );
       if (restored) {
         setSession((current) => (current?.user.id === restored.user.id ? current : restored));
         setIsOfflineSession(true);
@@ -86,21 +97,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      answered = true;
       if (next) {
-        setSession(next);
-        setIsOfflineSession(false);
-        setIsLoading(false);
+        confirmSession(next);
         return;
       }
 
-      void restoreFromSnapshotIfOffline();
+      answered = false;
+      void whenConnectionSettled().then(() => {
+        if (active && !answered) {
+          return restoreFromSnapshotIfOffline();
+        }
+      });
     });
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [identity, offline]);
+  }, [identity, offline, confirmSession]);
+
+  // A conexão voltou: confirma a sessão do aparelho sem esperar a renovação automática.
+  // Sem resposta, segue como está; recusa chega por onAuthStateChange.
+  useEffect(() => {
+    if (!online || !isOfflineSession) {
+      return;
+    }
+    let active = true;
+    void identity
+      .getSession()
+      .then((next) => {
+        if (active && next) {
+          confirmSession(next);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [online, isOfflineSession, identity, confirmSession]);
 
   const value = useMemo(
     () => ({

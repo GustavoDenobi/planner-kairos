@@ -15,7 +15,7 @@ import { GoogleSignInButton } from '@/ui/components/GoogleSignInButton';
 import { LegalAcceptanceCheckboxes } from '@/ui/components/LegalAcceptanceCheckboxes';
 import { OrganizationRulesAcceptance } from '@/ui/components/OrganizationRulesAcceptance';
 import { ensembleRoleLabel } from '@/ui/features/ensemble/ensemble-labels';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { LOGIN_ERROR_MESSAGES } from '@/ui/utils/auth-error-labels';
 import { formatBirthDateInput } from '@/ui/utils/birthDateInput';
 import {
@@ -66,7 +66,7 @@ export function MusicianClaimPage() {
   const { setCurrentOrgBySlug } = useOrg();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const online = useOnlineStatus();
+  const online = useConnectionStatus() !== 'offline';
 
   const [preview, setPreview] = useState<MusicianClaimPreview | null>(null);
   const brandingUrl = usePreviewBrandingUrl(

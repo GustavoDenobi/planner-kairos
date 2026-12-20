@@ -1,4 +1,5 @@
 import { createStudyRecordingStore } from '@/infrastructure/pwa/study-recording-store';
+import { startConnectionMonitor } from '@/application/offline/connection';
 import { createAgendaUseCases, invalidateWriterContextCache } from '@/application/agenda';
 import { createOfflineUseCases } from '@/application/offline';
 import { createRepertoireUseCases } from '@/application/repertoire';
@@ -12,6 +13,7 @@ import { createMcpConnectorUseCases } from '@/application/mcp';
 import { createMcpConnectorGateway } from '@/infrastructure/supabase/mcp-connector-gateway';
 import { createNotificationRepository } from '@/infrastructure/supabase/notification-repository';
 import { createWebPushDevice } from '@/infrastructure/pwa/web-push-device';
+import { pingServer } from '@/infrastructure/supabase/client';
 import { createAuthGateway } from '@/infrastructure/supabase/auth-gateway';
 import { createFileStorage } from '@/infrastructure/supabase/file-storage';
 import { createPlatformAdminGateway } from '@/infrastructure/supabase/platform-admin-gateway';
@@ -76,6 +78,7 @@ function invalidatingWriterContext<T extends object, K extends keyof T>(repo: T,
 }
 
 export function createAppServices() {
+  startConnectionMonitor(pingServer);
   const auth = createAuthGateway();
   const profileRepo = createProfileRepository();
   const orgRepo = createOrganizationRepository();

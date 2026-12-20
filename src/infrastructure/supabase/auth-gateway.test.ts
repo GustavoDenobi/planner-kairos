@@ -26,6 +26,13 @@ vi.mock('./client', () => ({
   },
 }));
 
+const mockReadStoredSession = vi.fn();
+const mockRemoveStoredSession = vi.fn();
+vi.mock('./stored-session', () => ({
+  readStoredSession: () => mockReadStoredSession(),
+  removeStoredSession: () => mockRemoveStoredSession(),
+}));
+
 import { createAuthGateway, isAccessTokenExpired } from '@/infrastructure/supabase/auth-gateway';
 
 function encodeJwt(payload: object): string {
@@ -240,5 +247,53 @@ describe('auth-gateway google oauth', () => {
     const result = await gateway.signInWithGoogle('http://localhost:5173/auth/callback');
 
     expect(result).toEqual({ ok: false });
+  });
+});
+
+describe('auth-gateway stored session', () => {
+  let emit: (event: AuthChangeEvent, session: Session | null) => void = () => {};
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadStoredSession.mockResolvedValue(null);
+    mockOnAuthStateChange.mockImplementation((handler: typeof emit) => {
+      emit = handler;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  });
+
+  it('opens with the device session without calling the server', async () => {
+    mockReadStoredSession.mockResolvedValue(createSupabaseSession());
+    const stored = await createAuthGateway().getStoredSession();
+    expect(stored?.user.id).toBe('user-1');
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(mockRefreshSession).not.toHaveBeenCalled();
+  });
+
+  it('does not sign out when the server just did not answer', async () => {
+    const callback = vi.fn();
+    createAuthGateway().onAuthStateChange(callback);
+    mockReadStoredSession.mockResolvedValue(createSupabaseSession());
+    emit('INITIAL_SESSION', null);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('reports no session when the device has none', async () => {
+    const callback = vi.fn();
+    createAuthGateway().onAuthStateChange(callback);
+    emit('INITIAL_SESSION', null);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith(null));
+  });
+
+  it('removes the device session when signing out without a server', async () => {
+    const callback = vi.fn();
+    const gateway = createAuthGateway();
+    gateway.onAuthStateChange(callback);
+    mockSignOut.mockRejectedValue(new Error('Failed to fetch'));
+    mockReadStoredSession.mockResolvedValue(createSupabaseSession());
+    await gateway.signOut();
+    expect(mockRemoveStoredSession).toHaveBeenCalledOnce();
+    expect(callback).toHaveBeenCalledWith(null);
   });
 });

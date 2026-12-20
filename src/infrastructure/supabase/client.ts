@@ -3,6 +3,7 @@ import { Preferences } from '@capacitor/preferences';
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 
 import { normalizeEnvUrl } from '@/domain/shared';
+import { connectionFetch, createServerPing } from './connection-fetch';
 
 const url = normalizeEnvUrl(import.meta.env.VITE_SUPABASE_URL ?? '');
 const anonKey = normalizeEnvUrl(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '');
@@ -28,13 +29,29 @@ const nativeAuthStorage: SupportedStorage = {
   },
 };
 
+const isNative = Capacitor.isNativePlatform();
+
+const browserAuthStorage: SupportedStorage = {
+  getItem: (key) => globalThis.localStorage?.getItem(key) ?? null,
+  setItem: (key, value) => globalThis.localStorage?.setItem(key, value),
+  removeItem: (key) => globalThis.localStorage?.removeItem(key),
+};
+
+export const authStorage = isNative ? nativeAuthStorage : browserAuthStorage;
+/** Mesma chave que o supabase-js usa por padrão; explícita para ler a sessão sem rede. */
+export const authStorageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+
+export const pingServer = createServerPing(url, anonKey);
+
 // Tipado com Database após gerar tipos: createClient<Database>(url, anonKey)
 export const supabase = createClient(url, anonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    ...(Capacitor.isNativePlatform() ? { storage: nativeAuthStorage } : {}),
+    storageKey: authStorageKey,
+    ...(isNative ? { storage: nativeAuthStorage } : {}),
   },
+  global: { fetch: connectionFetch },
   storage: {
     // Direct storage host — required for reliable uploads (esp. PDFs > ~6 MB).
     useNewHostname: true,

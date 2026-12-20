@@ -167,6 +167,7 @@ export function createIdentityUseCases(deps: IdentityDeps) {
       ),
     getSignedUrl: (path: string) => deps.fileStorage.getSignedUrl(path),
     getSession: () => deps.auth.getSession(),
+    getStoredSession: () => deps.auth.getStoredSession(),
     readOAuthPendingContext: () => readOAuthPendingContext(),
     clearOAuthPendingContext: () => clearOAuthPendingContext(),
     resumeOAuthPendingAction: (context: OAuthPendingContext, userId: string) =>

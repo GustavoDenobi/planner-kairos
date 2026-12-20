@@ -13,6 +13,7 @@ function createAuth(overrides: Partial<AuthGateway> = {}): AuthGateway {
     signUpForMusicianClaim: vi.fn(),
     signOut: vi.fn(),
     getSession: vi.fn(),
+    getStoredSession: vi.fn(),
     onAuthStateChange: vi.fn(),
     signInWithGoogle: vi.fn(),
     ...overrides,

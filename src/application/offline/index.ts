@@ -661,6 +661,16 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
     removeOrgImageFromCache: (storageKey: string) =>
       removeOrgImageFromCache(orgImageCache, storageKey),
 
+    /** Alterações feitas sem conexão que ainda não chegaram ao servidor. */
+    countPendingChanges: async () => {
+      const queues = await Promise.all([
+        annotationStore.listOutbox(),
+        navigationShortcutStore.listOutbox(),
+        tocEntryStore.listOutbox(),
+      ]);
+      return queues.reduce((total, queue) => total + queue.length, 0);
+    },
+
     clearAllOfflineData: async () => {
       clearOrgImageMemoryCache();
       await fileCache.clearAll();

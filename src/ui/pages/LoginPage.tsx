@@ -4,7 +4,7 @@ import { sanitizeLoginReturnPath } from '@/application/identity';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
 import { AuthDivider } from '@/ui/components/AuthDivider';
 import { GoogleSignInButton } from '@/ui/components/GoogleSignInButton';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { LOGIN_ERROR_MESSAGES } from '@/ui/utils/auth-error-labels';
 import { AUTO_ENTER_SINGLE_ORG_STATE } from '@/ui/navigation/org-selector-state';
 
@@ -15,7 +15,8 @@ export function LoginPage() {
   const offline = useOffline();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const online = useOnlineStatus();
+  // Enquanto conecta, o formulário já fica disponível.
+  const online = useConnectionStatus() !== 'offline';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);

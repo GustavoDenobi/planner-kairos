@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { whenConnectionSettled } from '@/application/offline/connection';
 import { createAppServices } from '@/composition';
 import { App } from '@/ui/app/App';
 import { AppBootstrap } from '@/ui/app/AppBootstrap';
@@ -15,12 +16,17 @@ void ensureSmuflFontLoaded();
 
 const services = createAppServices();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Providers services={services}>
-      <AppBootstrap>
-        <App />
-      </AppBootstrap>
-    </Providers>
-  </StrictMode>,
-);
+/** Com rede boa o ping responde antes disso e o app já abre conectado, sem trocar a tela depois. */
+const CONNECTION_GRACE_MS = 500;
+
+void whenConnectionSettled(CONNECTION_GRACE_MS).then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Providers services={services}>
+        <AppBootstrap>
+          <App />
+        </AppBootstrap>
+      </Providers>
+    </StrictMode>,
+  );
+});

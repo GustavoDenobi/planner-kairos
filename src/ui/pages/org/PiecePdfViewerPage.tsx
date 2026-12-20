@@ -23,7 +23,7 @@ import {
 import { resolvePdfDocument, revokePdfObjectUrl } from '@/ui/features/repertoire/pdf-load';
 import { ReaderLoadProgress } from '@kairos/reader/ui/load-progress';
 import { useHybridLoadProgress } from '@kairos/reader/ui/load-progress';
-import { OfflineIndicator } from '@/ui/features/pwa/OfflineBanner';
+import { ConnectionIndicator } from '@/ui/features/pwa/ConnectionIndicator';
 import {
   OfflineDownloadButton,
 } from '@/ui/features/pwa/OfflineDownloadButton';
@@ -90,7 +90,6 @@ export function PiecePdfViewerPage() {
   useLoadingBar('piece-pdf-viewer', isLoading);
   const [failure, setFailure] = useState<PieceFileOpenFailure | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [isCachedLocally, setIsCachedLocally] = useState(false);
   const [allowFileDownload, setAllowFileDownload] = useState(true);
   const [pieceDetail, setPieceDetail] = useState<PieceDetail | null>(null);
   const [parts, setParts] = useState<PartWithDivisions[]>([]);
@@ -331,7 +330,6 @@ export function PiecePdfViewerPage() {
       setFile(pieceFile);
       setDownloadUrl(pdfLoad.downloadUrl);
       setPreloadedPdf(pdfLoad.pdfDocument);
-      setIsCachedLocally(pdfLoad.resolved?.source === 'local');
       annotationsViewerKeyRef.current = null;
       if (shortcutsResult.ok) {
         setNavigationShortcuts(shortcutsResult.value);
@@ -1132,7 +1130,7 @@ export function PiecePdfViewerPage() {
       centerContent={scoreHeading}
       headerActions={
         <>
-          <OfflineIndicator isCached={isCachedLocally} />
+          <ConnectionIndicator />
           {org && allowFileDownload && (
             <OfflineDownloadButton
               organizationId={org.id}

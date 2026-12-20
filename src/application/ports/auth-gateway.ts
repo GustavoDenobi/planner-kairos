@@ -50,6 +50,8 @@ export type AuthGateway = {
   signUpForMusicianClaim(input: MusicianClaimSignUpInput): Promise<MusicianClaimSignUpResult>;
   signOut(): Promise<void>;
   getSession(): Promise<AuthSession | null>;
+  /** Sessão guardada no aparelho, sem falar com o servidor; pode estar vencida. */
+  getStoredSession(): Promise<AuthSession | null>;
   onAuthStateChange(callback: (session: AuthSession | null) => void): () => void;
   signInWithGoogle(redirectTo: string): Promise<{ ok: true } | { ok: false }>;
 };

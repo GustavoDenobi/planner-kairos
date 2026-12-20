@@ -7,19 +7,26 @@ import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 /** Espera máxima antes de liberar o app; a resposta que chegar depois ainda vale. */
 const CHECK_TIMEOUT_MS = 5000;
 
+/** Telas de leitura: nada pode tirar a partitura da frente de quem está tocando. */
+function isReaderPath(pathname: string): boolean {
+  return /\/setlist\/[^/]+\/\d+$|\/repertorio\/[^/]+\/arquivo\//.test(pathname);
+}
+
 export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }) {
   const identity = useIdentity();
-  const { userId } = useAuth();
+  const { userId, isOfflineSession } = useAuth();
   const location = useLocation();
   const { orgSlug } = useParams();
   const online = useOnlineStatus();
   const [checking, setChecking] = useState(true);
   const [hasPending, setHasPending] = useState(false);
+  // Só vale para a partitura que já estava aberta quando a pendência chegou.
+  const [isReading, setIsReading] = useState(false);
 
   useEffect(() => {
     // Sem internet não há como consultar nem registrar aceites: o app abre com os
     // dados do aparelho e a checagem roda quando a conexão voltar.
-    if (!userId || !online) {
+    if (!userId || !online || isOfflineSession) {
       setChecking(false);
       return;
     }
@@ -48,7 +55,16 @@ export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [identity, userId, orgSlug, online, location.pathname]);
+  }, [identity, userId, orgSlug, online, isOfflineSession, location.pathname]);
+
+  const inReader = isReaderPath(location.pathname);
+  useEffect(() => {
+    if (!inReader) {
+      setIsReading(false);
+    } else if (!checking && !hasPending) {
+      setIsReading(true);
+    }
+  }, [inReader, checking, hasPending]);
 
   if (checking) {
     return (
@@ -58,7 +74,7 @@ export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }
     );
   }
 
-  if (hasPending) {
+  if (hasPending && !(inReader && isReading)) {
     const orgQuery = orgSlug ? `?org=${encodeURIComponent(orgSlug)}` : '';
     return <Navigate to={`/reaceitar-termos${orgQuery}`} replace />;
   }

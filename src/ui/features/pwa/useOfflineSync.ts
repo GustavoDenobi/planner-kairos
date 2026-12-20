@@ -6,17 +6,12 @@ import { useOnlineStatus } from './useOnlineStatus';
 export function useOfflineSync(): void {
   const offline = useOffline();
   const online = useOnlineStatus();
-  const { userId } = useAuth();
+  const { userId, isOfflineSession } = useAuth();
 
   useEffect(() => {
-    if (online && userId) {
+    // Só com a sessão confirmada: recusado por permissão, o envio descartaria as alterações.
+    if (online && userId && !isOfflineSession) {
       void offline.syncPendingOfflineChanges(userId);
     }
-  }, [online, offline, userId]);
-
-  useEffect(() => {
-    if (userId) {
-      void offline.syncPendingOfflineChanges(userId);
-    }
-  }, [offline, userId]);
+  }, [online, offline, userId, isOfflineSession]);
 }

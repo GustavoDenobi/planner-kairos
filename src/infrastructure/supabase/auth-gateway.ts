@@ -10,6 +10,10 @@ import type {
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { supabase } from './client';
+import { readStoredSession, removeStoredSession } from './stored-session';
+
+/** Sem resposta do servidor, a saída vale só neste aparelho. */
+const SIGN_OUT_TIMEOUT_MS = 4_000;
 
 function mapUser(user: User): AuthUser {
   return {
@@ -76,6 +80,7 @@ function shouldPreserveSessionOffline(event: AuthChangeEvent): boolean {
 
 export function createAuthGateway(): AuthGateway {
   let lastKnownSession: AuthSession | null = null;
+  const listeners = new Set<(session: AuthSession | null) => void>();
 
   const gateway: AuthGateway = {
     async signIn(email, password) {
@@ -150,7 +155,15 @@ export function createAuthGateway(): AuthGateway {
       // Só este aparelho: o padrão ('global') encerra a sessão do usuário em
       // todos os aparelhos, e os outros seguem com um token sem sessão que as
       // edge functions recusam até expirar.
-      await supabase.auth.signOut({ scope: 'local' });
+      await Promise.race([
+        supabase.auth.signOut({ scope: 'local' }).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, SIGN_OUT_TIMEOUT_MS)),
+      ]);
+      // Sem rede o supabase-js mantém a sessão guardada, e o app abriria logado de novo.
+      if (await readStoredSession()) {
+        await removeStoredSession();
+        listeners.forEach((listener) => listener(null));
+      }
     },
 
     async getSession() {
@@ -178,7 +191,17 @@ export function createAuthGateway(): AuthGateway {
       return null;
     },
 
+    async getStoredSession() {
+      const stored = await readStoredSession();
+      if (!stored) {
+        return null;
+      }
+      lastKnownSession = toAuthSession(stored);
+      return lastKnownSession;
+    },
+
     onAuthStateChange(callback) {
+      listeners.add(callback);
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         if (session) {
           lastKnownSession = toAuthSession(session);
@@ -191,10 +214,24 @@ export function createAuthGateway(): AuthGateway {
           return;
         }
 
-        lastKnownSession = null;
-        callback(null);
+        if (event === 'SIGNED_OUT') {
+          lastKnownSession = null;
+          callback(null);
+          return;
+        }
+
+        // Sem sessão, mas sem recusa: se ela continua guardada, o servidor só não respondeu.
+        void readStoredSession().then((stored) => {
+          if (!stored) {
+            lastKnownSession = null;
+            callback(null);
+          }
+        });
       });
-      return () => data.subscription.unsubscribe();
+      return () => {
+        listeners.delete(callback);
+        data.subscription.unsubscribe();
+      };
     },
 
     async signInWithGoogle(redirectTo) {

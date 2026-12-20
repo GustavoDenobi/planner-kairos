@@ -1,3 +1,4 @@
+import { getConnectionStatus } from './connection';
 import type { FileStorage } from '@/application/ports/file-storage';
 import type { OfflineFileCache } from '@/application/ports/offline-file-cache';
 import type { PieceFileRepository } from '@/application/ports/piece-file-repository';
@@ -6,8 +7,9 @@ import { failureFromAccessExplanation, type PieceFileOpenFailure } from '@/domai
 import { computeFileSha256Hex, Result } from '@/domain/shared';
 import type { OfflineFileStatus, ResolvedPieceFile } from './types';
 
+/** O servidor está respondendo (ver `connection.ts`), e não só "há rede". */
 export function isBrowserOnline(): boolean {
-  return typeof navigator === 'undefined' || navigator.onLine;
+  return getConnectionStatus() === 'online';
 }
 
 const inflightFileCaches = new Map<string, Promise<Result<void, string>>>();

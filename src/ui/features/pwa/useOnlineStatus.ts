@@ -1,25 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import {
+  getConnectionStatus,
+  subscribeToConnection,
+  type ConnectionStatus,
+} from '@/application/offline/connection';
+import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 
+/** `true` só com o servidor respondendo; enquanto conecta, as telas usam a cópia do aparelho. */
 export function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState(
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  );
+  return useSyncExternalStore(subscribeToConnection, isBrowserOnline);
+}
 
-  useEffect(() => {
-    function handleOnline() {
-      setOnline(true);
-    }
-    function handleOffline() {
-      setOnline(false);
-    }
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  return online;
+export function useConnectionStatus(): ConnectionStatus {
+  return useSyncExternalStore(subscribeToConnection, getConnectionStatus);
 }

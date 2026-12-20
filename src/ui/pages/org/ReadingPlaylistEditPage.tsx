@@ -437,10 +437,6 @@ export function ReadingPlaylistEditPage() {
   }, [org, userId, playlistId, repertoire, agenda, online, isAdmin]);
 
   useEffect(() => {
-    void loadPlaylist();
-  }, [loadPlaylist]);
-
-  useEffect(() => {
     if (!org || !userId) {
       return;
     }
@@ -473,6 +469,21 @@ export function ReadingPlaylistEditPage() {
     () => baseline !== null && !snapshotsEqual(toSnapshot(name, items), baseline),
     [baseline, name, items],
   );
+
+  const isDirtyRef = useRef(false);
+  const loadedPlaylistIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  useEffect(() => {
+    // Conexão ou sessão mudou com o setlist em edição: recarregar apagaria o que foi feito.
+    if (isDirtyRef.current && loadedPlaylistIdRef.current === playlistId) {
+      return;
+    }
+    loadedPlaylistIdRef.current = playlistId;
+    void loadPlaylist();
+  }, [loadPlaylist, playlistId]);
 
   const persistChanges = useCallback(
     async (overrides?: { name?: string; items?: EditableItem[] }): Promise<boolean> => {

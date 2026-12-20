@@ -12,15 +12,20 @@ import type { OrganizationWithRole } from '@/application/ports';
 import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useIdentity, useOffline } from '@/ui/app/AppServicesContext';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 export const ORG_STORAGE_KEY = 'planner-kairos:current-org-slug';
+
+/** De onde vêm as organizações agora. `waiting`: do aparelho, até o servidor responder. */
+type OrgSource = 'server' | 'device' | 'waiting';
 
 type OrgContextValue = {
   organizations: OrganizationWithRole[];
   currentOrg: OrganizationWithRole | null;
   isLoading: boolean;
   isOfflineData: boolean;
+  /** Mostrando a cópia do aparelho, com a resposta do servidor ainda a caminho. */
+  isConfirming: boolean;
   /** A última busca falhou e não havia cópia offline para mostrar. */
   loadFailed: boolean;
   isPlatformAdmin: boolean;
@@ -32,10 +37,17 @@ type OrgContextValue = {
 const OrgContext = createContext<OrgContextValue | null>(null);
 
 export function OrgProvider({ children }: { children: ReactNode }) {
-  const { userId, session } = useAuth();
+  const { userId, session, isOfflineSession } = useAuth();
   const identity = useIdentity();
   const offline = useOffline();
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante (listas vazias).
+  const source: OrgSource =
+    connection === 'online' && !isOfflineSession
+      ? 'server'
+      : connection === 'offline'
+        ? 'device'
+        : 'waiting';
   const [organizations, setOrganizations] = useState<OrganizationWithRole[]>([]);
   const [currentSlug, setCurrentSlug] = useState<string | null>(
     () => localStorage.getItem(ORG_STORAGE_KEY),
@@ -44,7 +56,13 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const [isOfflineData, setIsOfflineData] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [serverFailed, setServerFailed] = useState(false);
   const loadGenerationRef = useRef(0);
+  const loadedFromRef = useRef<OrgSource | 'loading' | null>(null);
+  const sourceRef = useRef(source);
+  useEffect(() => {
+    sourceRef.current = source;
+  }, [source]);
 
   const resolveOrgBySlug = useCallback(
     (slug: string) => organizations.find((org) => org.slug === slug) ?? null,
@@ -65,7 +83,8 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     const generation = ++loadGenerationRef.current;
     setIsLoading(true);
 
-    if (!isBrowserOnline()) {
+    if (sourceRef.current !== 'server') {
+      loadedFromRef.current = sourceRef.current;
       const snapshot = await offline.getIdentitySnapshot();
       if (generation !== loadGenerationRef.current) {
         return;
@@ -78,26 +97,36 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
         return;
       }
+      if (sourceRef.current !== 'device') {
+        // Sem cópia neste aparelho, espera o servidor: a mudança de origem recarrega.
+        return;
+      }
       // Sem cópia no aparelho: consultar a rede só prenderia a tela em "Carregando…".
       setLoadFailed(true);
       setIsLoading(false);
       return;
     }
 
+    loadedFromRef.current = 'loading';
+    setServerFailed(false);
     const result = await identity.listMyOrganizations(userId);
     if (generation !== loadGenerationRef.current) {
       return;
     }
+    loadedFromRef.current = 'server';
     if (result.ok) {
       setOrganizations(result.value);
       setIsOfflineData(false);
       setLoadFailed(false);
-      const platformAdmin = await identity.isPlatformAdmin(userId);
-      if (generation === loadGenerationRef.current) {
+      const platformAdmin = await identity.isPlatformAdmin(userId).catch(() => null);
+      if (generation !== loadGenerationRef.current) {
+        return;
+      }
+      if (platformAdmin !== null) {
         setIsPlatformAdmin(platformAdmin);
       }
       offline.prefetchOrgImages(result.value.map((org) => org.imageStorageKey));
-      if (session) {
+      if (session && platformAdmin !== null) {
         const snapshotSlug = currentSlug ?? localStorage.getItem(ORG_STORAGE_KEY);
         // O admin de plataforma enxerga todas as organizações; no aparelho fica só a que ele usa.
         const snapshotOrgs = platformAdmin
@@ -108,6 +137,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         }
       }
     } else {
+      setServerFailed(true);
       const snapshot = await offline.getIdentitySnapshot();
       if (generation !== loadGenerationRef.current) {
         return;
@@ -128,19 +158,20 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     refreshOrganizations();
   }, [refreshOrganizations]);
 
-  // A conexão voltou: troca a cópia do aparelho pelos dados atuais.
-  const needsRefreshOnReconnect = online && (isOfflineData || loadFailed);
-  const refreshedOnlineRef = useRef(online);
+  // O servidor ficou disponível: troca a cópia pelos dados atuais. Caiu no meio da busca:
+  // usa a cópia. O que já veio do servidor continua na tela se a conexão cair.
   useEffect(() => {
-    if (!online) {
-      refreshedOnlineRef.current = false;
-      return;
-    }
-    if (needsRefreshOnReconnect && !refreshedOnlineRef.current) {
-      refreshedOnlineRef.current = true;
+    const loadedFrom = loadedFromRef.current;
+    const serverArrived =
+      source === 'server' && (loadedFrom === 'waiting' || loadedFrom === 'device');
+    const serverLost =
+      source === 'device' && (loadedFrom === 'waiting' || loadedFrom === 'loading');
+    if (serverArrived || serverLost) {
       void refreshOrganizations();
     }
-  }, [online, needsRefreshOnReconnect, refreshOrganizations]);
+  }, [source, refreshOrganizations]);
+
+  const isConfirming = isOfflineData && source !== 'device' && !serverFailed;
 
   const currentOrg = useMemo(() => {
     if (!currentSlug) {
@@ -193,6 +224,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       currentOrg,
       isLoading,
       isOfflineData,
+      isConfirming,
       loadFailed,
       isPlatformAdmin,
       setCurrentOrgBySlug,
@@ -204,6 +236,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       currentOrg,
       isLoading,
       isOfflineData,
+      isConfirming,
       loadFailed,
       isPlatformAdmin,
       setCurrentOrgBySlug,

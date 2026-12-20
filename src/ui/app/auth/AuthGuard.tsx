@@ -43,7 +43,7 @@ export function AuthGuard() {
 
 function OrgGuard({ children }: { children: React.ReactNode }) {
   const { orgSlug } = useParams();
-  const { organizations, isLoading, isOfflineData, resolveOrgBySlug, refreshOrganizations, isPlatformAdmin } =
+  const { organizations, isLoading, isOfflineData, isConfirming, resolveOrgBySlug, refreshOrganizations, isPlatformAdmin } =
     useOrg();
   const online = useOnlineStatus();
   const [retriedSlug, setRetriedSlug] = useState<string | null>(null);
@@ -51,13 +51,13 @@ function OrgGuard({ children }: { children: React.ReactNode }) {
   const isMember = orgSlug ? resolveOrgBySlug(orgSlug) !== null || isPlatformAdmin : true;
 
   useEffect(() => {
-    if (!orgSlug || isLoading || isMember || retriedSlug === orgSlug) {
+    if (!orgSlug || isLoading || isConfirming || isMember || retriedSlug === orgSlug) {
       return;
     }
 
     setRetriedSlug(orgSlug);
     void refreshOrganizations();
-  }, [orgSlug, isLoading, isMember, retriedSlug, refreshOrganizations]);
+  }, [orgSlug, isLoading, isConfirming, isMember, retriedSlug, refreshOrganizations]);
 
   if (!orgSlug) {
     return <>{children}</>;
@@ -67,7 +67,7 @@ function OrgGuard({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  if (isLoading || retriedSlug !== orgSlug) {
+  if (isLoading || isConfirming || retriedSlug !== orgSlug) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-muted">
         Carregando…

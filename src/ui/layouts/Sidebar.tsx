@@ -13,6 +13,7 @@ import { OrgAvatar } from '@/ui/components/OrgAvatar';
 import { OrgPickerPanel } from '@/ui/components/OrgPickerDropdown';
 import { NotificationBell } from '@/ui/features/notifications/NotificationBell';
 import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
+import { ConnectionIndicator } from '@/ui/features/pwa/ConnectionIndicator';
 import { PwaInstallSidebarButton } from '@/ui/features/pwa/PwaInstallSidebarButton';
 import { PwaUpdateSidebarButton } from '@/ui/features/pwa/PwaUpdateIndicators';
 import { PWA_INSTALL_BANNER_LABEL } from '@/ui/features/pwa/pwa-install-labels';
@@ -48,7 +49,19 @@ export function Sidebar({ orgSlug }: SidebarProps) {
       }
       footer={(collapsed) => (
         <>
-          <UserMenuButton variant={collapsed ? 'collapsed' : 'expanded'} />
+          {collapsed ? (
+            <>
+              <ConnectionIndicator />
+              <UserMenuButton variant="collapsed" />
+            </>
+          ) : (
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <UserMenuButton variant="expanded" />
+              </div>
+              <ConnectionIndicator />
+            </div>
+          )}
           <PwaUpdateSidebarButton variant={collapsed ? 'collapsed' : 'expanded'} />
           {!collapsed ? <PwaInstallSidebarButton /> : null}
           {collapsed && installable ? (

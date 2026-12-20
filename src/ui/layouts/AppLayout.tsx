@@ -1,13 +1,13 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router-dom';
 import { useLoadingBarPlacement } from '@kairos/ui/useLoadingBar';
 import { NotificationInboxProvider } from '@/ui/features/notifications/NotificationsContext';
 import { OfflineUnavailableMessage } from '@/ui/features/pwa/OfflineUnavailableMessage';
-import { OfflineBanner } from '@/ui/features/pwa/OfflineBanner';
 import { PwaInstallMobileBanner } from '@/ui/features/pwa/PwaInstallMobileBanner';
 import { usePwaUpdatePending } from '@/ui/features/pwa/PwaUpdateContext';
 import { PwaUpdateMobileBanner } from '@/ui/features/pwa/PwaUpdateIndicators';
 import { usePwaInstallContext } from '@/ui/features/pwa/PwaInstallContext';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 import { BottomNav } from '@/ui/layouts/BottomNav';
 import { MobileHeader } from '@/ui/layouts/MobileHeader';
 import { Sidebar } from '@/ui/layouts/Sidebar';
@@ -38,13 +38,21 @@ function isOfflineAllowedPath(pathname: string): boolean {
 export function AppLayout() {
   const { orgSlug = 'org' } = useParams();
   useLoadingBarPlacement('belowAppHeader');
-  const online = useOnlineStatus();
+  const connection = useConnectionStatus();
   const location = useLocation();
   const { visible: installBannerVisible } = usePwaInstallContext();
   const updatePending = usePwaUpdatePending();
   // A atualização adiada ocupa o lugar do banner de instalação.
   const showInstallBanner = installBannerVisible && !updatePending;
-  const showOfflineFallback = !online && !isOfflineAllowedPath(location.pathname);
+  // A tela já aberta continua se a conexão cair: trocá-la apagaria o que está sendo digitado.
+  const [openedPath, setOpenedPath] = useState<string | null>(null);
+  const canOpen =
+    connection === 'online' ||
+    isOfflineAllowedPath(location.pathname) ||
+    openedPath === location.pathname;
+  useEffect(() => {
+    setOpenedPath(canOpen ? location.pathname : null);
+  }, [canOpen, location.pathname]);
 
   return (
     <NotificationInboxProvider orgSlug={orgSlug}>
@@ -57,10 +65,15 @@ export function AppLayout() {
             style={{ height: spacing.headerOffset }}
             aria-hidden
           />
-          <OfflineBanner />
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden px-4 pt-4 md:px-6 md:pt-6">
             <div className="flex min-h-0 flex-1 flex-col">
-              {showOfflineFallback ? <OfflineUnavailableMessage /> : <Outlet />}
+              {canOpen ? (
+                <Outlet />
+              ) : connection === 'connecting' ? (
+                <p className="text-sm text-muted">Carregando…</p>
+              ) : (
+                <OfflineUnavailableMessage />
+              )}
               {/*
                 Respiro inferior (barra de navegação no celular) como elemento, não padding do <main>:
                 páginas mais altas que a tela transbordam este wrapper, e o padding do <main>
