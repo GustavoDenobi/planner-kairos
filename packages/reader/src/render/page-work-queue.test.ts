@@ -35,6 +35,7 @@ describe('fila de páginas', () => {
     expect(started).toEqual(['render:10']);
 
     // A pessoa continuou rolando: a ordem acompanha.
+    await vi.advanceTimersByTimeAsync(300);
     focusPageWork(pdf, 12);
     await complete('render:10');
     expect(started.at(-1)).toBe('render:12');
@@ -51,6 +52,31 @@ describe('fila de páginas', () => {
     left.cancel();
     await complete('render:1');
     expect(started).toEqual(['render:1', 'render:3']);
+  });
+
+  it('desenha a página assim que é medida, antes de abrir outra', async () => {
+    const { pdf, started, add, complete } = documentWithQueue();
+    focusPageWork(pdf, 14);
+    add(14, 'sample');
+    add(13, 'sample');
+    await vi.advanceTimersByTimeAsync(0);
+    await complete('sample:14');
+    // O pedido de desenho chega um instante depois da medida.
+    add(14);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(started).toEqual(['sample:14', 'render:14']);
+    await complete('render:14');
+    expect(started.at(-1)).toBe('sample:13');
+  });
+
+  it('não começa página nenhuma durante um salto rápido', async () => {
+    const { pdf, started, add } = documentWithQueue();
+    for (const page of [3, 6, 9]) {
+      focusPageWork(pdf, page);
+      add(page);
+      await vi.advanceTimersByTimeAsync(page === 3 ? 0 : 100);
+    }
+    expect(started).toEqual(['render:3']);
   });
 
   it('mede as margens das páginas distantes só quando a leitura assenta', async () => {

@@ -217,7 +217,11 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     };
     enqueue(currentPage);
     if (navigation === "vertical" && visiblePagesKey) {
-      visiblePagesKey.split(",").forEach((page) => enqueue(Number(page)));
+      visiblePagesKey
+        .split(",")
+        .map(Number)
+        .sort((a, b) => Math.abs(a - currentPage) - Math.abs(b - currentPage))
+        .forEach(enqueue);
     }
     for (
       let pageNumber = currentPage + 1;

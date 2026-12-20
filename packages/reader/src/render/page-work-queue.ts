@@ -20,15 +20,21 @@ type Job = {
 const MAX_DECODED_PAGES = 2;
 /** Com a fila vazia por este tempo, solta tudo. */
 const RELEASE_DELAY_MS = 1_000;
-/** Medir margens de páginas longe da tela espera a leitura assentar. */
-const FAR_SAMPLE_DISTANCE = 2;
+/** Até aqui a página está na tela ou logo ao lado. */
+const NEAR_DISTANCE = 2;
+/** Medir margens de páginas mais longe espera a leitura assentar. */
 const FAR_SAMPLE_QUIET_MS = 600;
+/** Trocas de página mais rápidas que isto são passagem: nada começa até parar. */
+const FLYING_MS = 250;
+/** Depois de medida, a página leva um instante para pedir o desenho. */
+const AFTER_SAMPLE_MS = 40;
 
 class PageWorkQueue {
   private jobs: Job[] = [];
   private running = false;
   private focusedPage = 1;
   private focusedAt = Number.NEGATIVE_INFINITY;
+  private flyingUntil = Number.NEGATIVE_INFINITY;
   private decodedPages: number[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -37,7 +43,11 @@ class PageWorkQueue {
   focus(pageNumber: number) {
     if (pageNumber !== this.focusedPage) {
       this.focusedPage = pageNumber;
-      this.focusedAt = performance.now();
+      const now = performance.now();
+      if (now - this.focusedAt < FLYING_MS) {
+        this.flyingUntil = now + FLYING_MS;
+      }
+      this.focusedAt = now;
     }
   }
 
@@ -62,6 +72,17 @@ class PageWorkQueue {
     return Math.abs(pageNumber - this.focusedPage);
   }
 
+  /** Menor vem primeiro. */
+  private order(job: Job) {
+    const distance = this.distance(job.pageNumber);
+    // Página já decodificada custa quase nada: aproveita antes de soltá-la.
+    if (distance <= NEAR_DISTANCE && this.decodedPages.includes(job.pageNumber)) {
+      return distance - NEAR_DISTANCE - 1;
+    }
+    // Na mesma distância, medir vem depois de desenhar.
+    return job.kind === 'sample' ? distance + 0.5 : distance;
+  }
+
   private schedule(callback: () => void, delay: number) {
     if (this.timer !== null) {
       clearTimeout(this.timer);
@@ -76,22 +97,22 @@ class PageWorkQueue {
     if (this.running) {
       return;
     }
-    // Na mesma distância, medir vem depois de desenhar.
-    const order = (job: Job) => this.distance(job.pageNumber) + (job.kind === 'sample' ? 0.5 : 0);
     const job = this.jobs.reduce<Job | null>(
-      (best, candidate) => (best && order(best) <= order(candidate) ? best : candidate),
+      (best, candidate) => (best && this.order(best) <= this.order(candidate) ? best : candidate),
       null,
     );
     if (!job) {
       this.schedule(() => this.releaseDecoded(0), RELEASE_DELAY_MS);
       return;
     }
-    if (job.kind === 'sample' && this.distance(job.pageNumber) > FAR_SAMPLE_DISTANCE) {
-      const wait = this.focusedAt + FAR_SAMPLE_QUIET_MS - performance.now();
-      if (wait > 0) {
-        this.schedule(() => this.next(), wait);
-        return;
-      }
+    const isFarSample = job.kind === 'sample' && this.distance(job.pageNumber) > NEAR_DISTANCE;
+    const startAt = isFarSample
+      ? Math.max(this.flyingUntil, this.focusedAt + FAR_SAMPLE_QUIET_MS)
+      : this.flyingUntil;
+    const wait = startAt - performance.now();
+    if (wait > 0) {
+      this.schedule(() => this.next(), wait);
+      return;
     }
     if (this.timer !== null) {
       clearTimeout(this.timer);
@@ -109,7 +130,11 @@ class PageWorkQueue {
           job.pageNumber,
         ];
         this.releaseDecoded(MAX_DECODED_PAGES);
-        this.next();
+        if (job.kind === 'sample') {
+          this.schedule(() => this.next(), AFTER_SAMPLE_MS);
+        } else {
+          this.next();
+        }
       });
   }
 
