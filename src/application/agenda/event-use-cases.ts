@@ -42,13 +42,17 @@ export async function listEventsInRange(
   }
 
   const context = contextResult.value;
-  const events = await eventRepo.listInRange(organizationId, {
-    ...options,
-    viewerUserId: userId,
-     viewerMusicianId: context.myMusicianId,
-    viewerGroupIds: context.memberGroupIds,
-  });
-  return Result.ok(events);
+  try {
+    const events = await eventRepo.listInRange(organizationId, {
+      ...options,
+      viewerUserId: userId,
+      viewerMusicianId: context.myMusicianId,
+      viewerGroupIds: context.memberGroupIds,
+    });
+    return Result.ok(events);
+  } catch {
+    return Result.fail('list_failed' as const);
+  }
 }
 
 export async function getEvent(

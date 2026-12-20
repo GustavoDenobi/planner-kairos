@@ -120,6 +120,7 @@ function mapMusicianHistorySourceRow(
 async function loadProgramCounts(
   organizationId: string,
   eventIds: string[],
+  errors?: unknown[],
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   if (eventIds.length === 0) {
@@ -133,6 +134,7 @@ async function loadProgramCounts(
     .in('event_id', eventIds);
 
   if (error || !data) {
+    errors?.push(error);
     return counts;
   }
 
@@ -146,6 +148,7 @@ async function loadProgramCounts(
 async function loadAudience(
   organizationId: string,
   eventIds: string[],
+  errors?: unknown[],
 ): Promise<Map<string, AudienceByEvent>> {
   const byEvent = new Map<string, AudienceByEvent>();
   for (const eventId of eventIds) {
@@ -156,7 +159,7 @@ async function loadAudience(
     return byEvent;
   }
 
-  const [{ data: groupRows }, { data: musicianRows }] = await Promise.all([
+  const [groupsResult, musiciansResult] = await Promise.all([
     supabase
       .from('event_groups')
       .select('event_id, group_id, groups(name, kind)')
@@ -168,6 +171,14 @@ async function loadAudience(
       .eq('organization_id', organizationId)
       .in('event_id', eventIds),
   ]);
+
+  for (const { error } of [groupsResult, musiciansResult]) {
+    if (error) {
+      errors?.push(error);
+    }
+  }
+  const groupRows = groupsResult.data;
+  const musicianRows = musiciansResult.data;
 
   for (const row of groupRows ?? []) {
     const entry = byEvent.get(row.event_id) ?? { groups: [], musicians: [] };
@@ -200,6 +211,7 @@ async function loadAudience(
 async function loadMusicianIdsByGroupId(
   organizationId: string,
   groupIds: string[],
+  errors?: unknown[],
 ): Promise<Map<string, string[]>> {
   const byGroup = new Map<string, string[]>();
   if (groupIds.length === 0) {
@@ -213,6 +225,7 @@ async function loadMusicianIdsByGroupId(
     .in('group_id', groupIds);
 
   if (error || !data) {
+    errors?.push(error);
     return byGroup;
   }
 
@@ -233,6 +246,7 @@ async function loadMusicianIdsByGroupId(
 async function loadAbsentMusicianIdsByEvent(
   organizationId: string,
   eventIds: string[],
+  errors?: unknown[],
 ): Promise<Map<string, string[]>> {
   const byEvent = new Map<string, string[]>();
   for (const eventId of eventIds) {
@@ -250,6 +264,7 @@ async function loadAbsentMusicianIdsByEvent(
     .in('event_id', eventIds);
 
   if (error || !data) {
+    errors?.push(error);
     return byEvent;
   }
 
@@ -286,6 +301,7 @@ function participantMusicianIdsForEvent(
 async function loadMusicianIdByUserId(
   organizationId: string,
   userIds: string[],
+  errors?: unknown[],
 ): Promise<Map<string, string>> {
   const byUserId = new Map<string, string>();
   const uniqueUserIds = uniqueIds(userIds);
@@ -300,6 +316,7 @@ async function loadMusicianIdByUserId(
     .in('user_id', uniqueUserIds);
 
   if (error || !data) {
+    errors?.push(error);
     return byUserId;
   }
 
@@ -588,15 +605,17 @@ export function createEventRepository(): EventRepository {
 
       const { data, error } = await query;
 
+      // Falha não é "nenhum evento": as telas trocariam o que mostram por uma lista vazia.
       if (error || !data) {
-        return [];
+        throw new Error(error?.message ?? 'list_events_failed');
       }
 
       const rows = data as EventRow[];
       const eventIds = rows.map((row) => row.id);
+      const errors: unknown[] = [];
       const [programCounts, audience] = await Promise.all([
-        loadProgramCounts(organizationId, eventIds),
-        loadAudience(organizationId, eventIds),
+        loadProgramCounts(organizationId, eventIds, errors),
+        loadAudience(organizationId, eventIds, errors),
       ]);
 
       const groupIds = uniqueIds(
@@ -607,10 +626,14 @@ export function createEventRepository(): EventRepository {
         .filter((userId): userId is string => userId != null);
       const [musicianIdsByGroupId, absentMusicianIdsByEvent, musicianIdByCreatorUserId] =
         await Promise.all([
-          loadMusicianIdsByGroupId(organizationId, groupIds),
-          loadAbsentMusicianIdsByEvent(organizationId, eventIds),
-          loadMusicianIdByUserId(organizationId, creatorUserIds),
+          loadMusicianIdsByGroupId(organizationId, groupIds, errors),
+          loadAbsentMusicianIdsByEvent(organizationId, eventIds, errors),
+          loadMusicianIdByUserId(organizationId, creatorUserIds, errors),
         ]);
+
+      if (errors.length > 0) {
+        throw new Error('list_events_failed');
+      }
 
       const items: EventListItem[] = [];
       for (const row of rows) {

@@ -130,6 +130,18 @@ export function offlineAgendaCacheMatchesCurrentRange(
   return rangeFrom === range.from.toISOString() && rangeTo === range.to.toISOString();
 }
 
+let ownAgendaChangeAt = 0;
+
+/** Chamado a cada escrita na agenda feita neste aparelho (ver `composition/root.ts`). */
+export function noteOwnAgendaChange(): void {
+  ownAgendaChangeAt = Date.now();
+}
+
+/** A cópia é anterior a uma mudança feita aqui: mostrá-la pareceria desfazer a mudança. */
+export function isAgendaCopyOutdated(cachedAt: string | null): boolean {
+  return cachedAt !== null && new Date(cachedAt).getTime() <= ownAgendaChangeAt;
+}
+
 const inflightAgendaCaches = new Map<string, Promise<Result<void, string>>>();
 
 export async function cacheAgendaForOffline(
@@ -188,6 +200,8 @@ async function cacheAgendaForOfflineOnce(
     return Result.fail('offline');
   }
 
+  // Hora do começo: uma mudança feita durante a cópia a deixa desatualizada.
+  const cachedAt = new Date().toISOString();
   const { from, to } = getOfflineAgendaCacheRange();
   const range = { from: from.toISOString(), to: to.toISOString() };
 
@@ -235,7 +249,7 @@ async function cacheAgendaForOfflineOnce(
   await agendaCache.put({
     organizationId,
     userId,
-    cachedAt: new Date().toISOString(),
+    cachedAt,
     rangeFrom: range.from,
     rangeTo: range.to,
     eventsJson: JSON.stringify(eventsResult.value),

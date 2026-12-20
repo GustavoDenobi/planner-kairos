@@ -39,6 +39,7 @@ function renderGuard() {
 describe('LegalAcceptanceGuard', () => {
   beforeEach(() => {
     onLine = true;
+    localStorage.clear();
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => onLine);
     getPending.mockReset();
   });
@@ -79,5 +80,25 @@ describe('LegalAcceptanceGuard', () => {
     getPending.mockResolvedValue([{}]);
     renderGuard();
     expect(await screen.findByText('termos')).toBeTruthy();
+  });
+
+  it('quem estava em dia entra sem esperar, e uma pendência nova ainda leva ao aceite', async () => {
+    getPending.mockResolvedValue([]);
+    renderGuard();
+    expect(await screen.findByText('app')).toBeTruthy();
+    cleanup();
+
+    let answer: (pending: unknown[]) => void = () => {};
+    getPending.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderGuard();
+    expect(screen.getByText('app')).toBeTruthy();
+    await act(async () => answer([{}]));
+    expect(screen.getByText('termos')).toBeTruthy();
+    cleanup();
+
+    // Com pendência registrada, a próxima abertura volta a esperar a checagem.
+    getPending.mockReturnValue(new Promise(() => {}));
+    renderGuard();
+    expect(screen.queryByText('app')).toBeNull();
   });
 });

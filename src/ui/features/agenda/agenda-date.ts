@@ -227,7 +227,9 @@ export function groupAgendaItemsByDay(
       birthdays: group.birthdays.sort((a, b) => a.fullName.localeCompare(b.fullName, 'pt-BR')),
       tasks: group.tasks.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')),
       events: group.events.sort(
-        (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+        (a, b) =>
+          new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() ||
+          a.id.localeCompare(b.id),
       ),
     }));
 }

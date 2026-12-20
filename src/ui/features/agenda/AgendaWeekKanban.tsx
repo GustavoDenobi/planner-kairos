@@ -2,6 +2,11 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type { EventListItem, MusicianBirthdayItem } from '@/domain/agenda';
 import { IconPlus } from '@kairos/ui/icons';
 import { AgendaWeekKanbanSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
+import {
+  birthdayEntryKey,
+  eventEntryKey,
+  taskEntryKey,
+} from '@/ui/features/agenda/agenda-updates';
 import { AgendaBirthdayCard } from '@/ui/features/agenda/AgendaBirthdayCard';
 import { AgendaEventCard } from '@/ui/features/agenda/AgendaEventCard';
 import { AgendaPracticeTaskCard } from '@/ui/features/agenda/AgendaPracticeTaskCard';
@@ -22,6 +27,8 @@ type AgendaWeekKanbanProps = {
   birthdays?: MusicianBirthdayItem[];
   tasks?: AgendaPracticeTaskItem[];
   isLoading: boolean;
+  /** Itens que acabaram de mudar (`agenda-updates`). */
+  highlightedKeys?: ReadonlySet<string>;
   canCreateEvents: boolean;
   onAddEvent: (day: Date) => void;
 };
@@ -144,6 +151,7 @@ export function AgendaWeekKanban({
   birthdays = [],
   tasks = [],
   isLoading,
+  highlightedKeys,
   canCreateEvents,
   onAddEvent,
 }: AgendaWeekKanbanProps) {
@@ -152,6 +160,8 @@ export function AgendaWeekKanban({
   const today = startOfDay(new Date());
   const weekDays = getWeekDays(anchor);
   const weekContainsToday = weekDays.some((day) => isSameDay(day, today));
+  const highlightClass = (key: string) =>
+    highlightedKeys?.has(key) ? 'update-highlight' : undefined;
   const columns = buildWeekDayColumns(anchor, events, birthdays, tasks);
 
   useKanbanScroll(scrollRef);
@@ -238,17 +248,20 @@ export function AgendaWeekKanban({
                 >
                   <ul className="space-y-2 p-2">
                     {dayBirthdays.map((birthday) => (
-                      <li key={`birthday-${birthday.musicianId}-${birthday.date}`}>
+                      <li
+                key={`birthday-${birthday.musicianId}-${birthday.date}`}
+                className={highlightClass(birthdayEntryKey(birthday))}
+              >
                         <AgendaBirthdayCard orgSlug={orgSlug} birthday={birthday} />
                       </li>
                     ))}
                     {dayTasks.map((task) => (
-                      <li key={`task-${task.key}`}>
+                      <li key={`task-${task.key}`} className={highlightClass(taskEntryKey(task.key))}>
                         <AgendaPracticeTaskCard orgSlug={orgSlug} item={task} />
                       </li>
                     ))}
                     {dayEvents.map((event) => (
-                      <li key={event.id}>
+                      <li key={event.id} className={highlightClass(eventEntryKey(event.id))}>
                         <AgendaEventCard orgSlug={orgSlug} event={event} variant="columns" />
                       </li>
                     ))}

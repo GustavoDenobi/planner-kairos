@@ -10,6 +10,7 @@ import {
 import { getConnectionStatus, whenConnectionSettled } from '@/application/offline/connection';
 import type { AuthSession } from '@/application/ports';
 import { useIdentity, useNotifications, useOffline } from '@/ui/app/AppServicesContext';
+import { clearAgendaTasksCopies } from '@/ui/features/agenda/agenda-tasks-copy';
 import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 type AuthContextValue = {
@@ -175,6 +176,7 @@ export function useSignOut() {
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
     await offline.clearAllOfflineData();
+    clearAgendaTasksCopies();
     await identity.signOut();
   }, [identity, notifications, offline]);
 }

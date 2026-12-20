@@ -2,6 +2,7 @@ import { createStudyRecordingStore } from '@/infrastructure/pwa/study-recording-
 import { startConnectionMonitor } from '@/application/offline/connection';
 import { createAgendaUseCases, invalidateWriterContextCache } from '@/application/agenda';
 import { createOfflineUseCases } from '@/application/offline';
+import { noteOwnAgendaChange } from '@/application/offline/agenda-cache-use-cases';
 import { createRepertoireUseCases } from '@/application/repertoire';
 import { createEnsembleUseCases } from '@/application/ensemble';
 import { createIdentityUseCases } from '@/application/identity';
@@ -60,6 +61,19 @@ import { createDevicePlatform } from '@/infrastructure/device/device-platform';
 // Depois de uma escrita que muda papéis, músicos ou assignments, o contexto de
 // escrita guardado em memória (loadWriterContext) deixa de valer.
 function invalidatingWriterContext<T extends object, K extends keyof T>(repo: T, methods: K[]): T {
+  return afterWrites(repo, methods, invalidateWriterContextCache);
+}
+
+// Depois de mudar a agenda neste aparelho, a cópia offline anterior não é mais mostrada.
+function notingAgendaChanges<T extends object, K extends keyof T>(repo: T, methods: K[]): T {
+  return afterWrites(repo, methods, noteOwnAgendaChange);
+}
+
+function afterWrites<T extends object, K extends keyof T>(
+  repo: T,
+  methods: K[],
+  afterWrite: () => void,
+): T {
   const wrapped = { ...repo };
   for (const method of methods) {
     const original = repo[method];
@@ -70,7 +84,7 @@ function invalidatingWriterContext<T extends object, K extends keyof T>(repo: T,
       try {
         return await original.apply(repo, args);
       } finally {
-        invalidateWriterContextCache();
+        afterWrite();
       }
     }) as T[K];
   }
@@ -116,10 +130,39 @@ export function createAppServices() {
   const navigationShortcutRepo = createPieceFileNavigationShortcutRepository();
   const tocEntryRepo = createPieceFileTocEntryRepository();
   const playlistRepo = createReadingPlaylistRepository();
-  const eventTypeRepo = createEventTypeRepository();
-  const eventRepo = createEventRepository();
-  const eventRecurrenceRepo = createEventRecurrenceRepository();
-  const eventAbsenceRepo = createEventAbsenceRepository();
+  const eventTypeRepo = notingAgendaChanges(createEventTypeRepository(), [
+    'create',
+    'update',
+    'delete',
+  ]);
+  const eventRepo = notingAgendaChanges(createEventRepository(), [
+    'create',
+    'update',
+    'replaceProgram',
+    'appendPieceToEventPrograms',
+    'delete',
+    'setCancelledAt',
+    'bulkCancelFutureOccurrences',
+    'bulkCancelOccurrencesFromInstant',
+    'markAsException',
+    'bulkUpdateFutureOccurrences',
+    'replaceAudienceForFutureOccurrences',
+  ]);
+  const eventRecurrenceRepo = notingAgendaChanges(createEventRecurrenceRepository(), [
+    'createWithOccurrences',
+    'cancel',
+    'updateTemplate',
+    'replaceAudience',
+    'deleteOccurrencesFromIndex',
+    'deleteOccurrencesAfterDate',
+    'truncateSeriesEnd',
+    'deleteNonExceptionOccurrencesFromInstant',
+    'insertOccurrences',
+  ]);
+  const eventAbsenceRepo = notingAgendaChanges(createEventAbsenceRepository(), [
+    'markAbsent',
+    'unmarkAbsent',
+  ]);
 
   const identity = createIdentityUseCases({
     auth,

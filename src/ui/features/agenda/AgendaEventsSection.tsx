@@ -3,6 +3,11 @@ import {
   formatDayHeader,
   groupAgendaItemsByDay,
 } from '@/ui/features/agenda/agenda-date';
+import {
+  birthdayEntryKey,
+  eventEntryKey,
+  taskEntryKey,
+} from '@/ui/features/agenda/agenda-updates';
 import { AgendaBirthdayCard } from '@/ui/features/agenda/AgendaBirthdayCard';
 import { AgendaEventCard } from '@/ui/features/agenda/AgendaEventCard';
 import { AgendaPracticeTaskCard } from '@/ui/features/agenda/AgendaPracticeTaskCard';
@@ -15,6 +20,8 @@ type AgendaEventsSectionProps = {
   birthdays?: MusicianBirthdayItem[];
   tasks?: AgendaPracticeTaskItem[];
   isLoading: boolean;
+  /** Itens que acabaram de mudar (`agenda-updates`). */
+  highlightedKeys?: ReadonlySet<string>;
 };
 
 export function AgendaEventsSection({
@@ -23,7 +30,10 @@ export function AgendaEventsSection({
   birthdays = [],
   tasks = [],
   isLoading,
+  highlightedKeys,
 }: AgendaEventsSectionProps) {
+  const highlightClass = (key: string) =>
+    highlightedKeys?.has(key) ? 'update-highlight' : undefined;
   const grouped = groupAgendaItemsByDay(events, birthdays, tasks);
 
   if (isLoading) {
@@ -43,17 +53,20 @@ export function AgendaEventsSection({
           </h2>
           <ul className="space-y-2">
             {dayBirthdays.map((birthday) => (
-              <li key={`birthday-${birthday.musicianId}-${birthday.date}`}>
+              <li
+                key={`birthday-${birthday.musicianId}-${birthday.date}`}
+                className={highlightClass(birthdayEntryKey(birthday))}
+              >
                 <AgendaBirthdayCard orgSlug={orgSlug} birthday={birthday} />
               </li>
             ))}
             {dayTasks.map((task) => (
-              <li key={`task-${task.key}`}>
+              <li key={`task-${task.key}`} className={highlightClass(taskEntryKey(task.key))}>
                 <AgendaPracticeTaskCard orgSlug={orgSlug} item={task} />
               </li>
             ))}
             {dayEvents.map((event) => (
-              <li key={event.id}>
+              <li key={event.id} className={highlightClass(eventEntryKey(event.id))}>
                 <AgendaEventCard orgSlug={orgSlug} event={event} />
               </li>
             ))}

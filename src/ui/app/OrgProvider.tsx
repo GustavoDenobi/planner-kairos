@@ -59,6 +59,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const [serverFailed, setServerFailed] = useState(false);
   const loadGenerationRef = useRef(0);
   const loadedFromRef = useRef<OrgSource | 'loading' | null>(null);
+  const hasOrganizationsRef = useRef(false);
   const sourceRef = useRef(source);
   useEffect(() => {
     sourceRef.current = source;
@@ -69,9 +70,18 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     [organizations],
   );
 
+  /** Lista igual mantém os mesmos objetos: senão cada tela carregaria tudo de novo. */
+  const showOrganizations = useCallback((next: OrganizationWithRole[]) => {
+    hasOrganizationsRef.current = true;
+    setOrganizations((current) =>
+      JSON.stringify(current) === JSON.stringify(next) ? current : next,
+    );
+  }, []);
+
   const refreshOrganizations = useCallback(async () => {
     if (!userId) {
       loadGenerationRef.current += 1;
+      hasOrganizationsRef.current = false;
       setOrganizations([]);
       setIsOfflineData(false);
       setLoadFailed(false);
@@ -90,7 +100,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (snapshot && snapshot.userId === userId) {
-        setOrganizations(snapshot.organizations);
+        showOrganizations(snapshot.organizations);
         setIsOfflineData(true);
         setLoadFailed(false);
         offline.prefetchOrgImages(snapshot.organizations.map((org) => org.imageStorageKey));
@@ -109,13 +119,26 @@ export function OrgProvider({ children }: { children: ReactNode }) {
 
     loadedFromRef.current = 'loading';
     setServerFailed(false);
+    if (!hasOrganizationsRef.current) {
+      // Abre com a cópia do aparelho enquanto o servidor responde.
+      const snapshot = await offline.getIdentitySnapshot();
+      if (generation !== loadGenerationRef.current) {
+        return;
+      }
+      if (snapshot && snapshot.userId === userId && snapshot.organizations.length > 0) {
+        showOrganizations(snapshot.organizations);
+        setIsOfflineData(true);
+        setLoadFailed(false);
+        setIsLoading(false);
+      }
+    }
     const result = await identity.listMyOrganizations(userId);
     if (generation !== loadGenerationRef.current) {
       return;
     }
     loadedFromRef.current = 'server';
     if (result.ok) {
-      setOrganizations(result.value);
+      showOrganizations(result.value);
       setIsOfflineData(false);
       setLoadFailed(false);
       const platformAdmin = await identity.isPlatformAdmin(userId).catch(() => null);
@@ -143,7 +166,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (snapshot && snapshot.userId === userId) {
-        setOrganizations(snapshot.organizations);
+        showOrganizations(snapshot.organizations);
         setIsOfflineData(true);
         setLoadFailed(false);
         offline.prefetchOrgImages(snapshot.organizations.map((org) => org.imageStorageKey));
@@ -152,7 +175,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       }
     }
     setIsLoading(false);
-  }, [identity, userId, session, offline, currentSlug]);
+  }, [identity, userId, session, offline, currentSlug, showOrganizations]);
 
   useEffect(() => {
     refreshOrganizations();

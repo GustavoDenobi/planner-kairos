@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { EventDetail, EventKind, EventListItem, EventType, MusicianBirthdayItem } from '@/domain/agenda';
+import type { EventDetail, EventKind, EventType } from '@/domain/agenda';
 import { eventHasNoAudience, extraAudienceMusicianIds, listMusicianBirthdaysInRange } from '@/domain/agenda';
 import type { AssociableAudience } from '@/application/agenda';
-import type { AssignedPracticeTaskItem } from '@/application/practice';
-import { isBrowserOnline } from '@/application/offline/file-cache-use-cases';
+import { isAgendaCopyOutdated } from '@/application/offline/agenda-cache-use-cases';
 import { useAgenda, useOffline, usePractice } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
@@ -71,9 +70,21 @@ import {
   listPageHeightClass,
   scrollContentEndPaddingClass,
 } from '@kairos/ui/ListPageLayout';
-import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
+import {
+  describeAgendaView,
+  describeImportantAgendaChanges,
+  type AgendaView,
+} from '@/ui/features/agenda/agenda-updates';
+import { loadAgendaTasksCopy, saveAgendaTasksCopy } from '@/ui/features/agenda/agenda-tasks-copy';
+import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
+import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 const EVENT_KIND_OPTIONS: EventKind[] = ['rehearsal', 'service', 'class', 'special'];
+
+/** Ao voltar para o app, só consulta de novo depois deste intervalo. */
+const REFRESH_ON_RETURN_MS = 60_000;
+const EMPTY_VIEW: AgendaView = { events: [], birthdays: [], tasks: [] };
 
 const AUTO_COLUMNS_EVENT_THRESHOLD = 10;
 const AUTO_COLUMNS_TOAST =
@@ -100,8 +111,11 @@ export function AgendaPage() {
   const agenda = useAgenda();
   const practice = usePractice();
   const offline = useOffline();
-  const online = useOnlineStatus();
-  const { userId } = useAuth();
+  const connection = useConnectionStatus();
+  const online = connection === 'online';
+  const { userId, isOfflineSession } = useAuth();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante: lista vazia.
+  const canAskServer = online && !isOfflineSession;
   const { organizations } = useOrg();
   const org = organizations.find((item) => item.slug === orgSlug);
 
@@ -125,16 +139,47 @@ export function AgendaPage() {
   const [birthdaysReady, setBirthdaysReady] = useState(false);
 
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);
-  const [events, setEvents] = useState<EventListItem[]>([]);
-  const [birthdays, setBirthdays] = useState<MusicianBirthdayItem[]>([]);
-  const [assignedTasks, setAssignedTasks] = useState<AssignedPracticeTaskItem[]>([]);
   const [showTasks, setShowTasks] = useState(true);
   const [showTasksReady, setShowTasksReady] = useState(false);
   const [audience, setAudience] = useState<AssociableAudience | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingTypes, setIsLoadingTypes] = useState(true);
+  /** Horário, local ou cancelamento que mudou: fica até a pessoa confirmar que viu. */
+  const [importantNotice, setImportantNotice] = useState<{
+    context: string;
+    message: string;
+  } | null>(null);
   const [offlineCachedAt, setOfflineCachedAt] = useState<string | null>(null);
   const [offlineRangeError, setOfflineRangeError] = useState(false);
   const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+
+  const weekRange = useMemo(() => getWeekRange(anchor), [anchor]);
+  const describeView = useCallback(
+    (view: AgendaView) => describeAgendaView(view, weekRange, showTasks),
+    [weekRange, showTasks],
+  );
+  const { shown, hasPending, highlightedKeys, isShowing, showLocal, receive, applyPending } =
+    useLocalFirst(describeView);
+  /** O que está sendo visto: muda a semana ou um filtro, muda o contexto. */
+  const viewContext = JSON.stringify([
+    org?.id,
+    userId,
+    weekRange.from.getTime(),
+    isAdmin && scope,
+    filterKind,
+    filterTypeId,
+    filterGroupId,
+    isAdmin && showBirthdays,
+  ]);
+  const currentView = shown?.context === viewContext ? shown.value : null;
+  const { events, birthdays, tasks: assignedTasks } = currentView ?? EMPTY_VIEW;
+  const isLoading = showEventTypesView ? isLoadingTypes : !currentView && !offlineRangeError;
+  const currentNotice =
+    importantNotice?.context === viewContext
+      ? importantNotice.message
+      : currentView && hasPending
+        ? 'Agenda atualizada'
+        : null;
   useLoadingBar('agenda', isLoading);
 
   const isOfflineReadOnly = !online;
@@ -242,59 +287,43 @@ export function AgendaPage() {
     saveAgendaBirthdaysVisibility(userId, showBirthdays);
   }, [userId, birthdaysReady, showBirthdays]);
 
-  const loadBirthdays = useCallback(
-    async (range: { from: string; to: string }, groupId = filterGroupId) => {
+  const readCachedBirthdays = useCallback(
+    async (range: { from: string; to: string }, groupId: string) => {
       if (!org || !userId || !isAdmin || !showBirthdays) {
-        setBirthdays([]);
-        return;
+        return [];
       }
-
-      if (!isBrowserOnline()) {
-        const cached = await offline.listCachedMusicians(org.id, userId, {
-          groupId: groupId || undefined,
-          limit: 10000,
-          offset: 0,
-        });
-        const sources = await Promise.all(
-          cached.items
-            .filter((musician) => musician.birthDate)
-            .map(async (musician) => ({
-              id: musician.id,
-              fullName: musician.fullName,
-              birthDate: musician.birthDate as string,
-              assignments: (
-                await offline.listCachedAssignmentsForMusician(org.id, userId, musician.id)
-              ).map((assignment) => ({
-                groupId: assignment.groupId,
-                groupName: assignment.groupName,
-                ensembleRole: assignment.ensembleRole,
-                sectionName: assignment.sectionName,
-                partName: assignment.partName,
-              })),
+      const cached = await offline.listCachedMusicians(org.id, userId, {
+        groupId: groupId || undefined,
+        limit: 10000,
+        offset: 0,
+      });
+      const sources = await Promise.all(
+        cached.items
+          .filter((musician) => musician.birthDate)
+          .map(async (musician) => ({
+            id: musician.id,
+            fullName: musician.fullName,
+            birthDate: musician.birthDate as string,
+            assignments: (
+              await offline.listCachedAssignmentsForMusician(org.id, userId, musician.id)
+            ).map((assignment) => ({
+              groupId: assignment.groupId,
+              groupName: assignment.groupName,
+              ensembleRole: assignment.ensembleRole,
+              sectionName: assignment.sectionName,
+              partName: assignment.partName,
             })),
-        );
-        setBirthdays(
-          listMusicianBirthdaysInRange(sources, range.from, range.to, {
-            groupId: groupId || null,
-          }),
-        );
-        return;
-      }
-
-      const birthdaysResult = await agenda.listMusicianBirthdaysInRange(org.id, userId, {
-        ...range,
+          })),
+      );
+      return listMusicianBirthdaysInRange(sources, range.from, range.to, {
         groupId: groupId || null,
       });
-      if (birthdaysResult.ok) {
-        setBirthdays(birthdaysResult.value);
-      } else {
-        setBirthdays([]);
-      }
     },
-    [agenda, offline, org, userId, isAdmin, showBirthdays, filterGroupId],
+    [offline, org, userId, isAdmin, showBirthdays],
   );
 
-  const loadData = useCallback(async () => {
+  /** `quiet`: recarga depois de uma mudança do próprio usuário, sem aviso. */
+  const loadData = useCallback(async (options: { quiet?: boolean } = {}) => {
     if (!org || !userId) {
       return;
     }
@@ -302,96 +331,120 @@ export function AgendaPage() {
     const generation = ++loadGenerationRef.current;
     const isCurrent = () => generation === loadGenerationRef.current;
 
-    function dropMissingFilters(resolved: { typeId: string; groupId: string }) {
-      if (resolved.typeId !== filterTypeId) {
-        setFilterTypeId(resolved.typeId);
-      }
-      if (resolved.groupId !== filterGroupId) {
-        setFilterGroupId(resolved.groupId);
-      }
-    }
-
     if (showEventTypesView) {
-      if (!isBrowserOnline()) {
-        setIsLoading(false);
-        return;
+      if (canAskServer) {
+        setIsLoadingTypes(true);
+        await loadEventTypes();
+        if (!isCurrent()) {
+          return;
+        }
       }
-      setIsLoading(true);
-      await loadEventTypes();
-      if (!isCurrent()) {
-        return;
-      }
-      setIsLoading(false);
+      setIsLoadingTypes(false);
       return;
     }
 
-    if (!isBrowserOnline()) {
-      setIsLoading(true);
-      setOfflineRangeError(false);
-      const { from, to } = getWeekRange(anchor);
-      const range = toIsoRange(from, to);
-      const [cachedTypes, cachedAudience] = await Promise.all([
+    const range = toIsoRange(weekRange.from, weekRange.to);
+    const requested = { typeId: filterTypeId, groupId: filterGroupId, kind: filterKind };
+    const eventOptions = {
+      ...range,
+      mineOnly: isAdmin && scope === 'mine',
+      kind: filterKind || null,
+    };
+    const keepsFilters = (resolved: { typeId: string; groupId: string }) =>
+      resolved.typeId === filterTypeId && resolved.groupId === filterGroupId;
+    const dropMissingFilters = (resolved: { typeId: string; groupId: string }) => {
+      setFilterTypeId(resolved.typeId);
+      setFilterGroupId(resolved.groupId);
+    };
+
+    // 1. O que está salvo no aparelho, na hora.
+    let copyOutdated = false;
+    if (!isShowing(viewContext)) {
+      const [cachedTypes, cachedAudience, cached] = await Promise.all([
         offline.getCachedEventTypes(org.id, userId),
         offline.getCachedAssociableAudience(org.id, userId),
+        offline.listCachedEventsInRange(org.id, userId, {
+          ...eventOptions,
+          typeId: filterTypeId || null,
+          groupId: filterGroupId || null,
+        }),
       ]);
       if (!isCurrent()) {
         return;
       }
-
-      const resolved = resolveAgendaFilters(
-        { typeId: filterTypeId, groupId: filterGroupId, kind: filterKind },
-        {
-          types: cachedAudience ? cachedTypes : null,
-          groups: cachedAudience ? cachedAudience.filterGroups : null,
-        },
-      );
-      dropMissingFilters(resolved);
-
-      const cached = await offline.listCachedEventsInRange(org.id, userId, {
-        ...range,
-        mineOnly: isAdmin && scope === 'mine',
-        typeId: resolved.typeId || null,
-        kind: filterKind || null,
-        groupId: resolved.groupId || null,
+      const resolved = resolveAgendaFilters(requested, {
+        types: cachedAudience ? cachedTypes : null,
+        groups: cachedAudience ? cachedAudience.filterGroups : null,
       });
-      if (!isCurrent()) {
+      if (connection === 'offline' && !keepsFilters(resolved)) {
+        // O filtro gravado não existe na cópia: muda o contexto e carrega de novo.
+        dropMissingFilters(resolved);
         return;
       }
 
-      if (!cached.withinCachedRange) {
-        setOfflineRangeError(true);
-        setEvents([]);
-        setBirthdays([]);
-      } else {
-        setOfflineRangeError(false);
-        setEvents(cached.events);
-        await loadBirthdays(range, resolved.groupId);
+      copyOutdated = isAgendaCopyOutdated(cached.cachedAt);
+      const canShowCopy =
+        cached.withinCachedRange && keepsFilters(resolved) && !(copyOutdated && canAskServer);
+      if (canShowCopy) {
+        const cachedBirthdays = await readCachedBirthdays(range, filterGroupId);
+        if (!isCurrent()) {
+          return;
+        }
+        setEventTypes(cachedTypes);
+        if (cachedAudience) {
+          setAudience(cachedAudience);
+        }
+        showLocal(viewContext, {
+          events: cached.events,
+          birthdays: cachedBirthdays,
+          tasks: loadAgendaTasksCopy(org.id, userId),
+        });
       }
-      if (!isCurrent()) {
-        return;
-      }
-
       setOfflineCachedAt(cached.cachedAt);
-      setEventTypes(cachedTypes);
-      if (cachedAudience) {
-        setAudience(cachedAudience);
-      }
-      setIsLoading(false);
-      return;
+      setOfflineRangeError(!canShowCopy && connection === 'offline');
     }
 
-    setOfflineCachedAt(null);
-    setOfflineRangeError(false);
-
-    setIsLoading(true);
-    const { from, to } = getWeekRange(anchor);
-    const range = toIsoRange(from, to);
+    // 2. O servidor, quando ele responder.
+    if (!canAskServer) {
+      return;
+    }
+    lastServerLoadRef.current = Date.now();
 
     const [typesResult, audienceResult] = await Promise.all([
       agenda.listEventTypes(org.id),
       agenda.listAssociableAudience(org.id, userId),
     ]);
     if (!isCurrent()) {
+      return;
+    }
+    const resolved = resolveAgendaFilters(requested, {
+      types: typesResult.ok ? typesResult.value : null,
+      groups: audienceResult.ok ? audienceResult.value.filterGroups : null,
+    });
+
+    const showsBirthdays = isAdmin && showBirthdays;
+    const [eventsResult, birthdaysResult, tasksResult] = await Promise.all([
+      agenda.listEventsInRange(org.id, userId, {
+        ...eventOptions,
+        typeId: resolved.typeId || null,
+        groupId: resolved.groupId || null,
+      }),
+      showsBirthdays
+        ? agenda.listMusicianBirthdaysInRange(org.id, userId, {
+            ...range,
+            groupId: resolved.groupId || null,
+          })
+        : null,
+      practice.listAssignedTasks(org.id, userId),
+    ]);
+    if (!isCurrent()) {
+      return;
+    }
+    if (!eventsResult.ok) {
+      // Sem resposta confiável: fica o que já está na tela.
+      if (!isShowing(viewContext)) {
+        receive(viewContext, EMPTY_VIEW);
+      }
       return;
     }
 
@@ -401,42 +454,59 @@ export function AgendaPage() {
     if (audienceResult.ok) {
       setAudience(audienceResult.value);
     }
+    if (!keepsFilters(resolved)) {
+      dropMissingFilters(resolved);
+      return;
+    }
+    if (tasksResult.ok) {
+      saveAgendaTasksCopy(org.id, userId, tasksResult.value);
+    }
 
-    const resolved = resolveAgendaFilters(
-      { typeId: filterTypeId, groupId: filterGroupId, kind: filterKind },
-      {
-        types: typesResult.ok ? typesResult.value : null,
-        groups: audienceResult.ok ? audienceResult.value.filterGroups : null,
-      },
-    );
-    dropMissingFilters(resolved);
-
-    const eventsResult = await agenda.listEventsInRange(org.id, userId, {
-      ...range,
-      mineOnly: isAdmin && scope === 'mine',
-      typeId: resolved.typeId || null,
-      kind: filterKind || null,
-      groupId: resolved.groupId || null,
-    });
-
-    await loadBirthdays(range, resolved.groupId);
+    const nextBirthdays = birthdaysResult?.ok
+      ? birthdaysResult.value
+      : await readCachedBirthdays(range, filterGroupId);
     if (!isCurrent()) {
       return;
     }
 
-    if (eventsResult.ok) {
-      setEvents(eventsResult.value);
-    } else {
-      setEvents([]);
-    }
+    const outcome = receive(
+      viewContext,
+      {
+        events: eventsResult.value,
+        birthdays: nextBirthdays,
+        tasks: tasksResult.ok ? tasksResult.value : loadAgendaTasksCopy(org.id, userId),
+      },
+      options,
+    );
+    setOfflineRangeError(false);
 
-    setIsLoading(false);
+    if (outcome.result === 'applied' || outcome.result === 'pending') {
+      const important = options.quiet
+        ? null
+        : describeImportantAgendaChanges(outcome.before.events, eventsResult.value);
+      if (important) {
+        setImportantNotice({ context: viewContext, message: important });
+      }
+    } else if (outcome.result === 'same' && outcome.withdrew) {
+      setImportantNotice(null);
+    }
+    if (outcome.result !== 'pending') {
+      setOfflineCachedAt(new Date().toISOString());
+    }
+    // A cópia estava diferente: refaz inteira, com os detalhes dos eventos.
+    if (copyOutdated || outcome.result === 'applied' || outcome.result === 'pending') {
+      void offline.cacheAgendaForOffline(org.id, userId);
+    }
   }, [
     agenda,
+    practice,
     offline,
     org,
     userId,
-    anchor,
+    connection,
+    canAskServer,
+    weekRange,
+    viewContext,
     showEventTypesView,
     loadEventTypes,
     isAdmin,
@@ -444,27 +514,12 @@ export function AgendaPage() {
     filterTypeId,
     filterKind,
     filterGroupId,
-    loadBirthdays,
     showBirthdays,
+    readCachedBirthdays,
+    isShowing,
+    showLocal,
+    receive,
   ]);
-
-  // Tarefas de que o usuário é destinatário: o prazo e cada dia das diárias entram na agenda.
-  const orgId = org?.id ?? null;
-  useEffect(() => {
-    if (!orgId || !userId || !online) {
-      setAssignedTasks([]);
-      return;
-    }
-    let cancelled = false;
-    void practice.listAssignedTasks(orgId, userId).then((result) => {
-      if (!cancelled) {
-        setAssignedTasks(result.ok ? result.value : []);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [practice, orgId, userId, online]);
 
   useEffect(() => {
     if (!userId) {
@@ -481,8 +536,8 @@ export function AgendaPage() {
   }, [userId, showTasksReady, showTasks]);
 
   const taskItems = useMemo(
-    () => (showTasks ? buildAgendaPracticeTaskItems(assignedTasks, getWeekRange(anchor)) : []),
-    [showTasks, assignedTasks, anchor],
+    () => (showTasks ? buildAgendaPracticeTaskItems(assignedTasks, weekRange) : []),
+    [showTasks, assignedTasks, weekRange],
   );
 
   useEffect(() => {
@@ -500,6 +555,25 @@ export function AgendaPage() {
     }
     void loadData();
   }, [org, filtersReady, birthdaysReady, loadData]);
+
+  useEffect(() => {
+    function handleReturn() {
+      if (
+        document.visibilityState === 'visible' &&
+        canAskServer &&
+        Date.now() - lastServerLoadRef.current > REFRESH_ON_RETURN_MS
+      ) {
+        void loadData();
+      }
+    }
+    document.addEventListener('visibilitychange', handleReturn);
+    return () => document.removeEventListener('visibilitychange', handleReturn);
+  }, [canAskServer, loadData]);
+
+  function handleNoticeAction() {
+    applyPending();
+    setImportantNotice(null);
+  }
 
   function openCreateTypeModal() {
     setTypeModal({
@@ -553,7 +627,7 @@ export function AgendaPage() {
     setTypeModal(null);
     await loadEventTypes();
     if (!showEventTypesView) {
-      void loadData();
+      void loadData({ quiet: true });
     }
   }
 
@@ -580,7 +654,7 @@ export function AgendaPage() {
     setTypeModal(null);
     await loadEventTypes();
     if (!showEventTypesView) {
-      void loadData();
+      void loadData({ quiet: true });
     }
   }
 
@@ -723,7 +797,7 @@ export function AgendaPage() {
             )}
           </div>
 
-          {!showEventTypesView && isOfflineReadOnly && (
+          {!showEventTypesView && connection === 'offline' && (
             <p className="text-sm text-muted">
               Modo offline — somente leitura
               {offlineCachedAt
@@ -806,6 +880,7 @@ export function AgendaPage() {
               birthdays={birthdays}
               tasks={taskItems}
               isLoading={isLoading}
+              highlightedKeys={highlightedKeys}
               canCreateEvents={canCreateEvents}
               onAddEvent={openCreateForDay}
             />
@@ -816,10 +891,17 @@ export function AgendaPage() {
               birthdays={birthdays}
               tasks={taskItems}
               isLoading={isLoading}
+              highlightedKeys={highlightedKeys}
             />
           )}
         </div>
       </div>
+
+      <UpdateNotice
+        message={showEventTypesView ? null : currentNotice}
+        actionLabel={hasPending ? 'Mostrar' : 'Entendi'}
+        onAction={handleNoticeAction}
+      />
 
       <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
 

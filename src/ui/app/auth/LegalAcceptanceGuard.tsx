@@ -7,6 +7,29 @@ import { useOnlineStatus } from '@/ui/features/pwa/useOnlineStatus';
 /** Espera máxima antes de liberar o app; a resposta que chegar depois ainda vale. */
 const CHECK_TIMEOUT_MS = 5000;
 
+const CLEARED_KEY = 'planner-kairos:legal-cleared-user';
+
+/** Quem estava em dia na última checagem entra direto; a nova checagem roda por trás. */
+function wasClearedBefore(userId: string | null): boolean {
+  try {
+    return userId !== null && localStorage.getItem(CLEARED_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+
+function rememberCleared(userId: string, cleared: boolean): void {
+  try {
+    if (cleared) {
+      localStorage.setItem(CLEARED_KEY, userId);
+    } else {
+      localStorage.removeItem(CLEARED_KEY);
+    }
+  } catch {
+    // Sem armazenamento: a próxima abertura espera a checagem.
+  }
+}
+
 /** Telas de leitura: nada pode tirar a partitura da frente de quem está tocando. */
 function isReaderPath(pathname: string): boolean {
   return /\/setlist\/[^/]+\/\d+$|\/repertorio\/[^/]+\/arquivo\//.test(pathname);
@@ -18,7 +41,7 @@ export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }
   const location = useLocation();
   const { orgSlug } = useParams();
   const online = useOnlineStatus();
-  const [checking, setChecking] = useState(true);
+  const [checking, setChecking] = useState(() => !wasClearedBefore(userId));
   const [hasPending, setHasPending] = useState(false);
   // Só vale para a partitura que já estava aberta quando a pendência chegou.
   const [isReading, setIsReading] = useState(false);
@@ -39,6 +62,7 @@ export function LegalAcceptanceGuard({ children }: { children: React.ReactNode }
       .then((pending) => {
         if (!cancelled) {
           setHasPending(pending.length > 0);
+          rememberCleared(userId, pending.length === 0);
         }
       })
       .catch(() => {
