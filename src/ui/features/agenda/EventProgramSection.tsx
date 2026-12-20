@@ -57,6 +57,10 @@ type EventProgramSectionProps = {
   recurrenceId?: string | null;
   occurrenceIndex?: number | null;
   onProgramSaved: (program: ProgramItemDetail[]) => void;
+  /** Há algo digitado ou aberto que uma troca da programação desfaria. */
+  onEditingChange?: (editing: boolean) => void;
+  /** Itens que acabaram de mudar no servidor. */
+  highlightedItemIds?: ReadonlySet<string>;
   setEventProgram: (
     organizationId: string,
     eventId: string,
@@ -177,6 +181,8 @@ export function EventProgramSection({
   recurrenceId = null,
   occurrenceIndex = null,
   onProgramSaved,
+  onEditingChange,
+  highlightedItemIds,
   setEventProgram,
   getPreviousEventProgram,
   getMusicianPreviousEventProgram,
@@ -239,6 +245,21 @@ export function EventProgramSection({
     setRows(toRows(program));
     setDirty(false);
   }, [program]);
+
+  const isEditing =
+    dirty ||
+    isSaving ||
+    pickerOpen ||
+    unitsEditorOpen ||
+    isLoadingUnitsEditor ||
+    pendingPiece !== null;
+  useEffect(() => {
+    onEditingChange?.(isEditing);
+    return () => onEditingChange?.(false);
+  }, [isEditing, onEditingChange]);
+
+  const highlightClass = (id: string) =>
+    highlightedItemIds?.has(id) ? 'update-highlight' : '';
 
   const searchPieces = useCallback(
     async (query: string) => {
@@ -491,7 +512,9 @@ export function EventProgramSection({
           ariaLabel="Ordem da programação"
           className="space-y-2"
           renderItem={(row, handle) => (
-            <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2">
+            <div
+              className={`flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2 ${highlightClass(row.id)}`}
+            >
               <button
                 type="button"
                 className="mt-1 shrink-0 text-muted"
@@ -633,7 +656,7 @@ export function EventProgramSection({
             return (
               <li
                 key={row.id}
-                className={row.status === 'skipped' ? 'opacity-60' : undefined}
+                className={`${row.status === 'skipped' ? 'opacity-60' : ''} ${highlightClass(row.id)}`.trim()}
               >
                 {row.pieceDeleted ? (
                   <div className="rounded-xl border border-border bg-surface px-4 py-3">

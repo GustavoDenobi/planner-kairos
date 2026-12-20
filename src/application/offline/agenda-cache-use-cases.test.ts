@@ -11,6 +11,8 @@ import {
   isRangeWithinCachedAgenda,
   listCachedEventsInRange,
   offlineAgendaCacheMatchesCurrentRange,
+  saveEventListToAgendaCopy,
+  saveEventToAgendaCopy,
 } from '@/application/offline/agenda-cache-use-cases';
 
 function createAgendaCache(initial: ReturnType<typeof buildSnapshot> | null = null): OfflineAgendaCache {
@@ -269,5 +271,71 @@ describe('getCachedEventDetail', () => {
 
     const result = await getCachedEventDetail(cache, 'org-1', 'user-1', 'event-1');
     expect(result).toEqual(detail);
+  });
+});
+
+describe('atualização da cópia da agenda', () => {
+  const range = { rangeFrom: '2026-12-20T00:00:00.000Z', rangeTo: '2027-03-20T00:00:00.000Z' };
+  const listItem = {
+    id: 'e1',
+    typeId: 't1',
+    typeName: 'Ensaio',
+    typeKind: 'rehearsal',
+    typeColor: null,
+    title: 'Ensaio',
+    startsAt: '2026-12-21T19:00:00.000Z',
+    endsAt: null,
+    location: null,
+    programCount: 0,
+    createdBy: null,
+    groups: [],
+    musicians: [],
+    recurrenceId: null,
+    isException: false,
+    cancelledAt: null,
+    allParticipantsAbsent: false,
+  } as EventListItem;
+  const detail = {
+    id: 'e1',
+    typeId: 't1',
+    title: 'Ensaio',
+    startsAt: listItem.startsAt,
+    endsAt: null,
+    location: null,
+    cancelledAt: null,
+    type: { id: 't1', name: 'Ensaio', kind: 'rehearsal', color: null },
+    program: [],
+    groups: [],
+    musicians: [],
+  } as unknown as EventDetail;
+  const listRange = { from: range.rangeFrom, to: range.rangeTo };
+  const later = '2026-12-21T20:00:00.000Z';
+
+  function setup() {
+    return createAgendaCache(
+      buildSnapshot({ ...range, events: [listItem], eventDetails: { e1: detail } }),
+    );
+  }
+
+  it('evento lido vale para o detalhe e para a lista', async () => {
+    const cache = setup();
+    await saveEventToAgendaCopy(cache, 'org-1', 'user-1', 'e1', { ...detail, startsAt: later });
+    expect((await getCachedEventDetail(cache, 'org-1', 'user-1', 'e1'))?.startsAt).toBe(later);
+    const { events } = await listCachedEventsInRange(cache, 'org-1', 'user-1', listRange);
+    expect(events[0].startsAt).toBe(later);
+  });
+
+  it('evento removido sai dos dois', async () => {
+    const cache = setup();
+    await saveEventToAgendaCopy(cache, 'org-1', 'user-1', 'e1', null);
+    expect(await getCachedEventDetail(cache, 'org-1', 'user-1', 'e1')).toBeNull();
+    const { events } = await listCachedEventsInRange(cache, 'org-1', 'user-1', listRange);
+    expect(events).toEqual([]);
+  });
+
+  it('a lista recebida atualiza o detalhe guardado', async () => {
+    const cache = setup();
+    await saveEventListToAgendaCopy(cache, 'org-1', 'user-1', [{ ...listItem, startsAt: later }]);
+    expect((await getCachedEventDetail(cache, 'org-1', 'user-1', 'e1'))?.startsAt).toBe(later);
   });
 });

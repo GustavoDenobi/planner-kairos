@@ -329,7 +329,7 @@ async function loadMusicianIdByUserId(
   return byUserId;
 }
 
-async function loadProgramForEvent(organizationId: string, eventId: string) {
+async function loadProgramForEvent(organizationId: string, eventId: string, errors?: unknown[]) {
   const { data, error } = await supabase
     .from('program_items')
     .select(
@@ -340,6 +340,7 @@ async function loadProgramForEvent(organizationId: string, eventId: string) {
     .order('sort_order');
 
   if (error || !data) {
+    errors?.push(error);
     return [];
   }
 
@@ -374,6 +375,9 @@ async function loadProgramForEvent(organizationId: string, eventId: string) {
       .in('program_item_id', programItemIds)
       .order('sort_order');
 
+    if (unitsError) {
+      errors?.push(unitsError);
+    }
     if (!unitsError && unitRows) {
       for (const row of unitRows) {
         const file = row.piece_files as unknown as { title: string } | null;
@@ -438,6 +442,7 @@ async function loadProgramForEvent(organizationId: string, eventId: string) {
 async function buildEventDetail(
   organizationId: string,
   row: EventRow,
+  errors?: unknown[],
 ): Promise<EventDetail | null> {
   const typeRow = unwrapEventType(row);
   if (!typeRow) {
@@ -445,8 +450,8 @@ async function buildEventDetail(
   }
 
   const [program, audience] = await Promise.all([
-    loadProgramForEvent(organizationId, row.id),
-    loadAudience(organizationId, [row.id]),
+    loadProgramForEvent(organizationId, row.id, errors),
+    loadAudience(organizationId, [row.id], errors),
   ]);
   const eventAudience = audience.get(row.id) ?? { groups: [], musicians: [] };
 
@@ -573,6 +578,7 @@ function matchesMineFilter(
 async function fetchEventRow(
   organizationId: string,
   eventId: string,
+  errors?: unknown[],
 ): Promise<EventRow | null> {
   const { data, error } = await supabase
     .from('events')
@@ -581,6 +587,9 @@ async function fetchEventRow(
     .eq('id', eventId)
     .maybeSingle();
 
+  if (error) {
+    errors?.push(error);
+  }
   if (error || !data) {
     return null;
   }
@@ -688,12 +697,14 @@ export function createEventRepository(): EventRepository {
       return items;
     },
 
-    async getById(organizationId, eventId) {
-      const row = await fetchEventRow(organizationId, eventId);
-      if (!row) {
-        return null;
+    async getById(organizationId, eventId, options) {
+      const errors: unknown[] = [];
+      const row = await fetchEventRow(organizationId, eventId, errors);
+      const detail = row ? await buildEventDetail(organizationId, row, errors) : null;
+      if (options?.failOnError && errors.length > 0) {
+        throw new Error('load_event_failed');
       }
-      return buildEventDetail(organizationId, row);
+      return detail;
     },
 
     async getOccurrenceByIndex(organizationId, recurrenceId, occurrenceIndex) {

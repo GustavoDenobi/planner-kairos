@@ -34,7 +34,12 @@ export type EventOccurrencePatch = {
 
 export type EventRepository = {
   listInRange(organizationId: string, options: ListEventsInRangeOptions): Promise<EventListItem[]>;
-  getById(organizationId: string, eventId: string): Promise<EventDetail | null>;
+  /** Com `failOnError`, uma falha de rede lança erro em vez de parecer "não existe". */
+  getById(
+    organizationId: string,
+    eventId: string,
+    options?: { failOnError?: boolean },
+  ): Promise<EventDetail | null>;
   getOccurrenceByIndex(
     organizationId: string,
     recurrenceId: string,

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMarkSubjectNotificationsRead } from "@/ui/features/notifications/useMarkSubjectNotificationsRead";
 import { useNavigate, useParams } from "react-router-dom";
 import type { AssociableAudience } from "@/application/agenda";
-import { isBrowserOnline } from "@/application/offline/file-cache-use-cases";
+import { isAgendaCopyOutdated } from "@/application/offline/agenda-cache-use-cases";
+import { sameContent } from "@/application/offline/view-changes";
 import type {
   EventDetail,
   EventRecurrence,
@@ -15,8 +16,8 @@ import {
   eventHasNoAudience,
   extraAudienceMusicianIds,
   isEventCancelled,
-  sameScheduleInstant,
 } from "@/domain/agenda";
+import { Result } from "@/domain/shared";
 import { useAgenda, useOffline } from "@/ui/app/AppServicesContext";
 import { useAuth } from "@/ui/app/auth/AuthProvider";
 import { useOrg } from "@/ui/app/OrgProvider";
@@ -27,13 +28,12 @@ import { Tabs } from "@kairos/ui/Tabs";
 import {
   fromDatetimeLocalValue,
   formatEventTime,
-  toDatetimeLocalValue,
 } from "@/ui/features/agenda/agenda-date";
 import {
   agendaErrorMessage,
   EVENT_CANCELLED_LABEL,
 } from "@/ui/features/agenda/agenda-labels";
-import { agendaPath } from "@/ui/features/agenda/agenda-routes";
+import { agendaPath, eventPath } from "@/ui/features/agenda/agenda-routes";
 import { eventTypeBadgeStyle } from "@/ui/features/agenda/event-type-color";
 import { EventAudienceChips } from "@/ui/features/agenda/EventAudienceChips";
 import { EventAudienceFields } from "@/ui/features/agenda/EventAudienceFields";
@@ -51,7 +51,26 @@ import {
   pageContentClass,
   scrollContentEndPaddingClass,
 } from "@kairos/ui/ListPageLayout";
-import { useOnlineStatus } from "@/ui/features/pwa/useOnlineStatus";
+import { describeImportantAgendaChanges } from "@/ui/features/agenda/agenda-updates";
+import {
+  describeEventDetail,
+  EVENT_HEADER_KEY,
+  EVENT_NOTES_KEY,
+  programEntryKeys,
+  reuseUnchangedParts,
+} from "@/ui/features/agenda/event-detail-view";
+import {
+  isEventFormDirty,
+  mergeEventForm,
+  newEventFormDraft,
+  toEventForm,
+  type EventForm,
+  type EventFormDraft,
+} from "@/ui/features/agenda/event-form";
+import { UpdateNotice } from "@/ui/features/pwa/UpdateNotice";
+import { useLocalFirst } from "@/ui/features/pwa/useLocalFirst";
+import { useConnectionStatus } from "@/ui/features/pwa/useOnlineStatus";
+import { useRefreshOnReturn } from "@/ui/features/pwa/useRefreshOnReturn";
 
 function mergeOptions<T extends { id: string }>(primary: T[], extra: T[]): T[] {
   const byId = new Map<string, T>();
@@ -65,55 +84,84 @@ function mergeOptions<T extends { id: string }>(primary: T[], extra: T[]): T[] {
   return [...byId.values()];
 }
 
-function formScheduleChanged(
-  event: EventDetail,
-  startsAt: string,
-  endsAt: string,
-): boolean {
-  if (!startsAt) {
-    return false;
-  }
-  const nextStarts = new Date(startsAt);
-  if (Number.isNaN(nextStarts.getTime())) {
-    return false;
-  }
-  const nextEnds = endsAt ? new Date(endsAt) : null;
-  if (nextEnds && Number.isNaN(nextEnds.getTime())) {
-    return false;
-  }
-  return (
-    !sameScheduleInstant(event.startsAt, nextStarts.toISOString()) ||
-    !sameScheduleInstant(event.endsAt, nextEnds ? nextEnds.toISOString() : null)
-  );
-}
-
 export function EventDetailPage() {
   const { orgSlug, eventId } = useParams();
   useMarkSubjectNotificationsRead(eventId);
   const navigate = useNavigate();
   const agenda = useAgenda();
   const offline = useOffline();
-  const online = useOnlineStatus();
-  const { userId } = useAuth();
+  const connection = useConnectionStatus();
+  const { userId, isOfflineSession } = useAuth();
+  // Sem a sessão confirmada, o servidor responderia como a um visitante.
+  const canAskServer = connection === "online" && !isOfflineSession;
   const { organizations } = useOrg();
   const org = organizations.find((item) => item.slug === orgSlug);
 
   const isAdmin = org?.accessRole === "admin" || org?.accessRole === "owner";
 
-  const [event, setEvent] = useState<EventDetail | null>(null);
+  const contextOf = useCallback(
+    (id: string | undefined) => JSON.stringify([org?.id, userId, id]),
+    [org?.id, userId],
+  );
+  const viewContext = contextOf(eventId);
+  const {
+    shown,
+    hasPending,
+    highlightedKeys,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+    applyPending,
+  } = useLocalFirst(describeEventDetail);
+  const event = shown?.context === viewContext ? shown.value : null;
+  const loadGenerationRef = useRef(0);
+  const lastServerLoadRef = useRef(0);
+  const programEditingRef = useRef(false);
+  const handleProgramEditing = useCallback((editing: boolean) => {
+    programEditingRef.current = editing;
+  }, []);
+  const [importantNotice, setImportantNotice] = useState<{
+    context: string;
+    message: string;
+  } | null>(null);
+  /** Contexto do evento que o servidor diz não existir mais. */
+  const [removedContext, setRemovedContext] = useState<string | null>(null);
+  const isRemoved = removedContext === viewContext;
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);
   const [audience, setAudience] = useState<AssociableAudience | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<{
+    context: string;
+    message: string;
+  } | null>(null);
+  const error = loadError?.context === viewContext ? loadError.message : null;
+  const isLoading = !event && !error;
   useLoadingBar("event-detail", isLoading);
-  const [error, setError] = useState<string | null>(null);
 
-  const [typeId, setTypeId] = useState("");
-  const [title, setTitle] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
-  const [notes, setNotes] = useState("");
-  const [groupIds, setGroupIds] = useState<string[]>([]);
-  const [musicianIds, setMusicianIds] = useState<string[]>([]);
+  const [editor, setEditor] = useState<{
+    event: EventDetail;
+    draft: EventFormDraft;
+  } | null>(null);
+  if (event && editor?.event !== event) {
+    // Dados novos entram só nos campos que a pessoa não alterou.
+    setEditor({
+      event,
+      draft:
+        editor?.event.id === event.id
+          ? mergeEventForm(editor.draft, event).draft
+          : newEventFormDraft(event),
+    });
+  }
+  const form = editor?.draft.form ?? null;
+  const formDirty = editor !== null && isEventFormDirty(editor.draft);
+  const [isCheckingSave, setIsCheckingSave] = useState(false);
+  /** O evento no servidor, lido logo antes de salvar. */
+  const checkedEventRef = useRef<EventDetail | null>(null);
+  /** Campos que outra pessoa também mudou, à espera de confirmação. */
+  const [saveConflict, setSaveConflict] = useState<{
+    latest: EventDetail;
+    fields: string[];
+  } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmEmptyAudience, setConfirmEmptyAudience] = useState(false);
@@ -145,99 +193,183 @@ export function EventDetailPage() {
   const [editSeriesSaving, setEditSeriesSaving] = useState(false);
   const [editSeriesError, setEditSeriesError] = useState<string | null>(null);
 
-  const loadEvent = useCallback(async () => {
-    if (!org || !eventId) {
-      return;
-    }
-    setIsLoading(true);
-    setError(null);
+  /** `quiet`: recarga depois de uma mudança do próprio usuário, sem aviso. */
+  const loadEvent = useCallback(
+    async (options: { quiet?: boolean } = {}) => {
+      if (!org || !eventId || !userId) {
+        return;
+      }
+      const generation = ++loadGenerationRef.current;
+      const isCurrent = () => generation === loadGenerationRef.current;
 
-    if (!isBrowserOnline()) {
-      if (!userId) {
-        setEvent(null);
-        setError("Evento não disponível offline.");
-        setIsLoading(false);
+      // 1. O que está salvo no aparelho, na hora.
+      if (!isShowing(viewContext)) {
+        const [detail, types, cachedAudience, meta] = await Promise.all([
+          offline.getCachedEventDetail(org.id, userId, eventId),
+          offline.getCachedEventTypes(org.id, userId),
+          offline.getCachedAssociableAudience(org.id, userId),
+          offline.getCachedAgendaMeta(org.id, userId),
+        ]);
+        if (!isCurrent()) {
+          return;
+        }
+        const outdated = isAgendaCopyOutdated(meta?.cachedAt ?? null);
+        if (detail && !(outdated && canAskServer)) {
+          setEventTypes(types);
+          if (cachedAudience) {
+            setAudience(cachedAudience);
+          }
+          setLoadError(null);
+          showLocal(viewContext, detail);
+        } else {
+          setLoadError(
+            connection === "offline"
+              ? {
+                  context: viewContext,
+                  message: "Evento não disponível offline.",
+                }
+              : null,
+          );
+        }
+      }
+
+      // 2. O servidor, quando ele responder.
+      if (!canAskServer) {
+        return;
+      }
+      lastServerLoadRef.current = Date.now();
+      const [eventResult, typesResult, audienceResult] = await Promise.all([
+        agenda.getEvent(org.id, eventId),
+        agenda.listEventTypes(org.id),
+        agenda.listAssociableAudience(org.id, userId),
+      ]);
+      if (!isCurrent()) {
+        return;
+      }
+      if (typesResult.ok) {
+        setEventTypes(typesResult.value);
+      }
+      if (audienceResult.ok) {
+        setAudience(audienceResult.value);
+      }
+
+      if (!eventResult.ok) {
+        const removed = eventResult.error === "not_found";
+        if (removed) {
+          void offline
+            .saveEventToAgendaCopy(org.id, userId, eventId, null)
+            .catch(() => {});
+        }
+        if (!isShowing(viewContext)) {
+          setLoadError({
+            context: viewContext,
+            message: agendaErrorMessage(eventResult.error),
+          });
+        } else if (removed) {
+          setRemovedContext(viewContext);
+        }
         return;
       }
 
-      const detail = await offline.getCachedEventDetail(
-        org.id,
-        userId,
-        eventId,
-      );
-      const types = await offline.getCachedEventTypes(org.id, userId);
-      const cachedAudience = await offline.getCachedAssociableAudience(
-        org.id,
-        userId,
-      );
+      const current = isShowing(viewContext) ? getLatest() : null;
+      const next = current
+        ? reuseUnchangedParts(current, eventResult.value)
+        : eventResult.value;
+      setLoadError(null);
+      setRemovedContext(null);
+      void offline
+        .saveEventToAgendaCopy(org.id, userId, eventId, eventResult.value)
+        .catch(() => {});
 
-      setEventTypes(types);
-      if (cachedAudience) {
-        setAudience(cachedAudience);
+      const outcome = receive(viewContext, next, {
+        quiet: options.quiet,
+        hold:
+          programEditingRef.current &&
+          current !== null &&
+          current.program !== next.program,
+      });
+      if (outcome.result === "applied" || outcome.result === "pending") {
+        const important = options.quiet
+          ? null
+          : describeImportantAgendaChanges(
+              [{ ...outcome.before, typeName: outcome.before.type.name }],
+              [{ ...next, typeName: next.type.name }],
+            );
+        if (important) {
+          setImportantNotice({ context: viewContext, message: important });
+        }
+      } else if (outcome.result === "same" && outcome.withdrew) {
+        setImportantNotice(null);
       }
-
-      if (!detail) {
-        setEvent(null);
-        setError("Evento não disponível offline.");
-        setIsLoading(false);
-        return;
-      }
-
-      setEvent(detail);
-      setTypeId(detail.typeId);
-      setTitle(detail.title ?? "");
-      setStartsAt(toDatetimeLocalValue(detail.startsAt));
-      setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : "");
-      setNotes(detail.notes ?? "");
-      setGroupIds(detail.groups.map((group) => group.id));
-      setMusicianIds(detail.musicians.map((musician) => musician.id));
-      setIsLoading(false);
-      return;
-    }
-
-    const [eventResult, typesResult, audienceResult] = await Promise.all([
-      agenda.getEvent(org.id, eventId),
-      agenda.listEventTypes(org.id),
-      userId
-        ? agenda.listAssociableAudience(org.id, userId)
-        : Promise.resolve(null),
-    ]);
-
-    if (typesResult.ok) {
-      setEventTypes(typesResult.value);
-    }
-
-    if (audienceResult && audienceResult.ok) {
-      setAudience(audienceResult.value);
-    }
-
-    if (!eventResult.ok) {
-      setEvent(null);
-      setError(agendaErrorMessage(eventResult.error));
-      setIsLoading(false);
-      return;
-    }
-
-    const detail = eventResult.value;
-    setEvent(detail);
-    setTypeId(detail.typeId);
-    setTitle(detail.title ?? "");
-    setStartsAt(toDatetimeLocalValue(detail.startsAt));
-    setEndsAt(detail.endsAt ? toDatetimeLocalValue(detail.endsAt) : "");
-    setNotes(detail.notes ?? "");
-    setGroupIds(detail.groups.map((group) => group.id));
-    setMusicianIds(detail.musicians.map((musician) => musician.id));
-    setIsLoading(false);
-  }, [agenda, offline, org, eventId, userId]);
+    },
+    [
+      agenda,
+      offline,
+      org,
+      eventId,
+      userId,
+      connection,
+      canAskServer,
+      viewContext,
+      isShowing,
+      getLatest,
+      showLocal,
+      receive,
+    ],
+  );
 
   useEffect(() => {
     void loadEvent();
   }, [loadEvent]);
 
-  const isOfflineReadOnly = !online;
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadEvent);
 
+  /** Resultado de uma ação feita aqui: entra na hora, e respostas pedidas antes dela não valem mais. */
+  function showOwnChange(saved: EventDetail) {
+    loadGenerationRef.current += 1;
+    setImportantNotice(null);
+    receive(contextOf(saved.id), saved, { quiet: true });
+    if (org && userId) {
+      void offline
+        .saveEventToAgendaCopy(org.id, userId, saved.id, saved)
+        .catch(() => {});
+    }
+  }
+
+  const saveProgram: typeof agenda.setEventProgram = async (...args) => {
+    // Salvar troca a programação inteira: não pode apagar a que outra pessoa acabou de fazer.
+    if (event && !sameContent(getLatest()?.program, event.program)) {
+      return Result.fail("program_changed");
+    }
+    return agenda.setEventProgram(...args);
+  };
+
+  const highlightedProgramIds = useMemo(() => {
+    const program = event?.program ?? [];
+    const keys = programEntryKeys(program);
+    return new Set(
+      program
+        .filter((_, index) => highlightedKeys.has(keys[index]))
+        .map((item) => item.id),
+    );
+  }, [event?.program, highlightedKeys]);
+
+  function changeForm(changes: Partial<EventForm>) {
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          draft: {
+            ...current.draft,
+            form: { ...current.draft.form, ...changes },
+          },
+        },
+    );
+  }
+
+  // Com algo digitado, o formulário continua na tela mesmo se a conexão cair.
   const canWrite = Boolean(
-    !isOfflineReadOnly &&
+    (connection !== "offline" || formDirty) &&
     event &&
     userId &&
     canWriteEvent({
@@ -250,15 +382,21 @@ export function EventDetailPage() {
     }),
   );
 
-  function hasEmptyAudience() {
+  function hasEmptyAudience(values: EventForm) {
     return eventHasNoAudience(
-      groupIds,
-      extraAudienceMusicianIds(musicianIds, audience?.myMusicianId ?? null),
+      values.groupIds,
+      extraAudienceMusicianIds(
+        values.musicianIds,
+        audience?.myMusicianId ?? null,
+      ),
     );
   }
 
-  async function handleSave(scope?: RecurrenceEditScope) {
-    if (!org || !eventId || !userId) {
+  async function handleSave(
+    scope?: RecurrenceEditScope,
+    values: EventForm | null = form,
+  ) {
+    if (!org || !eventId || !userId || !values) {
       return;
     }
     setConfirmEmptyAudience(false);
@@ -266,14 +404,14 @@ export function EventDetailPage() {
     setIsSaving(true);
 
     const input = {
-      typeId,
-      title: title.trim() || null,
-      startsAt: fromDatetimeLocalValue(startsAt),
-      endsAt: endsAt ? fromDatetimeLocalValue(endsAt) : null,
-      location: event?.location ?? null,
-      notes: notes.trim() || null,
-      groupIds,
-      musicianIds,
+      typeId: values.typeId,
+      title: values.title.trim() || null,
+      startsAt: fromDatetimeLocalValue(values.startsAt),
+      endsAt: values.endsAt ? fromDatetimeLocalValue(values.endsAt) : null,
+      location: (checkedEventRef.current ?? event)?.location ?? null,
+      notes: values.notes.trim() || null,
+      groupIds: values.groupIds,
+      musicianIds: values.musicianIds,
     };
 
     const result =
@@ -296,17 +434,43 @@ export function EventDetailPage() {
     }
 
     const saved: EventDetail = result.value;
-    setEvent(saved);
-    setGroupIds(saved.groups.map((group) => group.id));
-    setMusicianIds(saved.musicians.map((musician) => musician.id));
+    setEditor({ event: saved, draft: newEventFormDraft(saved) });
+    showOwnChange(saved);
 
     if (saved.id !== eventId) {
-      navigate(`/${orgSlug}/agenda/eventos/${saved.id}`, { replace: true });
+      navigate(eventPath(orgSlug ?? "", saved.id), { replace: true });
     }
   }
 
-  function requestSave() {
-    if (hasEmptyAudience()) {
+  /** Confere o evento no servidor antes de salvar por cima do que outra pessoa mudou. */
+  async function requestSave() {
+    if (!org || !eventId || !editor || isCheckingSave) {
+      return;
+    }
+    setSaveError(null);
+    setIsCheckingSave(true);
+    const result = await agenda.getEvent(org.id, eventId);
+    setIsCheckingSave(false);
+    if (!result.ok) {
+      if (result.error === "not_found") {
+        setRemovedContext(viewContext);
+      }
+      setSaveError(agendaErrorMessage(result.error));
+      return;
+    }
+
+    checkedEventRef.current = result.value;
+    const { draft, conflicts } = mergeEventForm(editor.draft, result.value);
+    setEditor({ ...editor, draft });
+    if (conflicts.length > 0) {
+      setSaveConflict({ latest: result.value, fields: conflicts });
+      return;
+    }
+    continueSave(draft.form);
+  }
+
+  function continueSave(values: EventForm) {
+    if (hasEmptyAudience(values)) {
       setConfirmEmptyAudience(true);
       return;
     }
@@ -314,7 +478,29 @@ export function EventDetailPage() {
       setRecurrenceScopeMode("save");
       return;
     }
-    void handleSave();
+    void handleSave(undefined, values);
+  }
+
+  function confirmSaveConflict() {
+    if (!editor || !saveConflict) {
+      return;
+    }
+    // A pessoa viu o que mudou: o evento atual passa a ser o ponto de partida.
+    setEditor({
+      ...editor,
+      draft: { ...editor.draft, base: toEventForm(saveConflict.latest) },
+    });
+    setSaveConflict(null);
+    continueSave(editor.draft.form);
+  }
+
+  function handleNoticeAction() {
+    if (isRemoved) {
+      navigate(agendaPath(orgSlug ?? ""));
+      return;
+    }
+    applyPending();
+    setImportantNotice(null);
   }
 
   async function handleDelete(scope?: RecurrenceEditScope) {
@@ -383,9 +569,9 @@ export function EventDetailPage() {
     }
 
     if ("value" in result && result.value) {
-      setEvent(result.value);
+      showOwnChange(result.value);
     } else {
-      await loadEvent();
+      await loadEvent({ quiet: true });
     }
   }
 
@@ -414,7 +600,7 @@ export function EventDetailPage() {
       return;
     }
 
-    setEvent(result.value);
+    showOwnChange(result.value);
   }
 
   async function handleCancelRecurrence() {
@@ -515,7 +701,7 @@ export function EventDetailPage() {
     );
   }
 
-  if (!event || error) {
+  if (!event || !editor || !form) {
     return (
       <div
         className={`${pageContentClass} px-4 py-6 ${listPageHeightClass}`}
@@ -533,22 +719,40 @@ export function EventDetailPage() {
   const displayTitle = eventDisplayTitle(event, event.type);
   const badgeStyle = eventTypeBadgeStyle(event.type);
   const eventCancelled = isEventCancelled(event);
-  const saveScheduleChanged = formScheduleChanged(event, startsAt, endsAt);
+  const saveScheduleChanged =
+    form.startsAt !== editor.draft.base.startsAt ||
+    form.endsAt !== editor.draft.base.endsAt;
+  const noticeMessage = isRemoved
+    ? "Este evento foi removido"
+    : importantNotice?.context === viewContext
+      ? importantNotice.message
+      : hasPending
+        ? "Evento atualizado"
+        : null;
+  const highlightClass = (key: string) =>
+    highlightedKeys.has(key) ? "update-highlight" : "";
+  const needsConnection = (
+    <p className="text-sm text-muted">
+      {connection === "offline"
+        ? "Esta parte exige conexão com a internet."
+        : "Conectando…"}
+    </p>
+  );
 
   const detailsForm = (
     <section className="space-y-4 rounded-xl border border-border bg-surface p-4">
       <EventFormFields
         types={eventTypes}
-        typeId={typeId}
-        onTypeIdChange={setTypeId}
-        title={title}
-        onTitleChange={setTitle}
-        startsAt={startsAt}
-        onStartsAtChange={setStartsAt}
-        endsAt={endsAt}
-        onEndsAtChange={setEndsAt}
-        notes={notes}
-        onNotesChange={setNotes}
+        typeId={form.typeId}
+        onTypeIdChange={(typeId) => changeForm({ typeId })}
+        title={form.title}
+        onTitleChange={(title) => changeForm({ title })}
+        startsAt={form.startsAt}
+        onStartsAtChange={(startsAt) => changeForm({ startsAt })}
+        endsAt={form.endsAt}
+        onEndsAtChange={(endsAt) => changeForm({ endsAt })}
+        notes={form.notes}
+        onNotesChange={(notes) => changeForm({ notes })}
       />
       <EventAudienceFields
         groups={mergeOptions(
@@ -567,10 +771,10 @@ export function EventDetailPage() {
             partNames: [],
           })),
         )}
-        selectedGroupIds={groupIds}
-        selectedMusicianIds={musicianIds}
-        onGroupIdsChange={setGroupIds}
-        onMusicianIdsChange={setMusicianIds}
+        selectedGroupIds={form.groupIds}
+        selectedMusicianIds={form.musicianIds}
+        onGroupIdsChange={(groupIds) => changeForm({ groupIds })}
+        onMusicianIdsChange={(musicianIds) => changeForm({ musicianIds })}
         lockedGroupIds={
           audience && !audience.isPrivileged
             ? event.groups
@@ -602,11 +806,13 @@ export function EventDetailPage() {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={requestSave}
-          disabled={isSaving}
+          onClick={() => void requestSave()}
+          disabled={
+            isSaving || isCheckingSave || !canAskServer || isRemoved
+          }
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
         >
-          {isSaving ? "Salvando…" : "Salvar detalhes"}
+          {isSaving || isCheckingSave ? "Salvando…" : "Salvar detalhes"}
         </button>
       </div>
     </section>
@@ -616,10 +822,19 @@ export function EventDetailPage() {
     <div
       className={`flex min-h-0 flex-col overflow-y-auto ${scrollContentEndPaddingClass} ${pageContentClass} ${listPageHeightClass}`}
     >
+      <UpdateNotice
+        message={noticeMessage}
+        actionLabel={
+          isRemoved ? "Voltar à agenda" : hasPending ? "Mostrar" : "Entendi"
+        }
+        onAction={handleNoticeAction}
+      />
       <section className="mb-6 space-y-2">
         <div className="flex items-start gap-2">
           <BackButton fallbackTo={agendaPath(orgSlug ?? "")} />
-          <div className="min-w-0 flex-1 ml-1">
+          <div
+            className={`-ml-1 min-w-0 flex-1 pb-2 pl-2 ${highlightClass(EVENT_HEADER_KEY)}`}
+          >
             <h1 className="min-w-0 truncate text-xl font-semibold text-text sm:text-2xl">
               {displayTitle}
             </h1>
@@ -651,7 +866,7 @@ export function EventDetailPage() {
                 </span>
               )}
             </p>
-            {isOfflineReadOnly && (
+            {connection === "offline" && (
               <p className="mt-1 text-sm text-muted">
                 Modo offline — somente leitura
               </p>
@@ -713,6 +928,8 @@ export function EventDetailPage() {
                           type="button"
                           onClick={() => void openEditSeries()}
                           disabled={
+                            !canAskServer ||
+                            isRemoved ||
                             editSeriesSaving ||
                             isCancellingRecurrence ||
                             isCancellingEvent ||
@@ -730,6 +947,8 @@ export function EventDetailPage() {
                           type="button"
                           onClick={() => void handleRestoreEvent()}
                           disabled={
+                            !canAskServer ||
+                            isRemoved ||
                             isRestoringEvent ||
                             isCancellingEvent ||
                             isDeleting ||
@@ -747,6 +966,8 @@ export function EventDetailPage() {
                           type="button"
                           onClick={requestCancelEvent}
                           disabled={
+                            !canAskServer ||
+                            isRemoved ||
                             isCancellingEvent ||
                             isRestoringEvent ||
                             isDeleting ||
@@ -763,6 +984,8 @@ export function EventDetailPage() {
                           type="button"
                           onClick={() => setConfirmCancelRecurrence(true)}
                           disabled={
+                            !canAskServer ||
+                            isRemoved ||
                             isCancellingRecurrence ||
                             isCancellingEvent ||
                             isRestoringEvent ||
@@ -778,6 +1001,8 @@ export function EventDetailPage() {
                         type="button"
                         onClick={requestDelete}
                         disabled={
+                          !canAskServer ||
+                          isRemoved ||
                           isDeleting ||
                           isSaving ||
                           isCancellingRecurrence ||
@@ -803,7 +1028,7 @@ export function EventDetailPage() {
                     organizationId={org.id}
                     eventId={eventId}
                     program={event.program}
-                    canEditProgram={canWrite}
+                    canEditProgram={canAskServer && !isRemoved}
                     eventGroups={event.groups}
                     eventMusicians={event.musicians}
                     isClass={event.type.kind === 'class'}
@@ -811,11 +1036,11 @@ export function EventDetailPage() {
                     recurrenceId={event.recurrenceId}
                     occurrenceIndex={event.occurrenceIndex}
                     onProgramSaved={(program) =>
-                      setEvent((current) =>
-                        current ? { ...current, program } : current,
-                      )
+                      showOwnChange({ ...(getLatest() ?? event), program })
                     }
-                    setEventProgram={agenda.setEventProgram}
+                    onEditingChange={handleProgramEditing}
+                    highlightedItemIds={highlightedProgramIds}
+                    setEventProgram={saveProgram}
                     getPreviousEventProgram={agenda.getPreviousEventProgram}
                     getMusicianPreviousEventProgram={agenda.getMusicianPreviousEventProgram}
                   />
@@ -825,13 +1050,14 @@ export function EventDetailPage() {
               id: "ausencias",
               label: "Ausências",
               content:
-                org && eventId ? (
+                !canAskServer ? (
+                  needsConnection
+                ) : org && eventId ? (
                   <EventAbsencesSection
                     organizationId={org.id}
                     eventId={eventId}
                     groups={event.groups}
                     musicians={event.musicians}
-                    disabled={isOfflineReadOnly}
                   />
                 ) : null,
             },
@@ -839,7 +1065,9 @@ export function EventDetailPage() {
               id: "tarefas",
               label: "Tarefas",
               content:
-                org && eventId && userId && orgSlug ? (
+                !canAskServer ? (
+                  needsConnection
+                ) : org && eventId && userId && orgSlug ? (
                   <EventPracticeTasksSection
                     orgSlug={orgSlug}
                     organizationId={org.id}
@@ -859,7 +1087,9 @@ export function EventDetailPage() {
       ) : (
         <div className="space-y-6">
           {event.notes && (
-            <section className="rounded-xl border border-border bg-surface p-4">
+            <section
+              className={`rounded-xl border border-border bg-surface p-4 ${highlightClass(EVENT_NOTES_KEY)}`}
+            >
               <h2 className="text-base font-semibold text-text">Observações</h2>
               <p className="mt-2 whitespace-pre-wrap text-sm text-muted">
                 {event.notes}
@@ -881,17 +1111,35 @@ export function EventDetailPage() {
                 recurrenceId={event.recurrenceId}
                 occurrenceIndex={event.occurrenceIndex}
                 onProgramSaved={(program) =>
-                  setEvent((current) =>
-                    current ? { ...current, program } : current,
-                  )
+                  showOwnChange({ ...(getLatest() ?? event), program })
                 }
-                setEventProgram={agenda.setEventProgram}
+                highlightedItemIds={highlightedProgramIds}
+                setEventProgram={saveProgram}
                 getPreviousEventProgram={agenda.getPreviousEventProgram}
                     getMusicianPreviousEventProgram={agenda.getMusicianPreviousEventProgram}
               />
             )}
         </div>
       )}
+
+      <ConfirmModal
+        open={saveConflict !== null}
+        title="Outra pessoa mudou este evento"
+        message={
+          <>
+            Você e outra pessoa alteraram:{" "}
+            <strong className="text-text">
+              {saveConflict?.fields.join(", ")}
+            </strong>
+            . Se salvar, vale o que você digitou. O que só ela mudou será
+            mantido.
+          </>
+        }
+        confirmLabel="Salvar o meu"
+        cancelLabel="Voltar"
+        onConfirm={confirmSaveConflict}
+        onClose={() => setSaveConflict(null)}
+      />
 
       <ConfirmModal
         open={confirmEmptyAudience}
@@ -966,7 +1214,7 @@ export function EventDetailPage() {
         onClose={closeEditSeries}
         onSaved={() => {
           closeEditSeries();
-          void loadEvent();
+          void loadEvent({ quiet: true });
         }}
         recurrence={editSeriesRecurrence}
         isLoading={editSeriesLoading}

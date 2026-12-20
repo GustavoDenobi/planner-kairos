@@ -305,6 +305,111 @@ export async function getCachedEventDetail(
   return parsed.eventDetails[eventId] ?? null;
 }
 
+async function patchAgendaCopy(
+  agendaCache: OfflineAgendaCache,
+  organizationId: string,
+  userId: string,
+  patch: (copy: ParsedSnapshot) => Pick<ParsedSnapshot, 'events' | 'eventDetails'>,
+): Promise<void> {
+  const snapshot = await agendaCache.get(organizationId, userId);
+  if (!snapshot) {
+    return;
+  }
+  const { events, eventDetails } = patch(parseSnapshot(snapshot));
+  const eventsJson = JSON.stringify(events);
+  const eventDetailsJson = JSON.stringify(eventDetails);
+  if (eventsJson !== snapshot.eventsJson || eventDetailsJson !== snapshot.eventDetailsJson) {
+    await agendaCache.put({ ...snapshot, eventsJson, eventDetailsJson });
+  }
+}
+
+/** Guarda na cópia um evento recém-lido do servidor; `null` quando ele não existe mais. */
+export async function saveEventToAgendaCopy(
+  agendaCache: OfflineAgendaCache,
+  organizationId: string,
+  userId: string,
+  eventId: string,
+  detail: EventDetail | null,
+): Promise<void> {
+  await patchAgendaCopy(agendaCache, organizationId, userId, (copy) => {
+    const eventDetails = { ...copy.eventDetails };
+    if (!detail) {
+      delete eventDetails[eventId];
+      return { events: copy.events.filter((event) => event.id !== eventId), eventDetails };
+    }
+    const startsAt = new Date(detail.startsAt);
+    const inRange = startsAt >= new Date(copy.rangeFrom) && startsAt < new Date(copy.rangeTo);
+    if (inRange || eventId in eventDetails) {
+      eventDetails[eventId] = detail;
+    }
+    return {
+      events: copy.events.map((event) =>
+        event.id === eventId
+          ? {
+              ...event,
+              typeId: detail.typeId,
+              typeName: detail.type.name,
+              typeKind: detail.type.kind,
+              typeColor: detail.type.color,
+              title: detail.title,
+              startsAt: detail.startsAt,
+              endsAt: detail.endsAt,
+              location: detail.location,
+              cancelledAt: detail.cancelledAt,
+              programCount: detail.program.length,
+              groups: detail.groups,
+              musicians: detail.musicians,
+            }
+          : event,
+      ),
+      eventDetails,
+    };
+  });
+}
+
+/**
+ * Guarda na cópia a lista que a agenda acabou de receber, para o evento aberto em seguida
+ * não mostrar o horário antigo enquanto a cópia completa é refeita.
+ */
+export async function saveEventListToAgendaCopy(
+  agendaCache: OfflineAgendaCache,
+  organizationId: string,
+  userId: string,
+  received: EventListItem[],
+): Promise<void> {
+  await patchAgendaCopy(agendaCache, organizationId, userId, (copy) => {
+    const receivedById = new Map(received.map((event) => [event.id, event]));
+    const eventDetails = { ...copy.eventDetails };
+    for (const event of received) {
+      const detail = eventDetails[event.id];
+      if (detail) {
+        eventDetails[event.id] = {
+          ...detail,
+          typeId: event.typeId,
+          type: {
+            ...detail.type,
+            id: event.typeId,
+            name: event.typeName,
+            kind: event.typeKind,
+            color: event.typeColor,
+          },
+          title: event.title,
+          startsAt: event.startsAt,
+          endsAt: event.endsAt,
+          location: event.location,
+          cancelledAt: event.cancelledAt,
+          groups: event.groups,
+          musicians: event.musicians,
+        };
+      }
+    }
+    return {
+      events: copy.events.map((event) => receivedById.get(event.id) ?? event),
+      eventDetails,
+    };
+  });
+}
+
 export async function getCachedEventTypes(
   agendaCache: OfflineAgendaCache,
   organizationId: string,

@@ -11,7 +11,7 @@ const B = { id: 'b', text: 'B' };
 function setup() {
   const { result } = renderHook(() => useLocalFirst(describeItems));
   act(() => result.current.showLocal('semana', [A]));
-  const receive = (value: Item[], options?: { quiet?: boolean }, context = 'semana') => {
+  const receive = (value: Item[], options?: { quiet?: boolean; hold?: boolean }, context = 'semana') => {
     let outcome: ReturnType<typeof result.current.receive> | undefined;
     act(() => {
       outcome = result.current.receive(context, value, options);
@@ -71,6 +71,13 @@ describe('useLocalFirst', () => {
     fireEvent.pointerDown(window);
     expect(receive([A, B], { quiet: true })?.result).toBe('applied');
     expect(result.current.highlightedKeys.size).toBe(0);
+  });
+
+  it('com edição em curso, até a troca no lugar espera', () => {
+    const { result, receive } = setup();
+    expect(receive([{ id: 'a', text: 'A2' }], { hold: true })?.result).toBe('pending');
+    expect(result.current.shown?.value).toEqual([A]);
+    expect(result.current.getLatest()).toEqual([{ id: 'a', text: 'A2' }]);
   });
 
   it('retira a espera se o servidor voltar ao que está na tela', () => {

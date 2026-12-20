@@ -25,6 +25,10 @@ function canonicalJson(value: unknown): string {
   );
 }
 
+export function sameContent(a: unknown, b: unknown): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
 export function compareViews(current: ViewEntry[], next: ViewEntry[]): ViewChanges {
   const before = new Map(current.map((entry) => [entry.key, entry]));
   const changedKeys = next
@@ -33,7 +37,7 @@ export function compareViews(current: ViewEntry[], next: ViewEntry[]): ViewChang
       return (
         !previous ||
         previous.slot !== entry.slot ||
-        canonicalJson(previous.content) !== canonicalJson(entry.content)
+        !sameContent(previous.content, entry.content)
       );
     })
     .map((entry) => entry.key);

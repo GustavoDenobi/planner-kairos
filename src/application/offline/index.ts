@@ -97,6 +97,8 @@ import {
   getCachedEventDetail,
   getCachedEventTypes,
   listCachedEventsInRange,
+  saveEventListToAgendaCopy,
+  saveEventToAgendaCopy,
 } from './agenda-cache-use-cases';
 import {
   cacheMusiciansForOffline,
@@ -586,6 +588,19 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
 
     getCachedEventDetail: (organizationId: string, userId: string, eventId: string) =>
       getCachedEventDetail(agendaCache, organizationId, userId, eventId),
+
+    saveEventToAgendaCopy: (
+      organizationId: string,
+      userId: string,
+      eventId: string,
+      detail: import('@/domain/agenda').EventDetail | null,
+    ) => saveEventToAgendaCopy(agendaCache, organizationId, userId, eventId, detail),
+
+    saveEventListToAgendaCopy: (
+      organizationId: string,
+      userId: string,
+      events: import('@/domain/agenda').EventListItem[],
+    ) => saveEventListToAgendaCopy(agendaCache, organizationId, userId, events),
 
     getCachedEventTypes: (organizationId: string, userId: string) =>
       getCachedEventTypes(agendaCache, organizationId, userId),

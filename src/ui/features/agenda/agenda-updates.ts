@@ -81,9 +81,15 @@ function dayLabel(date: Date, now: Date): string {
   }).format(date);
 }
 
+/** O que basta para dizer por extenso uma mudança de horário, local ou cancelamento. */
+export type ScheduledEvent = Pick<
+  EventListItem,
+  'id' | 'title' | 'typeName' | 'startsAt' | 'endsAt' | 'location' | 'cancelledAt'
+>;
+
 function describeEventChange(
-  before: EventListItem,
-  after: EventListItem | undefined,
+  before: ScheduledEvent,
+  after: ScheduledEvent | undefined,
   now: Date,
 ): string | null {
   const start = new Date(before.startsAt);
@@ -117,13 +123,13 @@ function describeEventChange(
 
 /** Horário, local e cancelamento dos próximos dias, por extenso. `null` se nada disso mudou. */
 export function describeImportantAgendaChanges(
-  before: EventListItem[],
-  after: EventListItem[],
+  before: ScheduledEvent[],
+  after: ScheduledEvent[],
   now = new Date(),
 ): string | null {
   const from = startOfDay(now);
   const to = addDays(from, IMPORTANT_DAYS_AHEAD + 1);
-  const isSoon = (event: EventListItem | undefined) => {
+  const isSoon = (event: ScheduledEvent | undefined) => {
     const start = event ? new Date(event.startsAt) : null;
     return start !== null && start >= from && start < to;
   };

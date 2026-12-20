@@ -28,7 +28,7 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
   const [pending, setPending] = useState<Shown<T> | null>(null);
   const [highlightedKeys, setHighlightedKeys] = useState<ReadonlySet<string>>(NO_KEYS);
   const shownRef = useRef<Shown<T> | null>(null);
-  const hasPendingRef = useRef(false);
+  const pendingRef = useRef<Shown<T> | null>(null);
   const engagedRef = useRef(false);
   const describeRef = useRef(describe);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,11 +53,15 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
     };
   }, []);
 
+  const keepPending = useCallback((next: Shown<T> | null) => {
+    pendingRef.current = next;
+    setPending(next);
+  }, []);
+
   const show = useCallback((next: Shown<T>, highlight: string[] = []) => {
     shownRef.current = next;
-    hasPendingRef.current = false;
     setShown(next);
-    setPending(null);
+    keepPending(null);
     if (highlightTimerRef.current) {
       clearTimeout(highlightTimerRef.current);
       highlightTimerRef.current = null;
@@ -66,7 +70,7 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
     if (highlight.length > 0) {
       highlightTimerRef.current = setTimeout(() => setHighlightedKeys(NO_KEYS), HIGHLIGHT_MS);
     }
-  }, []);
+  }, [keepPending]);
 
   const isShowing = useCallback((context: string) => shownRef.current?.context === context, []);
 
@@ -81,9 +85,18 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
     [show],
   );
 
-  /** `quiet`: mudança feita pelo próprio usuário aqui; entra sem aviso nem destaque. */
+  /** O mais recente recebido, esteja na tela ou esperando. */
+  const getLatest = useCallback(
+    () => (pendingRef.current ?? shownRef.current)?.value ?? null,
+    [],
+  );
+
+  /**
+   * `quiet`: mudança feita pelo próprio usuário aqui; entra sem aviso nem destaque.
+   * `hold`: há edição em curso que a troca desfaria; espera mesmo se nada saísse do lugar.
+   */
   const receive = useCallback(
-    (context: string, value: T, options: { quiet?: boolean } = {}): ReceiveOutcome<T> => {
+    (context: string, value: T, options: { quiet?: boolean; hold?: boolean } = {}): ReceiveOutcome<T> => {
       const current = shownRef.current;
       if (!current || current.context !== context) {
         engagedRef.current = false;
@@ -91,22 +104,25 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
         return { result: 'first' };
       }
 
-      const changes = compareViews(describeRef.current(current.value), describeRef.current(value));
-      if (changes.kind === 'same') {
-        const withdrew = hasPendingRef.current;
-        hasPendingRef.current = false;
-        setPending(null);
-        return { result: 'same', withdrew };
-      }
-      if (options.quiet || changes.kind === 'inPlace' || !engagedRef.current) {
-        show({ context, value }, options.quiet ? [] : changes.changedKeys);
+      if (options.quiet) {
+        show({ context, value });
         return { result: 'applied', before: current.value };
       }
-      hasPendingRef.current = true;
-      setPending({ context, value });
+
+      const changes = compareViews(describeRef.current(current.value), describeRef.current(value));
+      if (changes.kind === 'same') {
+        const withdrew = pendingRef.current !== null;
+        keepPending(null);
+        return { result: 'same', withdrew };
+      }
+      if (!options.hold && (changes.kind === 'inPlace' || !engagedRef.current)) {
+        show({ context, value }, changes.changedKeys);
+        return { result: 'applied', before: current.value };
+      }
+      keepPending({ context, value });
       return { result: 'pending', before: current.value };
     },
-    [show],
+    [show, keepPending],
   );
 
   const applyPending = useCallback(() => {
@@ -121,5 +137,14 @@ export function useLocalFirst<T>(describe: (value: T) => ViewEntry[]) {
     show(pending, changedKeys);
   }, [pending, show]);
 
-  return { shown, hasPending: pending !== null, highlightedKeys, isShowing, showLocal, receive, applyPending };
+  return {
+    shown,
+    hasPending: pending !== null,
+    highlightedKeys,
+    isShowing,
+    getLatest,
+    showLocal,
+    receive,
+    applyPending,
+  };
 }

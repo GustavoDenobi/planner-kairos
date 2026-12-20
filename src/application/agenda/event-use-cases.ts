@@ -60,11 +60,12 @@ export async function getEvent(
   organizationId: string,
   eventId: string,
 ) {
-  const event = await eventRepo.getById(organizationId, eventId);
-  if (!event) {
-    return Result.fail('not_found');
+  try {
+    const event = await eventRepo.getById(organizationId, eventId, { failOnError: true });
+    return event ? Result.ok(event) : Result.fail('not_found' as const);
+  } catch {
+    return Result.fail('load_failed' as const);
   }
-  return Result.ok(event);
 }
 
 export async function scheduleEvent(

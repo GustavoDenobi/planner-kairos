@@ -78,12 +78,11 @@ import {
 import { loadAgendaTasksCopy, saveAgendaTasksCopy } from '@/ui/features/agenda/agenda-tasks-copy';
 import { UpdateNotice } from '@/ui/features/pwa/UpdateNotice';
 import { useLocalFirst } from '@/ui/features/pwa/useLocalFirst';
+import { useRefreshOnReturn } from '@/ui/features/pwa/useRefreshOnReturn';
 import { useConnectionStatus } from '@/ui/features/pwa/useOnlineStatus';
 
 const EVENT_KIND_OPTIONS: EventKind[] = ['rehearsal', 'service', 'class', 'special'];
 
-/** Ao voltar para o app, só consulta de novo depois deste intervalo. */
-const REFRESH_ON_RETURN_MS = 60_000;
 const EMPTY_VIEW: AgendaView = { events: [], birthdays: [], tasks: [] };
 
 const AUTO_COLUMNS_EVENT_THRESHOLD = 10;
@@ -495,7 +494,10 @@ export function AgendaPage() {
     }
     // A cópia estava diferente: refaz inteira, com os detalhes dos eventos.
     if (copyOutdated || outcome.result === 'applied' || outcome.result === 'pending') {
-      void offline.cacheAgendaForOffline(org.id, userId);
+      void offline
+        .saveEventListToAgendaCopy(org.id, userId, eventsResult.value)
+        .catch(() => {})
+        .then(() => offline.cacheAgendaForOffline(org.id, userId));
     }
   }, [
     agenda,
@@ -556,19 +558,7 @@ export function AgendaPage() {
     void loadData();
   }, [org, filtersReady, birthdaysReady, loadData]);
 
-  useEffect(() => {
-    function handleReturn() {
-      if (
-        document.visibilityState === 'visible' &&
-        canAskServer &&
-        Date.now() - lastServerLoadRef.current > REFRESH_ON_RETURN_MS
-      ) {
-        void loadData();
-      }
-    }
-    document.addEventListener('visibilitychange', handleReturn);
-    return () => document.removeEventListener('visibilitychange', handleReturn);
-  }, [canAskServer, loadData]);
+  useRefreshOnReturn(canAskServer, lastServerLoadRef, loadData);
 
   function handleNoticeAction() {
     applyPending();

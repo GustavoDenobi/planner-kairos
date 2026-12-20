@@ -55,6 +55,8 @@ export const AGENDA_ERROR_MESSAGES: Record<string, string> = {
   cancel_failed: 'Não foi possível cancelar o evento. Tente novamente.',
   restore_failed: 'Não foi possível restaurar o evento. Tente novamente.',
   already_cancelled: 'Este evento já está cancelado.',
+  program_changed:
+    'Outra pessoa mudou esta programação. Toque em “Mostrar” para ver a versão atual e refaça a alteração.',
   not_cancelled: 'Este evento não está cancelado.',
 };
 
