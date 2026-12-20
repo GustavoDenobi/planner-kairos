@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 
 const PAGE_BUFFER = 1;
-const ROOT_MARGIN = '150% 0px';
+/** Quanto além da tela as páginas já ficam prontas, para cada lado. */
+const ROOT_MARGIN = '100% 0px';
 
+/**
+ * Páginas que devem estar desenhadas na rolagem contínua: as da tela e as vizinhas.
+ * As que se afastam saem da lista, para um documento longo não encher a memória.
+ */
 export function usePdfVisiblePages(
   scrollRef: RefObject<HTMLElement | null>,
   numPages: number,
@@ -48,6 +53,8 @@ export function usePdfVisiblePages(
                   next.add(pageNumber);
                   changed = true;
                 }
+              } else if (next.delete(pageNumber)) {
+                changed = true;
               }
             }
 

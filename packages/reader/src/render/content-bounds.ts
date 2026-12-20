@@ -1,5 +1,7 @@
 import type * as pdfjs from "pdfjs-dist";
 import type { ScoreAnnotation } from '../format';
+import { releaseCanvas } from "./page-render-cache";
+import { schedulePageWork } from "./page-work-queue";
 
 /** Normalized (0–1) rectangle of a page, relative to its full size. */
 export type PageContentRect = {
@@ -261,7 +263,9 @@ async function samplePageInk(
   context.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: context, viewport, canvas }).promise;
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  return inkSampleFromPixels(data, canvas.width, canvas.height);
+  const sample = inkSampleFromPixels(data, canvas.width, canvas.height);
+  releaseCanvas(canvas);
+  return sample;
 }
 
 const sampleCache = new WeakMap<
@@ -326,7 +330,11 @@ export async function getPageContentRect(
   }
   let pending = pdfCache.get(pageNumber);
   if (!pending) {
-    pending = samplePageInk(pdf, pageNumber)
+    let detected: InkSample | null = null;
+    pending = schedulePageWork(pdf, pageNumber, "sample", async () => {
+      detected = await samplePageInk(pdf, pageNumber);
+    })
+      .done.then(() => detected)
       .catch(() => null)
       .then((sample) => {
         let settled = settledSamples.get(pdf);

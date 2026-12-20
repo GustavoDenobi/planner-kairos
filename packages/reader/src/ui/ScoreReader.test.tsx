@@ -17,6 +17,7 @@ class ObserverStub {
 
 function fakePdf(numPages: number): pdfjs.PDFDocumentProxy {
   const page = {
+    cleanup: () => true,
     getViewport: ({ scale }: { scale: number }) => ({
       width: 600 * scale,
       height: 800 * scale,

@@ -1,6 +1,7 @@
 import type * as pdfjs from 'pdfjs-dist';
 
-const MAX_CACHED_PAGES = 24;
+/** Soma de todas as páginas guardadas; cada pixel ocupa 4 bytes (cerca de 100 MB no total). */
+const MAX_CACHED_PIXELS = 24_000_000;
 
 type RenderCacheEntry = {
   canvas: HTMLCanvasElement;
@@ -13,15 +14,23 @@ function cacheKey(pageNumber: number, scale: number): string {
   return `${pageNumber}:${scale.toFixed(4)}`;
 }
 
-function evictOldestEntries(entries: Map<string, RenderCacheEntry>): void {
-  if (entries.size <= MAX_CACHED_PAGES) {
-    return;
-  }
+/** Solta a memória na hora, sem esperar a coleta de lixo. */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
 
-  const sorted = [...entries.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-  const removeCount = entries.size - MAX_CACHED_PAGES;
-  for (let index = 0; index < removeCount; index += 1) {
-    entries.delete(sorted[index]![0]);
+function evictOldestEntries(entries: Map<string, RenderCacheEntry>): void {
+  const pixelsOf = ({ canvas }: RenderCacheEntry) => canvas.width * canvas.height;
+  let total = [...entries.values()].reduce((sum, entry) => sum + pixelsOf(entry), 0);
+  const oldestFirst = [...entries.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+  for (const [key, entry] of oldestFirst) {
+    if (total <= MAX_CACHED_PIXELS) {
+      return;
+    }
+    total -= pixelsOf(entry);
+    entries.delete(key);
+    releaseCanvas(entry.canvas);
   }
 }
 
@@ -60,6 +69,11 @@ export function storeCachedPageRender(
   const existing = pdfCache.get(key);
   if (existing) {
     existing.lastUsed = performance.now();
+    return;
+  }
+
+  // Com muito zoom, uma página só já passa do limite: não vale copiar.
+  if (sourceCanvas.width * sourceCanvas.height > MAX_CACHED_PIXELS / 2) {
     return;
   }
 

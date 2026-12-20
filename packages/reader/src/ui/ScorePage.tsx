@@ -27,7 +27,9 @@ import {
   FULL_PAGE_RECT,
   getBasePageLayout,
   getCachedPageRender,
+  releaseCanvas,
   scalePageLayout,
+  schedulePageWork,
   storeCachedPageRender,
   type PageContentRect,
   type PageLayoutSize,
@@ -225,7 +227,8 @@ function ScorePageFrameComponent<T extends ScoreAnnotation>({
     canvas.width = Math.round(layoutSize.width * pixelRatio);
     canvas.height = Math.round(layoutSize.height * pixelRatio);
 
-    void pdf.getPage(pageNumber).then((page) => {
+    const work = schedulePageWork(pdf, pageNumber, "render", async () => {
+      const page = await pdf.getPage(pageNumber);
       if (cancelled) {
         return;
       }
@@ -249,12 +252,12 @@ function ScorePageFrameComponent<T extends ScoreAnnotation>({
         viewport,
         canvas: activeCanvas,
       });
-      return renderTask.promise.then(() => {
-        if (!cancelled && canvasRef.current) {
-          storeCachedPageRender(pdf, pageNumber, pixelScale, canvasRef.current);
-        }
-      });
-    }).catch((error: unknown) => {
+      await renderTask.promise;
+      if (!cancelled && canvasRef.current) {
+        storeCachedPageRender(pdf, pageNumber, pixelScale, canvasRef.current);
+      }
+    });
+    work.done.catch((error: unknown) => {
       // Trocar de página ou de zoom cancela o desenho em andamento: não é erro.
       if (!cancelled) {
         throw error;
@@ -263,9 +266,20 @@ function ScorePageFrameComponent<T extends ScoreAnnotation>({
 
     return () => {
       cancelled = true;
+      work.cancel();
       renderTask?.cancel();
     };
   }, [pdf, pageNumber, scale, layoutSize.height, layoutSize.width]);
+
+  // Ao sair da tela, a página solta a memória na hora.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas) {
+        releaseCanvas(canvas);
+      }
+    };
+  }, []);
 
   const handleStrokeComplete = useCallback(
     (geometry: StrokeGeometry) => {

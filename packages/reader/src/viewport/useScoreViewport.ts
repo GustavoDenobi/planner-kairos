@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,6 +15,7 @@ import {
   cropForPage,
   FULL_PAGE_RECT,
   getBasePageLayout,
+  focusPageWork,
   getPageContentRect,
   peekPageContentRect,
   type PageContentRect,
@@ -58,6 +60,9 @@ export type UseScoreViewportOptions = {
   /** Pede ao leitor que vá para uma página (mude o nonce para repetir o pedido). */
   pageRequest?: { page: number; nonce: number } | null;
 };
+
+/** Páginas à frente da atual com as margens já medidas. */
+const CONTENT_LOOKAHEAD_PAGES = 4;
 
 /**
  * Página atual, zoom, ajuste à largura/página, recorte de margens, rolagem e
@@ -134,6 +139,13 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     navigation === "vertical" && Boolean(pdf) && numPages > 0,
   );
 
+  // No layout, antes de as páginas pedirem para ser desenhadas.
+  useLayoutEffect(() => {
+    if (pdf) {
+      focusPageWork(pdf, currentPage);
+    }
+  }, [pdf, currentPage]);
+
   const [currentPageBaseLayout, setCurrentPageBaseLayout] =
     useState<PageLayoutSize | null>(null);
 
@@ -184,8 +196,9 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
   );
 
   // Content detection works as a buffer: the page being accessed (and, in
-  // vertical mode, the visible ones) goes first, then the following pages in
-  // order. Each page keeps its own crop.
+  // vertical mode, the visible ones) goes first, then the next few pages in
+  // order. Each page keeps its own crop. Measuring decodes the whole page, so
+  // a long document is never measured all at once.
   const visiblePagesKey = [...visiblePages].sort((a, b) => a - b).join(",");
   useEffect(() => {
     if (!pdf || numPages === 0 || !detectContent) {
@@ -208,7 +221,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     }
     for (
       let pageNumber = currentPage + 1;
-      pageNumber <= numPages;
+      pageNumber <= Math.min(numPages, currentPage + CONTENT_LOOKAHEAD_PAGES);
       pageNumber += 1
     ) {
       enqueue(pageNumber);

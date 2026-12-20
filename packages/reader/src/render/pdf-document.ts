@@ -2,6 +2,12 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PdfDownloadProgressHandler } from './load-progress';
 import { classifyPdfLoadError, type PdfLoadFailureReason } from './pdf-load-errors';
 
+/**
+ * Acima disto o pdf.js reduz a imagem ao decodificar. Só alcança páginas escaneadas
+ * a uns 600 dpi, que ocupariam mais de 130 MB cada; reduzidas, seguem nítidas na tela.
+ */
+const MAX_DECODED_IMAGE_BYTES = 24_000_000 * 4;
+
 let pdfjsLoadOptions: { useWasm: boolean; useWorkerFetch: boolean; wasmUrl?: string } = {
   useWasm: true,
   useWorkerFetch: true,
@@ -83,12 +89,14 @@ export function openPdfDocument(
   if ('data' in source) {
     return pdfjs.getDocument({
       data: new Uint8Array(source.data.slice(0)),
+      canvasMaxAreaInBytes: MAX_DECODED_IMAGE_BYTES,
       ...pdfjsLoadOptions,
     });
   }
 
   return pdfjs.getDocument({
     url: source.url,
+    canvasMaxAreaInBytes: MAX_DECODED_IMAGE_BYTES,
     ...pdfjsLoadOptions,
   });
 }

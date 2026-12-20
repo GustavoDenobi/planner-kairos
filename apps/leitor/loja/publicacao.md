@@ -23,7 +23,7 @@ Na criação do app, aceite a Assinatura de apps do Google Play: o Google guarda
 
 ## 2. Gerar o pacote
 
-1. Aumente `version` em `apps/leitor/package.json`. A loja recusa versão repetida (a primeira é a 0.1.0).
+1. Aumente `version` em `apps/leitor/package.json`. A loja recusa versão repetida.
 2. Gere o pacote, na raiz:
 
 ```powershell

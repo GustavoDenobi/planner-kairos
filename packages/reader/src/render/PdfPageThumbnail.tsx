@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
+import { schedulePageWork } from './page-work-queue';
 
 type PdfPageThumbnailProps = {
   pdf: pdfjs.PDFDocumentProxy;
@@ -21,7 +22,8 @@ export function PdfPageThumbnail({
     let cancelled = false;
     let renderTask: pdfjs.RenderTask | null = null;
 
-    pdf.getPage(pageNumber).then((page) => {
+    const work = schedulePageWork(pdf, pageNumber, 'render', async () => {
+      const page = await pdf.getPage(pageNumber);
       if (cancelled) {
         return;
       }
@@ -44,11 +46,17 @@ export function PdfPageThumbnail({
       }
 
       renderTask = page.render({ canvasContext: context, viewport, canvas });
-      return renderTask.promise;
+      await renderTask.promise;
+    });
+    work.done.catch((error: unknown) => {
+      if (!cancelled) {
+        throw error;
+      }
     });
 
     return () => {
       cancelled = true;
+      work.cancel();
       renderTask?.cancel();
     };
   }, [pdf, pageNumber, maxWidth]);

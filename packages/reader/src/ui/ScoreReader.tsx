@@ -274,6 +274,9 @@ function ScorePages<T extends ScoreAnnotation>({
     renderNoteBody,
     lockedPage: slots.lockedPage,
   };
+  // Um texto aberto para edição não some ao rolar para longe.
+  const editingPage =
+    tools.textEditSession?.pageNumber ?? tools.noteEditSession?.pageNumber;
   const renderPage = (pageNumber: number, shouldRender: boolean) => (
     <ScorePage<T>
       pageNumber={pageNumber}
@@ -367,7 +370,11 @@ function ScorePages<T extends ScoreAnnotation>({
                   inverted={inverted}
                 />
               ) : null}
-              {renderPage(pageNumber, viewport.visiblePages.has(pageNumber))}
+              {renderPage(
+                pageNumber,
+                viewport.visiblePages.has(pageNumber) ||
+                  pageNumber === editingPage,
+              )}
             </Fragment>
           ),
         )}

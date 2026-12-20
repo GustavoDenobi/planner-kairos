@@ -350,6 +350,13 @@ function paintAnnotationBrushCanvas(
     fillFor: (annotation: ScoreAnnotation) => string;
   },
 ) {
+  if (annotations.length === 0) {
+    // Camada vazia não ocupa memória.
+    canvas.width = 0;
+    canvas.height = 0;
+    return;
+  }
+
   const dpr = cappedCanvasPixelRatio(
     options.width,
     options.height,

@@ -76,6 +76,6 @@ O acervo das capturas é de demonstração, com obras em domínio público.
 
 Por quê: para a Play Store, coletar é enviar dados para fora do aparelho. O microfone é usado só no aparelho, e compartilhar um arquivo ou salvar um backup é ação do próprio usuário. Se a sincronização entrar, refaça este formulário antes.
 
-## Notas da versão 0.1.0
+## Notas da primeira versão de teste
 
 Primeira versão de teste. Conte para a gente o que funcionou, o que faltou e o que atrapalhou: contato@d9digital.com.
