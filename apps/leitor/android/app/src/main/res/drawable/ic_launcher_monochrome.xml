@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado por apps/leitor/scripts/generate-assets.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
+        <path
+            android:fillAlpha="0.5"
+            android:fillColor="#FFFFFF"
+            android:pathData="M-128 118.75H138V129.25H-128ZM232 118.75H640V129.25H232ZM-128 185.25H138V195.75H-128ZM232 185.25H640V195.75H232ZM-128 251.75H138V262.25H-128ZM232 251.75H640V262.25H232ZM-128 318.25H138V328.75H-128ZM232 318.25H640V328.75H232ZM-128 384.75H138V395.25H-128ZM374 384.75H640V395.25H374Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M190 87H224V353H366V381A44 44 0 0 1 322 425H190A44 44 0 0 1 146 381V131A44 44 0 0 1 190 87Z" />
+    </group>
+</vector>

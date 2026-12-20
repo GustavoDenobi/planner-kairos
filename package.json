@@ -16,6 +16,7 @@
     "build:native": "tsc -b && vite build --mode native && cap sync",
     "cap:android": "cap open android",
     "leitor:dev": "npm run dev -w @kairos/leitor",
+    "leitor:assets": "node apps/leitor/scripts/generate-assets.mjs",
     "leitor:sync": "npm run sync -w @kairos/leitor",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src packages apps",

@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
 import { CategoriesPage } from '../pages/CategoriesPage';
 import { PiecePage } from '../pages/PiecePage';
+import { PrivacyPage } from '../pages/PrivacyPage';
 import { RepertoirePage } from '../pages/RepertoirePage';
 import { SetlistPage } from '../pages/SetlistPage';
 import { SetlistsPage } from '../pages/SetlistsPage';
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
           { path: '/setlist', element: <SetlistsPage /> },
           { path: '/setlist/:setlistId', element: <SetlistPage /> },
           { path: '/ferramentas', element: <ToolsPage /> },
+          { path: '/privacidade', element: <PrivacyPage /> },
         ],
       },
       { path: '/partitura/:fileId', element: <ScorePage /> },

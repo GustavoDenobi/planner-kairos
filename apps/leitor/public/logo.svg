@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="fundo" gradientUnits="userSpaceOnUse" cx="256" cy="0" r="440">
+      <stop offset="0" stop-color="#76CEFE"/>
+      <stop offset="1" stop-color="#008FDB"/>
+    </radialGradient>
+    <clipPath id="borda"><rect width="512" height="512" rx="76"/></clipPath>
+  </defs>
+  <g clip-path="url(#borda)">
+    <rect width="512" height="512" fill="url(#fundo)"/>
+    <path fill="#fff" fill-opacity=".7" d="M0 118.75H138V129.25H0ZM232 118.75H512V129.25H232ZM0 185.25H138V195.75H0ZM232 185.25H512V195.75H232ZM0 251.75H138V262.25H0ZM232 251.75H512V262.25H232ZM0 318.25H138V328.75H0ZM232 318.25H512V328.75H232ZM0 384.75H138V395.25H0ZM374 384.75H512V395.25H374Z"/>
+    <path fill="#0E2A4E" d="M190 87H224V353H366V381A44 44 0 0 1 322 425H190A44 44 0 0 1 146 381V131A44 44 0 0 1 190 87Z"/>
+  </g>
+</svg>

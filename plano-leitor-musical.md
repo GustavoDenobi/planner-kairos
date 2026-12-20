@@ -46,7 +46,7 @@ Saem Agenda, Tarefas, Músicos, Grupos, Partes e Instrumentos, além de permiss�
 4. **Leitor completo.** Sumário e atalhos no pacote, áudio da obra, exportar e compartilhar com anotações.
 5. **Setlists.** Criar, ordenar, trecho de páginas, tocar em sequência.
 6. **Ferramentas.** Aba própria e gravações ligadas à obra: a tela da obra grava e lista as dela, e a gravação abre a partitura na página em que começou.
-7. **Backup e publicação.** Exportar e importar (pronto, em Ferramentas), ícone, política de privacidade, teste fechado na Play Store.
+7. **Backup e publicação.** Prontos: exportar e importar, ícone e política de privacidade (`npm run leitor:assets` gera os ícones e a página pública a partir do desenho e de `apps/leitor/src/legal/privacidade.md`). Falta o teste fechado na Play Store, que depende de publicar a página da política e de decidir o que é premium.
 
 ## Riscos
 
