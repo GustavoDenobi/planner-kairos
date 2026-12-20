@@ -40,7 +40,7 @@ export function AppLayout() {
         items={navItems}
         header={(collapsed) => (collapsed ? <AppMark /> : <Brand />)}
         footer={(collapsed) => (
-          <div className={collapsed ? '[&>div]:flex-col' : undefined}>
+          <div className={collapsed ? '[&>div]:flex-col [&_span]:sr-only' : undefined}>
             <DisplayPreferencesControls />
           </div>
         )}
@@ -54,7 +54,7 @@ export function AppLayout() {
         <div className="shrink-0 md:hidden" style={{ height: spacing.headerOffset }} aria-hidden />
         <main
           ref={mainRef}
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden px-4 pt-4 md:px-6 md:pt-6"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden px-4 pt-4 md:px-6 md:pt-[calc(1.5rem+var(--safe-area-top))]"
         >
           <div className="flex min-h-0 flex-1 flex-col">
             <Outlet />

@@ -17,6 +17,7 @@
     "cap:android": "cap open android",
     "leitor:dev": "npm run dev -w @kairos/leitor",
     "leitor:assets": "node apps/leitor/scripts/generate-assets.mjs",
+    "leitor:bundle": "npm run leitor:sync && cd apps/leitor/android && .\\gradlew.bat bundleRelease",
     "leitor:sync": "npm run sync -w @kairos/leitor",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src packages apps",

@@ -41,7 +41,12 @@ export function SideNav(props: SideNavProps) {
         collapsed ? '' : 'overflow-hidden',
       ].join(' ')}
       data-animate={animate ? '' : undefined}
-      style={{ width: collapsed ? spacing.sidebarCollapsedWidth : spacing.sidebarWidth }}
+      style={{
+        width: collapsed ? spacing.sidebarCollapsedWidth : spacing.sidebarWidth,
+        // No tablet, as barras do sistema ficam por cima do app.
+        paddingTop: 'var(--safe-area-top)',
+        paddingBottom: 'var(--safe-area-bottom)',
+      }}
     >
       {collapsed ? (
         <CollapsedSideNav {...props} onExpand={handleToggle} />

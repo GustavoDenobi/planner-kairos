@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// A versão vem do `package.json` do app: 0.1.0 vira o código 100, e 1.2.3, o 10203.
+// A Play Store só aceita um código maior que o anterior: aumente a versão a cada envio.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (versionMajor, versionMinor, versionPatch) = appVersion.tokenize('.')*.toInteger()
+
+// Chave de envio da Play Store: `android/keystore.properties`, fora do repositório (ver `loja/publicacao.md`).
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) {
+    keystoreFile.withReader('UTF-8') { keystore.load(it) }
+}
+
 android {
     namespace = "com.d9digital.leitormusical"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +19,8 @@ android {
         applicationId "com.d9digital.leitormusical"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode versionMajor * 10000 + versionMinor * 100 + versionPatch
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +28,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile rootProject.file(keystore['storeFile'])
+                storePassword keystore['storePassword']
+                keyAlias keystore['keyAlias']
+                keyPassword keystore['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            // Sem a chave, o pacote sai sem assinatura e a loja o recusa.
+            signingConfig signingConfigs.findByName('release')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
