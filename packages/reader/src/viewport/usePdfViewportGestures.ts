@@ -44,6 +44,22 @@ type GestureSession =
       initialScroll: Pan;
     };
 
+/**
+ * Vertical-mode one-finger scroll is driven here instead of by the browser, so a fast
+ * swipe glides less far than native momentum and doesn't overshoot the next system.
+ */
+const FLING_TIME_CONSTANT_MS = 180; // lower = more friction (native is ~325+)
+const FLING_MAX_VELOCITY = 2.2; // px/ms cap at release
+const FLING_MIN_VELOCITY = 0.02; // px/ms where the glide stops
+const FLING_SAMPLE_WINDOW_MS = 100;
+
+type TouchScrollSession = {
+  touchId: number;
+  start: Point;
+  initialScroll: Pan;
+  samples: { t: number; x: number; y: number }[];
+};
+
 type PendingScrollRestore = {
   scroll: Pan;
   focalInContainer: Point;
@@ -135,6 +151,8 @@ export function usePdfViewportGestures({
   onDisplayScaleChangeRef.current = onDisplayScaleChange;
 
   const sessionRef = useRef<GestureSession | null>(null);
+  const touchScrollRef = useRef<TouchScrollSession | null>(null);
+  const flingFrameRef = useRef<number>(0);
   /** Page centre before a scale commit, so the pan can absorb the re-layout shift. */
   const originBeforeCommitRef = useRef<Point | null>(null);
   const ratioFrameRef = useRef<number>(0);
@@ -573,7 +591,60 @@ export function usePdfViewportGestures({
       setIsGesturing(true);
     };
 
+    const stopFling = () => {
+      if (flingFrameRef.current) {
+        cancelAnimationFrame(flingFrameRef.current);
+        flingFrameRef.current = 0;
+      }
+    };
+
+    const startFling = (scroll: TouchScrollSession) => {
+      const now = performance.now();
+      const recent = scroll.samples.filter((s) => now - s.t <= FLING_SAMPLE_WINDOW_MS);
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      if (!first || !last || last.t - first.t < 8) {
+        return;
+      }
+      const dt = last.t - first.t;
+      // Finger moving up scrolls content down, hence the sign flip.
+      let vx = -(last.x - first.x) / dt;
+      let vy = -(last.y - first.y) / dt;
+      const speed = Math.hypot(vx, vy);
+      if (speed < FLING_MIN_VELOCITY) {
+        return;
+      }
+      if (speed > FLING_MAX_VELOCITY) {
+        vx *= FLING_MAX_VELOCITY / speed;
+        vy *= FLING_MAX_VELOCITY / speed;
+      }
+      let prev = now;
+      const step = (t: number) => {
+        const elapsed = Math.max(0, t - prev);
+        prev = t;
+        const decay = Math.exp(-elapsed / FLING_TIME_CONSTANT_MS);
+        // Distance covered this frame under exponential decay.
+        const factor = FLING_TIME_CONSTANT_MS * (1 - decay);
+        const beforeX = viewport.scrollLeft;
+        const beforeY = viewport.scrollTop;
+        viewport.scrollLeft = beforeX + vx * factor;
+        viewport.scrollTop = beforeY + vy * factor;
+        vx *= decay;
+        vy *= decay;
+        const stuck =
+          viewport.scrollLeft === beforeX && viewport.scrollTop === beforeY && elapsed > 0;
+        if (Math.hypot(vx, vy) < FLING_MIN_VELOCITY || stuck) {
+          flingFrameRef.current = 0;
+          return;
+        }
+        flingFrameRef.current = requestAnimationFrame(step);
+      };
+      flingFrameRef.current = requestAnimationFrame(step);
+    };
+
     const onTouchStart = (event: TouchEvent) => {
+      stopFling();
+      touchScrollRef.current = null;
       if (event.touches.length >= 2) {
         event.preventDefault();
         event.stopPropagation();
@@ -602,12 +673,50 @@ export function usePdfViewportGestures({
         event.touches[0]
       ) {
         beginTouchPan(event.touches[0]);
+        return;
+      }
+
+      const touch = event.touches[0];
+      if (
+        event.touches.length === 1 &&
+        touch &&
+        !lockPageGesturesRef.current &&
+        navigationRef.current !== 'horizontal'
+      ) {
+        touchScrollRef.current = {
+          touchId: touch.identifier,
+          start: { x: touch.clientX, y: touch.clientY },
+          initialScroll: { x: viewport.scrollLeft, y: viewport.scrollTop },
+          samples: [{ t: performance.now(), x: touch.clientX, y: touch.clientY }],
+        };
       }
     };
 
     const onTouchMove = (event: TouchEvent) => {
       if (event.touches[0]) {
         markTapMovedIfNeeded(pointFromTouch(event.touches[0]));
+      }
+
+      const scroll = touchScrollRef.current;
+      const scrollTouch = event.touches[0];
+      if (
+        scroll &&
+        !sessionRef.current &&
+        event.touches.length === 1 &&
+        scrollTouch &&
+        scrollTouch.identifier === scroll.touchId
+      ) {
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+        const now = performance.now();
+        scroll.samples.push({ t: now, x: scrollTouch.clientX, y: scrollTouch.clientY });
+        while (scroll.samples.length > 2 && now - scroll.samples[0]!.t > FLING_SAMPLE_WINDOW_MS) {
+          scroll.samples.shift();
+        }
+        viewport.scrollLeft = scroll.initialScroll.x - (scrollTouch.clientX - scroll.start.x);
+        viewport.scrollTop = scroll.initialScroll.y - (scrollTouch.clientY - scroll.start.y);
+        return;
       }
 
       const session = sessionRef.current;
@@ -634,6 +743,12 @@ export function usePdfViewportGestures({
     };
 
     const onTouchEnd = (event: TouchEvent) => {
+      const scroll = touchScrollRef.current;
+      touchScrollRef.current = null;
+      if (scroll && !sessionRef.current && event.touches.length === 0 && event.type === 'touchend') {
+        startFling(scroll);
+      }
+
       if (event.touches.length >= 2) {
         event.preventDefault();
         event.stopPropagation();
@@ -819,6 +934,8 @@ export function usePdfViewportGestures({
     viewport.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
+      stopFling();
+      touchScrollRef.current = null;
       cancelScheduledSingleTap();
       clearWheelCommitTimeout();
       if (ratioFrameRef.current) {
