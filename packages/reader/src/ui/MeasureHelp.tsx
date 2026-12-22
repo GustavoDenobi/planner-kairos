@@ -255,7 +255,7 @@ export function LineStepHelp() {
 export function LeadBeatsHelp() {
   return (
     <FieldHelp demo label="Passar a linha antes do fim">
-      <HelpDemoList>
+      <HelpDemoList note="Se a próxima linha já aparece inteira na tela, isto não vale: a tela espera ela começar e rola devagar enquanto ela toca.">
         <HelpDemoItem
           title="Com 2 tempos"
           demo={
@@ -281,6 +281,93 @@ export function LeadBeatsHelp() {
           }
         >
           A próxima linha aparece quando ainda faltam 2 tempos, para você ler adiante.
+        </HelpDemoItem>
+      </HelpDemoList>
+    </FieldHelp>
+  );
+}
+
+/** Um sistema de quatro compassos; `highlight` acende um de cada vez. */
+function PlayingDemo({ highlight }: { highlight: boolean }) {
+  return (
+    <>
+      {[0, 1, 2, 3].map((measure) => (
+        <g key={measure}>
+          <rect x={10 + measure * 25} y="28" width="25" height="24" className="fill-surface stroke-border" />
+          {highlight ? (
+            <HelpStep at={measure} kind="flash">
+              <rect x={10 + measure * 25} y="28" width="25" height="24" className="fill-primary/30" />
+            </HelpStep>
+          ) : null}
+          <HelpText x={22.5 + measure * 25} y={40.5}>
+            {measure + 1}
+          </HelpText>
+        </g>
+      ))}
+    </>
+  );
+}
+
+export function PlayingHighlightHelp() {
+  return (
+    <FieldHelp demo label="Destacar o compasso atual">
+      <HelpDemoList note="A tela passa as linhas sozinha nos dois casos.">
+        <HelpDemoItem title="Ligado" demo={<PlayingDemo highlight />}>
+          O compasso que está tocando fica pintado na partitura.
+        </HelpDemoItem>
+        <HelpDemoItem title="Desligado" demo={<PlayingDemo highlight={false} />}>
+          A partitura fica limpa, sem nada pintado enquanto você lê.
+        </HelpDemoItem>
+      </HelpDemoList>
+    </FieldHelp>
+  );
+}
+
+/** Toca até o compasso 3 e pausa; `next` é o compasso em que recomeça. */
+function PauseDemo({ next }: { next: number }) {
+  return (
+    <>
+      {[0, 1, 2, 3].map((measure) => (
+        <g key={measure}>
+          <rect x={10 + measure * 25} y="22" width="25" height="24" className="fill-surface stroke-border" />
+          {measure < 3 ? (
+            <HelpStep at={measure} kind="flash">
+              <rect x={10 + measure * 25} y="22" width="25" height="24" className="fill-primary/30" />
+            </HelpStep>
+          ) : null}
+          <HelpText x={22.5 + measure * 25} y={34.5}>
+            {measure + 1}
+          </HelpText>
+        </g>
+      ))}
+      <HelpStep at={3}>
+        <path d="M70 52v9M75 52v9" strokeWidth="2.5" className="stroke-muted" />
+      </HelpStep>
+      <HelpStep at={4}>
+        <rect
+          x={10 + next * 25}
+          y="22"
+          width="25"
+          height="24"
+          strokeWidth="2"
+          className="fill-primary/30 stroke-primary"
+        />
+        <path d={`M${19.5 + next * 25} 66l7 4.5-7 4.5z`} className="fill-primary" />
+      </HelpStep>
+    </>
+  );
+}
+
+export function PauseBehaviorHelp() {
+  return (
+    <FieldHelp demo label="Ao pausar">
+      <HelpDemoList note="Nos dois casos, o metrônomo conta um compasso antes de recomeçar.">
+        <HelpDemoItem title="Voltar ao começo" demo={<PauseDemo next={0} />}>
+          Recomeça do compasso que você escolheu ou, sem escolha, do início da peça.
+        </HelpDemoItem>
+        <HelpDemoItem title="Ficar onde parou" demo={<PauseDemo next={2} />}>
+          Continua do compasso em que pausou. Para voltar ao início, toque no × ao lado de “Do
+          compasso”.
         </HelpDemoItem>
       </HelpDemoList>
     </FieldHelp>

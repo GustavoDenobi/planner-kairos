@@ -24,6 +24,7 @@ import {
   DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   type AnnotationToolPreferences,
 } from "@kairos/reader/annotations";
+import type { PauseBehavior } from "@kairos/reader/measures";
 import type {
   CoverDrawMode,
   HighlightStrokeMode,
@@ -46,6 +47,10 @@ export type PdfReaderPreferences = {
   lineStep?: number;
   /** Quantos tempos antes do fim da linha o avanço automático passa à seguinte. */
   leadBeats?: number;
+  /** Na rolagem automática, pinta o compasso que está tocando (padrão: sim). */
+  highlightPlaying?: boolean;
+  /** Na rolagem automática, o que acontece ao pausar (padrão: voltar ao começo). */
+  pauseBehavior?: PauseBehavior;
   metronomeBpm?: number;
   metronomeBeatsPerMeasure?: number;
   metronomeVolume?: number;
@@ -212,6 +217,8 @@ export function loadPdfReaderPreferences(userId: string): PdfReaderPreferences {
         lineByLine: parsed.lineByLine === true ? true : undefined,
         lineStep: parseWholeNumber(parsed.lineStep, 1, MAX_LINE_STEP),
         leadBeats: parseWholeNumber(parsed.leadBeats, 0, MAX_LEAD_BEATS),
+        highlightPlaying: parsed.highlightPlaying === false ? false : undefined,
+        pauseBehavior: parsed.pauseBehavior === "stay" ? "stay" : undefined,
         ...parseMetronomePreferences(parsed),
         // Validados em loadTunerTransposePreferences.
         tunerTransposeSemitones: parsed.tunerTransposeSemitones,
@@ -282,6 +289,30 @@ export function loadLeadBeats(userId: string): number {
 export function saveLeadBeats(userId: string, leadBeats: number): void {
   const current = loadPdfReaderPreferences(userId);
   savePdfReaderPreferences(userId, { ...current, leadBeats });
+}
+
+export function loadHighlightPlaying(userId: string): boolean {
+  return loadPdfReaderPreferences(userId).highlightPlaying ?? true;
+}
+
+export function saveHighlightPlaying(
+  userId: string,
+  highlightPlaying: boolean,
+): void {
+  const current = loadPdfReaderPreferences(userId);
+  savePdfReaderPreferences(userId, { ...current, highlightPlaying });
+}
+
+export function loadPauseBehavior(userId: string): PauseBehavior {
+  return loadPdfReaderPreferences(userId).pauseBehavior ?? "return";
+}
+
+export function savePauseBehavior(
+  userId: string,
+  pauseBehavior: PauseBehavior,
+): void {
+  const current = loadPdfReaderPreferences(userId);
+  savePdfReaderPreferences(userId, { ...current, pauseBehavior });
 }
 
 export function loadMetronomePreferences(

@@ -6,4 +6,4 @@ export * from './useAutoSavedMeasureLayout';
 export * from './useMeasureReading';
 export * from './MeasureReading';
 export type { MeasureExcerpt } from './excerpt';
-export type { BeatSource } from './useAutoAdvance';
+export type { BeatSource, PauseBehavior } from './useAutoAdvance';

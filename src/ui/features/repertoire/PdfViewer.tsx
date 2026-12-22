@@ -68,8 +68,12 @@ import {
 } from "@/ui/features/repertoire/pdf-delivery";
 import { printPdfBytes } from "@/ui/features/repertoire/pdf-load";
 import {
+  loadHighlightPlaying,
   loadLeadBeats,
+  loadPauseBehavior,
+  saveHighlightPlaying,
   saveLeadBeats,
+  savePauseBehavior,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
 import { ReaderChromeContext } from "@kairos/tools/reader-chrome-context";
 import {
@@ -345,14 +349,40 @@ export function PdfViewer({
   /** Item do Sumário que o ajuste de compassos pediu para tirar. */
   const [tocRemovalId, setTocRemovalId] = useState<string | null>(null);
   const [leadBeats, setLeadBeats] = useState(() => loadLeadBeats(userId ?? ""));
+  const [highlightPlaying, setHighlightPlaying] = useState(() =>
+    loadHighlightPlaying(userId ?? ""),
+  );
+  const [pauseBehavior, setPauseBehavior] = useState(() =>
+    loadPauseBehavior(userId ?? ""),
+  );
   useEffect(() => {
     setLeadBeats(loadLeadBeats(userId ?? ""));
+    setHighlightPlaying(loadHighlightPlaying(userId ?? ""));
+    setPauseBehavior(loadPauseBehavior(userId ?? ""));
   }, [userId]);
   const changeLeadBeats = useCallback(
     (beats: number) => {
       setLeadBeats(beats);
       if (userId) {
         saveLeadBeats(userId, beats);
+      }
+    },
+    [userId],
+  );
+  const changePauseBehavior = useCallback(
+    (behavior: typeof pauseBehavior) => {
+      setPauseBehavior(behavior);
+      if (userId) {
+        savePauseBehavior(userId, behavior);
+      }
+    },
+    [userId],
+  );
+  const changeHighlightPlaying = useCallback(
+    (on: boolean) => {
+      setHighlightPlaying(on);
+      if (userId) {
+        saveHighlightPlaying(userId, on);
       }
     },
     [userId],
@@ -439,6 +469,10 @@ export function PdfViewer({
     metronomeOpen,
     leadBeats,
     onLeadBeatsChange: changeLeadBeats,
+    highlightPlaying,
+    onHighlightPlayingChange: changeHighlightPlaying,
+    pauseBehavior,
+    onPauseBehaviorChange: changePauseBehavior,
     lockedPages,
     excerpt,
     openAtExcerpt,

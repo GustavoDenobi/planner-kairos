@@ -1,17 +1,25 @@
-import { LeadBeatsHelp } from '../ui';
+import { LeadBeatsHelp, PauseBehaviorHelp, PlayingHighlightHelp, ReaderSwitch } from '../ui';
 import { Modal } from '@kairos/ui/Modal';
+import type { PauseBehavior } from './useAutoAdvance';
 
 /** Quantos tempos antes do fim da linha a tela pode passar. */
 const LEAD_BEAT_CHOICES = [0, 1, 2, 3, 4, 6, 8];
+
+const PAUSE_CHOICES: { value: PauseBehavior; label: string }[] = [
+  { value: 'return', label: 'Voltar ao começo' },
+  { value: 'stay', label: 'Ficar onde parou' },
+];
 
 type Props = {
   open: boolean;
   onClose: () => void;
   leadBeats: number;
   onLeadBeats: (beats: number) => void;
-  /** Compasso escolhido para começar; null: do início da peça. */
-  startLabel: string | number | null;
-  onClearStart: () => void;
+  /** Pintar na partitura o compasso que está tocando. */
+  highlightPlaying: boolean;
+  onHighlightPlaying: (on: boolean) => void;
+  pauseBehavior: PauseBehavior;
+  onPauseBehavior: (behavior: PauseBehavior) => void;
 };
 
 /** Configurações da rolagem automática. */
@@ -20,8 +28,10 @@ export function AutoScrollSettingsModal({
   onClose,
   leadBeats,
   onLeadBeats,
-  startLabel,
-  onClearStart,
+  highlightPlaying,
+  onHighlightPlaying,
+  pauseBehavior,
+  onPauseBehavior,
 }: Props) {
   return (
     <Modal open={open} onClose={onClose} title="Rolagem automática">
@@ -53,24 +63,41 @@ export function AutoScrollSettingsModal({
           </div>
         </section>
         <section>
-          <h3 className="mb-1 text-sm font-medium text-text">Onde começa</h3>
-          <p className="mb-2 text-xs text-muted">
-            Para mudar, feche esta janela e toque num compasso da partitura com a rolagem ligada e o
-            metrônomo parado.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-medium text-text">
-              {startLabel === null ? 'No início da peça' : `No compasso ${startLabel}`}
-            </span>
-            {startLabel !== null ? (
+          <h3 className="mb-2 text-sm font-medium text-text">Enquanto toca</h3>
+          <ReaderSwitch
+            checked={highlightPlaying}
+            onToggle={() => onHighlightPlaying(!highlightPlaying)}
+            help={<PlayingHighlightHelp />}
+          >
+            Destacar o compasso atual
+          </ReaderSwitch>
+        </section>
+        <section>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-text">
+            Ao pausar
+            <PauseBehaviorHelp />
+          </h3>
+          <div
+            className="inline-flex flex-wrap rounded-lg bg-border/60 p-0.5"
+            role="radiogroup"
+            aria-label="Ao pausar"
+          >
+            {PAUSE_CHOICES.map(({ value, label }) => (
               <button
+                key={value}
                 type="button"
-                onClick={onClearStart}
-                className="h-9 rounded-lg bg-border/60 px-3 text-sm font-medium text-text hover:bg-border"
+                role="radio"
+                aria-checked={pauseBehavior === value}
+                onClick={() => onPauseBehavior(value)}
+                className={`h-9 rounded-md px-3 text-sm ${
+                  pauseBehavior === value
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text hover:bg-border'
+                }`}
               >
-                Voltar ao início
+                {label}
               </button>
-            ) : null}
+            ))}
           </div>
         </section>
       </div>

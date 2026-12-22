@@ -59,7 +59,9 @@ import type { ScoreContent } from './load-score';
 import { useScoreAnnotations } from './useScoreAnnotations';
 import { useScoreAudio } from './useScoreAudio';
 import { useStoredNavigation } from './useStoredNavigation';
+import { useHighlightPlaying } from './useHighlightPlaying';
 import { useLeadBeats } from './useLeadBeats';
+import { usePauseBehavior } from './usePauseBehavior';
 import { useStoredMeasureLayout } from './useStoredMeasureLayout';
 
 const NO_PARTS: TransposePartOption[] = [];
@@ -135,6 +137,8 @@ export function ScoreView({ url, content, initialPage, setlist }: ScoreViewProps
     ),
   );
   const [leadBeats, setLeadBeats] = useLeadBeats();
+  const [highlightPlaying, setHighlightPlaying] = useHighlightPlaying();
+  const [pauseBehavior, setPauseBehavior] = usePauseBehavior();
 
   const reader = useScoreReader<ScoreAnnotation, AnnotationInput>({
     url,
@@ -179,6 +183,10 @@ export function ScoreView({ url, content, initialPage, setlist }: ScoreViewProps
     metronomeOpen: toolPanels.metronomeOpen,
     leadBeats,
     onLeadBeatsChange: setLeadBeats,
+    highlightPlaying,
+    onHighlightPlayingChange: setHighlightPlaying,
+    pauseBehavior,
+    onPauseBehaviorChange: setPauseBehavior,
     onError: setMessage,
   });
   const { currentPageRef } = reader.viewport;

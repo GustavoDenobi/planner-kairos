@@ -6,6 +6,8 @@ type MeasureLayerProps = {
   systems: readonly SystemMeasures[] | undefined;
   /** Compasso tocando agora. */
   current: MeasureRef | null;
+  /** Não: o compasso tocando não é pintado (o escolhido para começar, sim). */
+  highlightPlaying?: boolean;
   /** Compasso escolhido para começar. */
   startAt: MeasureRef | null;
   /** Com o metrônomo parado: tocar num compasso escolhe onde começar. */
@@ -35,6 +37,7 @@ export function MeasureLayer({
   bands,
   systems,
   current,
+  highlightPlaying = true,
   startAt,
   onPickStart,
   dark = false,
@@ -56,7 +59,7 @@ export function MeasureLayer({
         return system.starts.map((left, measure) => {
           const ref = { pageNumber, index, measure };
           const end = system.starts[measure + 1] ?? right;
-          const playing = same(current, ref);
+          const playing = highlightPlaying && same(current, ref);
           const chosen = !current && same(startAt, ref);
           const number = system.measures[measure]?.number;
           const style = {

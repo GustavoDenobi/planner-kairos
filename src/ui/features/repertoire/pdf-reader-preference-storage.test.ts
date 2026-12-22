@@ -7,13 +7,17 @@ import {
   DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   DEFAULT_METRONOME_VOLUME,
   loadAnnotationToolPreferences,
+  loadHighlightPlaying,
   loadLeadBeats,
+  loadPauseBehavior,
   loadMetronomePreferences,
   loadPdfInvertPreference,
   loadPdfNavigationPreference,
   loadPdfReaderPreferences,
   saveAnnotationToolPreferences,
+  saveHighlightPlaying,
   saveLeadBeats,
+  savePauseBehavior,
   loadTunerTransposePreferences,
   saveMetronomePreferences,
   saveTunerTransposePreferences,
@@ -76,6 +80,24 @@ describe("pdf-reader-preference-storage", () => {
     expect(loadLeadBeats(USER_ID)).toBe(1);
     saveLeadBeats(USER_ID, 0);
     expect(loadLeadBeats(USER_ID)).toBe(0);
+  });
+
+  it("highlights the playing measure until turned off", () => {
+    expect(loadHighlightPlaying(USER_ID)).toBe(true);
+    saveHighlightPlaying(USER_ID, false);
+    saveLeadBeats(USER_ID, 2);
+    expect(loadHighlightPlaying(USER_ID)).toBe(false);
+    saveHighlightPlaying(USER_ID, true);
+    expect(loadHighlightPlaying(USER_ID)).toBe(true);
+  });
+
+  it("returns to the start on pause until changed", () => {
+    expect(loadPauseBehavior(USER_ID)).toBe("return");
+    savePauseBehavior(USER_ID, "stay");
+    saveLeadBeats(USER_ID, 2);
+    expect(loadPauseBehavior(USER_ID)).toBe("stay");
+    savePauseBehavior(USER_ID, "return");
+    expect(loadPauseBehavior(USER_ID)).toBe("return");
   });
 
   it("updates invert without resetting navigation", () => {

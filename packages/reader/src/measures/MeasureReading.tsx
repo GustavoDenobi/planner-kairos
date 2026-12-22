@@ -100,6 +100,7 @@ export function MeasurePageOverlay<T extends ScoreAnnotation>({
           bands={bands}
           systems={systems}
           current={autoAdvance.current}
+          highlightPlaying={measures.highlightPlaying}
           startAt={measures.startAt}
           onPickStart={measures.pickStart}
           dark={reader.colorMode === 'dark'}
@@ -192,8 +193,10 @@ export function MeasurePanels<T extends ScoreAnnotation>({
         onClose={() => measures.setAutoScrollSettingsOpen(false)}
         leadBeats={measures.leadBeats}
         onLeadBeats={measures.setLeadBeats}
-        startLabel={measures.startLabel}
-        onClearStart={measures.clearStart}
+        highlightPlaying={measures.highlightPlaying}
+        onHighlightPlaying={measures.setHighlightPlaying}
+        pauseBehavior={measures.pauseBehavior}
+        onPauseBehavior={measures.setPauseBehavior}
       />
       <LineReadingSettingsModal
         open={measures.settingsOpen}

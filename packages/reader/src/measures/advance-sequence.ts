@@ -5,6 +5,8 @@ export type AutoAdvancePlan = {
   paper: readonly PaperMeasure[];
   steps: readonly PerformanceStep[];
   startStep: number;
+  /** Continua de onde pausou: se a linha está à vista, a tela não sai do lugar. */
+  resumed?: boolean;
 };
 
 /** O que a partitura pede ao metrônomo; ausente: fica como está. */
@@ -28,6 +30,8 @@ export type AdvanceBeat =
       last: boolean;
       /** 0–1, o trecho seguido na mesma linha, e qual trecho é. */
       value: number;
+      /** O `value` do tempo anterior (0 no começo do trecho). */
+      previousValue: number;
       stretchKey: string;
     };
 
@@ -153,6 +157,7 @@ export function createAdvanceSequence(plan: AutoAdvancePlan) {
       prepareStep: measureEnds && !last ? step + 1 : null,
       last,
       value: Math.min(1, elapsed / Math.max(1, total - lead)),
+      previousValue: Math.min(1, (elapsed - 1) / Math.max(1, total - lead)),
       stretchKey: `${line}:${first}`,
     };
   };

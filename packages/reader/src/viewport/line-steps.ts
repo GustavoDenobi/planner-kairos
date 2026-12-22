@@ -12,6 +12,12 @@ const FALLBACK_STEP_SHARE = 0.85;
 const SAME_STOP_PX = 12;
 /** Folga abaixo da pauta que precisa caber na tela (notas graves, dinâmicas), em fração da tela. */
 const BELOW_STAFF_SHARE = 0.1;
+/**
+ * Folga acima da linha no topo da tela, em fração da altura da página (uns
+ * 12 mm numa A4): anotações escritas em cima da pauta passam do corte entre
+ * as linhas.
+ */
+const ABOVE_LINE_PAGE_SHARE = 0.04;
 /** Um passo pedido durante a animação parte do destino dela, não do meio do caminho. */
 const PENDING_TARGET_MS = 800;
 
@@ -33,6 +39,32 @@ export function coveredTop(container: HTMLElement): number {
     covered = Math.max(covered, rect.bottom - box.top);
   }
   return Math.min(Math.max(0, covered), container.clientHeight / 2);
+}
+
+/**
+ * Onde a rolagem põe o topo de um sistema e até onde ele precisa aparecer. A
+ * folga de cima só usa o espaço que sobra: nunca empurra a pauta para fora.
+ */
+function lineSpan(
+  bands: readonly SystemBand[],
+  index: number,
+  page: { top: number; height: number; cropY: number; cropHeight: number },
+  viewHeight: number,
+): { top: number; bottom: number } {
+  const band = bands[index]!;
+  const toOffset = (y: number) =>
+    page.top + Math.min(1, Math.max(0, (y - page.cropY) / page.cropHeight)) * page.height;
+  // O que importa ver é até a pauta; rodapé e espaço vazio não contam.
+  const bottom = Math.min(
+    toOffset(band.bottom),
+    toOffset(band.staffBottom) + viewHeight * BELOW_STAFF_SHARE,
+  );
+  // O primeiro sistema leva junto o que vem antes (título, andamento).
+  if (index === 0) return { top: page.top, bottom };
+  const top = toOffset(band.top);
+  const margin = (page.height / page.cropHeight) * ABOVE_LINE_PAGE_SHARE;
+  const spare = Math.max(0, viewHeight - (bottom - top));
+  return { top: Math.max(page.top, top - Math.min(margin, spare)), bottom };
 }
 
 /** Para em `from` e, se o trecho até `to` não couber na tela, de tela em tela. */
@@ -75,21 +107,14 @@ export function lineStopOffsets(
     const cropHeight = Number.parseFloat(pageEl.dataset.cropHeight ?? "1") || 1;
     const pageTop = rect.top - containerTop + container.scrollTop;
     const pageBottom = pageTop + rect.height;
-    const toOffset = (y: number) =>
-      pageTop + Math.min(1, Math.max(0, (y - cropY) / cropHeight)) * rect.height;
+    const page = { top: pageTop, height: rect.height, cropY, cropHeight };
     const bands = bandsFor(pageNumber) ?? [];
     if (bands.length === 0) {
       fillStops(raw, pageTop, pageBottom, viewHeight, step);
       continue;
     }
-    bands.forEach((band, index) => {
-      // O primeiro sistema leva junto o que vem antes (título, andamento).
-      const top = index === 0 ? pageTop : toOffset(band.top);
-      // O que importa ver é até a pauta; rodapé e espaço vazio não ganham parada.
-      const bottom = Math.min(
-        toOffset(band.bottom),
-        toOffset(band.staffBottom) + viewHeight * BELOW_STAFF_SHARE,
-      );
+    bands.forEach((_, index) => {
+      const { top, bottom } = lineSpan(bands, index, page, viewHeight);
       fillStops(raw, top, bottom, viewHeight, step);
     });
   }
@@ -104,6 +129,14 @@ export function lineStopOffsets(
 
 const pendingTargets = new WeakMap<HTMLElement, { top: number; at: number }>();
 
+/** Onde a rolagem está, ou para onde a animação em curso a leva. */
+function settledTop(container: HTMLElement): number {
+  const pending = pendingTargets.get(container);
+  return pending && performance.now() - pending.at < PENDING_TARGET_MS
+    ? pending.top
+    : container.scrollTop;
+}
+
 /**
  * Rola `count` paradas para frente ou para trás. Devolve false na borda do
  * documento (nada a rolar), para quem chamou decidir o que fazer.
@@ -116,11 +149,7 @@ export function stepLines(
 ): boolean {
   const stops = lineStopOffsets(container, bandsFor);
   if (stops.length === 0) return false;
-  const pending = pendingTargets.get(container);
-  const current =
-    pending && performance.now() - pending.at < PENDING_TARGET_MS
-      ? pending.top
-      : container.scrollTop;
+  const current = settledTop(container);
   const steps = Math.max(1, Math.round(count));
   let index: number;
   if (direction === "next") {
@@ -136,6 +165,7 @@ export function stepLines(
     index = Math.max(0, last - steps + 1);
   }
   const top = stops[index]!;
+  stopLineGlide(container);
   pendingTargets.set(container, { top, at: performance.now() });
   container.scrollTo({ top, behavior: "smooth" });
   return true;
@@ -149,7 +179,9 @@ export function lineSystemStarts(
   container: HTMLElement,
   bandsFor: SystemBandsLookup,
 ): LineSystemStart[] {
-  const containerTop = container.getBoundingClientRect().top + coveredTop(container);
+  const inset = coveredTop(container);
+  const containerTop = container.getBoundingClientRect().top + inset;
+  const viewHeight = container.clientHeight - inset;
   const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
   const starts: LineSystemStart[] = [];
   for (const node of container.querySelectorAll("[data-page-number]")) {
@@ -165,12 +197,10 @@ export function lineSystemStarts(
       starts.push({ pageNumber, index: 0, top: Math.min(maxScroll, pageTop) });
       continue;
     }
-    bands.forEach((band, index) => {
-      const y =
-        index === 0
-          ? pageTop
-          : pageTop + Math.min(1, Math.max(0, (band.top - cropY) / cropHeight)) * rect.height;
-      starts.push({ pageNumber, index, top: Math.min(maxScroll, Math.max(0, y)) });
+    const page = { top: pageTop, height: rect.height, cropY, cropHeight };
+    bands.forEach((_, index) => {
+      const { top } = lineSpan(bands, index, page, viewHeight);
+      starts.push({ pageNumber, index, top: Math.min(maxScroll, Math.max(0, top)) });
     });
   }
   return starts.sort((a, b) => a.top - b.top);
@@ -183,11 +213,7 @@ export function currentLineSystem(
 ): { current: LineSystemStart; next: LineSystemStart | null } | null {
   const starts = lineSystemStarts(container, bandsFor);
   if (starts.length === 0) return null;
-  const pending = pendingTargets.get(container);
-  const position =
-    pending && performance.now() - pending.at < PENDING_TARGET_MS
-      ? pending.top
-      : container.scrollTop;
+  const position = settledTop(container);
   let index = 0;
   starts.forEach((start, i) => {
     if (start.top <= position + SAME_STOP_PX) index = i;
@@ -197,6 +223,94 @@ export function currentLineSystem(
 
 /** Leva um sistema ao topo, com a mesma animação do passo manual. */
 export function scrollToLineSystem(container: HTMLElement, start: LineSystemStart) {
+  stopLineGlide(container);
   pendingTargets.set(container, { top: start.top, at: performance.now() });
   container.scrollTo({ top: start.top, behavior: "smooth" });
+}
+
+/** O sistema aparece inteiro na tela, sem nada dele atrás das barras? */
+export function isLineSystemVisible(
+  container: HTMLElement,
+  bandsFor: SystemBandsLookup,
+  pageNumber: number,
+  index: number,
+): boolean {
+  const band = bandsFor(pageNumber)?.[index];
+  const pageEl = container.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
+  if (!band || !pageEl) return false;
+  const page = pageEl.getBoundingClientRect();
+  if (page.height <= 0) return false;
+  const box = container.getBoundingClientRect();
+  const viewTop = box.top + coveredTop(container);
+  const viewBottom = Math.min(box.top + container.clientHeight, window.innerHeight);
+  const cropY = Number.parseFloat(pageEl.dataset.cropY ?? "0") || 0;
+  const cropHeight = Number.parseFloat(pageEl.dataset.cropHeight ?? "1") || 1;
+  // Conta de onde a rolagem vai parar, se ainda estiver a caminho.
+  const pageTop = page.top + container.scrollTop - settledTop(container);
+  const toY = (y: number) =>
+    pageTop + Math.min(1, Math.max(0, (y - cropY) / cropHeight)) * page.height;
+  const bottom = Math.min(
+    toY(band.bottom),
+    toY(band.staffBottom) + (viewBottom - viewTop) * BELOW_STAFF_SHARE,
+  );
+  return toY(band.top) >= viewTop - SAME_STOP_PX && bottom <= viewBottom + 1;
+}
+
+/** Rolagem fora de onde o deslize a deixou (px): alguém mexeu, e ele para. */
+const GLIDE_DRIFT_PX = 4;
+const glides = new WeakMap<HTMLElement, { top: number; frame: number }>();
+
+/** Para o deslize lento onde estiver. */
+export function stopLineGlide(container: HTMLElement) {
+  const glide = glides.get(container);
+  if (!glide) return;
+  cancelAnimationFrame(glide.frame);
+  glides.delete(container);
+}
+
+/** Sai devagar, ganha velocidade no meio e freia ao chegar. */
+const easeInOut = (t: number) => t * t * (3 - 2 * t);
+
+/** Um trecho do deslize: de `from` a `to` (0–1 do tempo total dele). */
+export type LineGlide = { from: number; to: number; durationMs: number; resume: boolean };
+
+/**
+ * Um trecho do deslize lento até um sistema, em `durationMs`. Chamado a cada
+ * tempo, acompanha o andamento; a aceleração é do deslize inteiro, não de cada
+ * trecho, senão a tela pulsaria a cada tempo. Com `resume`, só continua um deslize em curso: devolve false se
+ * ele parou (o usuário rolou ou passou a linha).
+ */
+export function glideToLineSystem(
+  container: HTMLElement,
+  start: LineSystemStart,
+  { from: fromTime, to: toTime, durationMs, resume }: LineGlide,
+): boolean {
+  const drifted = (top: number) => Math.abs(container.scrollTop - top) > GLIDE_DRIFT_PX;
+  const previous = glides.get(container);
+  if (resume && (!previous || drifted(previous.top))) {
+    stopLineGlide(container);
+    return false;
+  }
+  stopLineGlide(container);
+  pendingTargets.delete(container);
+  const from = resume && previous ? previous.top : container.scrollTop;
+  const easedFrom = easeInOut(fromTime);
+  const startedAt = performance.now();
+  const glide = { top: from, frame: 0 };
+  const tick = () => {
+    if (drifted(glide.top)) {
+      stopLineGlide(container);
+      return;
+    }
+    const elapsed = Math.min(1, (performance.now() - startedAt) / Math.max(1, durationMs));
+    const eased = easeInOut(fromTime + (toTime - fromTime) * elapsed);
+    // Parte de onde a tela está: um atraso ou mudança de layout não vira salto.
+    const share = easedFrom < 1 ? (eased - easedFrom) / (1 - easedFrom) : 1;
+    glide.top = from + (start.top - from) * share;
+    container.scrollTo({ top: glide.top, behavior: "auto" });
+    if (elapsed < 1) glide.frame = requestAnimationFrame(tick);
+  };
+  glides.set(container, glide);
+  glide.frame = requestAnimationFrame(tick);
+  return true;
 }

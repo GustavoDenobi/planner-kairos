@@ -31,7 +31,11 @@ import {
 } from "../render";
 import {
   currentLineSystem,
+  glideToLineSystem,
+  isLineSystemVisible,
   scrollToLineSystem,
+  stopLineGlide,
+  type LineGlide,
   lineSystemStarts,
   stepLines,
   useScoreViewport,
@@ -748,12 +752,40 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
         (found) => found.pageNumber === pageNumber && found.index === index,
       );
       if (!start) return false;
+      stopLineGlide(container);
       // Sem animação: quem chama (o avanço) já conta a partir dali.
       container.scrollTo({ top: start.top, behavior: "auto" });
       return true;
     },
     [getViewportElement, systemBandsFor],
   );
+
+  const lineSystemVisible = useCallback(
+    (pageNumber: number, index: number) => {
+      const container = getViewportElement();
+      return container
+        ? isLineSystemVisible(container, systemBandsFor, pageNumber, index)
+        : false;
+    },
+    [getViewportElement, systemBandsFor],
+  );
+
+  /** Desliza devagar até um sistema, um trecho por vez; false se parou. */
+  const glideLineSystem = useCallback(
+    (pageNumber: number, index: number, glide: LineGlide) => {
+      const container = getViewportElement();
+      if (!container) return false;
+      const start = lineSystemStarts(container, systemBandsFor).find(
+        (found) => found.pageNumber === pageNumber && found.index === index,
+      );
+      return start ? glideToLineSystem(container, start, glide) : false;
+    },
+    [getViewportElement, systemBandsFor],
+  );
+  const stopGlide = useCallback(() => {
+    const container = getViewportElement();
+    if (container) stopLineGlide(container);
+  }, [getViewportElement]);
 
   /**
    * Abre a partitura num sistema. O zoom e o recorte chegam depois e mudam a
@@ -1032,6 +1064,9 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     openAtLineSystem,
     getLineSystem,
     advanceLineSystem,
+    lineSystemVisible,
+    glideLineSystem,
+    stopGlide,
     lineStep,
     setLineStep,
     turnPage,

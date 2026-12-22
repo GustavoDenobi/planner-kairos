@@ -6,6 +6,7 @@ import {
   createAdvanceSequence,
   planStartStep,
   tempoAt,
+  type AdvanceBeat,
   type AutoAdvancePlan,
   type PlaybackTempo,
 } from './advance-sequence';
@@ -35,6 +36,9 @@ export type AutoAdvanceProgressState = {
 
 const IDLE: AutoAdvanceProgressState = { value: 0, durationMs: 0, key: 'idle', countIn: false };
 
+/** Ao pausar: continuar dali no próximo play ou voltar ao compasso escolhido (ou ao início). */
+export type PauseBehavior = 'return' | 'stay';
+
 /** Compasso tocando agora, com a passada por ele (1ª, 2ª vez…). */
 export type PlayingMeasure = MeasurePosition & { pass: number };
 
@@ -54,7 +58,8 @@ const systemOf = (measure: { pageNumber: number; index: number }) =>
  * Avanço automático na leitura linha a linha: segue a ordem de execução
  * (voltas e saltos incluídos) contando os tempos do metrônomo compasso a
  * compasso. A tela vai para a linha do compasso que vai tocar, `leadBeats`
- * tempos antes; onde um compasso muda os tempos ou o andamento, o metrônomo
+ * tempos antes; se essa linha já aparece inteira (telas grandes), espera ela
+ * começar e desliza devagar enquanto ela toca. Onde um compasso muda os tempos ou o andamento, o metrônomo
  * muda um tempo antes. Um compasso de contagem antes de começar e, no último
  * tempo da peça, o metrônomo para.
  */
@@ -104,9 +109,12 @@ export function useAutoAdvance<T extends ScoreAnnotation>({
     };
     /** Leva a linha do compasso ao topo (o passo seguinte rola; outro salta). */
     let shown: string | null = null;
+    /** Passo mais adiante que a tela já atendeu: ela não volta por causa dele. */
+    let shownStep = -1;
     const show = (step: number) => {
       const measure = measureAt(step);
       const key = systemOf(measure);
+      shownStep = Math.max(shownStep, step);
       if (key === shown) return;
       shown = key;
       const position = readerRef.current.getLineSystem();
@@ -118,14 +126,58 @@ export function useAutoAdvance<T extends ScoreAnnotation>({
       }
     };
 
+    /**
+     * Linha para onde a tela desliza, quanto da linha já tinha tocado ao
+     * começar (`base`, 0–1) e quanto já foi pedido (`done`).
+     */
+    let glide: { key: string; base: number; done: number } | null = null;
+    const follow = (
+      { step, showStep, value, previousValue }: Extract<AdvanceBeat, { kind: 'play' }>,
+      durationMs: number,
+    ) => {
+      const ahead = measureAt(showStep);
+      const aheadKey = systemOf(ahead);
+      if (
+        aheadKey !== shown &&
+        !readerRef.current.lineSystemVisible(ahead.pageNumber, ahead.index)
+      ) {
+        glide = null;
+        readerRef.current.stopGlide();
+        show(showStep);
+        return;
+      }
+      if (aheadKey === shown) shownStep = Math.max(shownStep, showStep);
+      const playing = measureAt(step);
+      const key = systemOf(playing);
+      // A linha que começou já estava à vista: agora sim a tela vai até ela.
+      const starts = key !== shown && step > shownStep;
+      if (starts) {
+        shown = key;
+        shownStep = step;
+        glide = { key, base: previousValue, done: previousValue };
+      }
+      if (!glide || glide.key !== key || glide.done >= 1) return;
+      const { base, done } = glide;
+      const moving = readerRef.current.glideLineSystem(playing.pageNumber, playing.index, {
+        from: (done - base) / (1 - base),
+        to: (value - base) / (1 - base),
+        durationMs,
+        resume: !starts,
+      });
+      glide = moving ? { key, base, done: value } : null;
+    };
+
     const nextBeat = createAdvanceSequence(plan);
     const start = planStartStep(plan);
-    show(start);
+    const first = measureAt(start);
+    if (!plan.resumed || !readerRef.current.lineSystemVisible(first.pageNumber, first.index)) {
+      show(start);
+    }
     // Se o avanço foi ligado com o metrônomo já tocando.
     metronomeRef.current.setPlaybackTempo(tempoAt(plan, start));
     publish(start);
 
-    return subscribeBeat(() => {
+    const unsubscribe = subscribeBeat(() => {
       const { bpm, beatsPerMeasure } = metronomeRef.current;
       const durationMs = 60000 / bpm;
       const beat = nextBeat({ beatsPerMeasure, leadBeats: leadBeatsRef.current });
@@ -142,9 +194,13 @@ export function useAutoAdvance<T extends ScoreAnnotation>({
       else if (beat.prepareStep !== null) {
         metronomeRef.current.setPlaybackTempo(tempoAt(plan, beat.prepareStep));
       }
-      show(beat.showStep);
+      follow(beat, durationMs);
       setProgress({ value: beat.value, durationMs, key: beat.stretchKey, countIn: false });
     });
+    return () => {
+      unsubscribe();
+      readerRef.current.stopGlide();
+    };
   }, [active, subscribeBeat]);
 
   /** Play do metrônomo: com o avanço ligado, já começa no andamento do 1º compasso. */
