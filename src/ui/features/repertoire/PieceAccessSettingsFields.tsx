@@ -4,7 +4,7 @@ import {
   PIECE_AUDIO_ACCESS_SCOPE_OPTIONS,
   PIECE_FILE_ACCESS_SCOPE_OPTIONS,
 } from '@/ui/features/repertoire/piece-access-labels';
-import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { FileAccessHelp } from '@/ui/features/repertoire/RepertoireHelp';
 
 type AccessScopeFieldsetProps = {
   legend: string;
@@ -164,11 +164,7 @@ export function PieceFileAccessOverrideForm({
     <fieldset className="space-y-4">
       <legend className="flex items-center gap-1.5 text-sm font-medium text-text">
         Acesso aos arquivos
-        <FieldHelp label="Acesso aos arquivos">
-          Marcado, vale a regra de acesso de cada grupo que vê a obra. Desmarque para definir uma
-          regra só desta obra; ela vale nos grupos que permitem que a regra da obra sobrescreva a
-          do grupo.
-        </FieldHelp>
+        <FileAccessHelp label="Acesso aos arquivos" />
       </legend>
       <div className="space-y-3">
         <label className="flex items-start gap-2 text-sm text-text">

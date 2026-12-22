@@ -16,6 +16,7 @@
     "./ConfirmModal": "./src/components/ConfirmModal.tsx",
     "./DisplayPreferencesControls": "./src/components/DisplayPreferencesControls.tsx",
     "./FieldHelp": "./src/components/FieldHelp.tsx",
+    "./HelpDemo": "./src/components/HelpDemo.tsx",
     "./InitialsAvatar": "./src/components/InitialsAvatar.tsx",
     "./IntegerInput": "./src/components/IntegerInput.tsx",
     "./ListPageLayout": "./src/layout/ListPageLayout.tsx",

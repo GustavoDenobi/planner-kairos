@@ -15,6 +15,7 @@ import {
 } from '../render';
 import type { ScoreReaderController } from '../ui';
 import { untilLockedPage } from './advance-sequence';
+import { excerptMeasures, type MeasureExcerpt } from './excerpt';
 import type { PassChoice } from './PassChoiceModal';
 import { pieceStartFrom } from './piece-start';
 import { useAutoAdvance, type BeatSource } from './useAutoAdvance';
@@ -41,6 +42,10 @@ type Options<T extends ScoreAnnotation> = {
   onLeadBeatsChange: (beats: number) => void;
   /** Páginas que o usuário ainda não pode ver: contam na numeração, mas não tocam. */
   lockedPages?: ReadonlySet<number>;
+  /** Trecho pedido (tarefa, evento): fica marcado, e a partitura abre e toca a partir dele. */
+  excerpt?: MeasureExcerpt | null;
+  /** Não: só marca o trecho (ex.: voltando do item seguinte do setlist). */
+  openAtExcerpt?: boolean;
   /** Não deu para gravar uma mudança no Sumário. */
   onError?: (message: string) => void;
 };
@@ -58,6 +63,8 @@ export function useMeasureReading<T extends ScoreAnnotation>({
   leadBeats,
   onLeadBeatsChange,
   lockedPages = NO_LOCKED_PAGES,
+  excerpt = null,
+  openAtExcerpt = true,
   onError,
 }: Options<T>) {
   const { tocEntries, tocStore } = navigation;
@@ -136,6 +143,57 @@ export function useMeasureReading<T extends ScoreAnnotation>({
       }),
     });
   };
+  // --- Trecho pedido ---
+
+  const excerptToc = excerpt?.tocEntryId ?? null;
+  const excerptStart = excerpt?.start ?? null;
+  const excerptEnd = excerpt?.end ?? null;
+  const excerptPaper = useMemo(
+    () =>
+      excerptStart === null
+        ? []
+        : excerptMeasures(measureMap, paper, {
+            tocEntryId: excerptToc,
+            start: excerptStart,
+            end: excerptEnd,
+          }),
+    [excerptEnd, excerptStart, excerptToc, measureMap, paper],
+  );
+  // Uma vez por trecho aberto, quando os compassos dele já são conhecidos.
+  const openedExcerpt = useRef<{ pdf: unknown; key: string } | null>(null);
+  const { pdf, openAtLineSystem, jumpToPage } = reader;
+  const excerptKey = excerptStart === null ? '' : `${excerptToc}:${excerptStart}:${excerptEnd}`;
+  const firstExcerptMeasure = excerptPaper[0];
+  const stopAligning = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopAligning.current?.(), []);
+  useEffect(() => {
+    const opened = openedExcerpt.current;
+    if (!pdf || (opened?.pdf === pdf && opened.key === excerptKey)) return;
+    if (excerptKey && !firstExcerptMeasure) return;
+    openedExcerpt.current = { pdf, key: excerptKey };
+    stopAligning.current?.();
+    stopAligning.current = null;
+    if (!firstExcerptMeasure) {
+      // Outro item do setlist: o começo escolhido era do trecho anterior.
+      if (opened?.key) setStartAt(null);
+      return;
+    }
+    const { pageNumber, index, measure } = firstExcerptMeasure;
+    setStartAt({ pageNumber, index, measure, step: null });
+    if (!openAtExcerpt) return;
+    // As páginas gravadas podem ter ficado para trás se a numeração mudou.
+    if (reader.currentPage !== pageNumber) jumpToPage(pageNumber);
+    stopAligning.current = openAtLineSystem(pageNumber, index);
+  }, [
+    excerptKey,
+    firstExcerptMeasure,
+    jumpToPage,
+    openAtExcerpt,
+    openAtLineSystem,
+    pdf,
+    reader.currentPage,
+  ]);
+
   const choosePass = (step: number) => {
     if (passChoice) setStartAt({ ...passChoice.measure, step });
     setPassChoice(null);
@@ -291,6 +349,8 @@ export function useMeasureReading<T extends ScoreAnnotation>({
     measureMap,
     barsFor,
     numberOf,
+
+    excerptMeasures: excerptPaper,
 
     startAt,
     startLabel: startAt ? labelOfStart(startAt) : null,

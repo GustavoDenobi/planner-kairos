@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { TranspositionHelp } from '../ToolsHelp';
 import { PartSelect } from '@kairos/ui/PartSelect';
 import {
   clampPartTransposeSemitones,
@@ -79,10 +80,7 @@ export function TunerSettings({ settings }: { settings: TunerSettingsValue }) {
       <section>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
           Transposição
-          <FieldHelp label="Transposição">
-            Para instrumentos transpositores, como clarinete e trompete: o afinador mostra a nota que
-            está escrita na sua partitura, e não a que soa.
-          </FieldHelp>
+          <TranspositionHelp />
         </h3>
         {instruments.length > 0 ? (
           <PartSelect

@@ -11,11 +11,11 @@ import type { PartSplitError, PartSplitSegment, PieceFileWithLinks } from '@/dom
 import type { Result } from '@/domain/shared';
 import { Modal } from '@kairos/ui/Modal';
 import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { PartSplitHelp } from '@/ui/features/repertoire/RepertoireHelp';
 import { PartSelect, type PartSelectOption } from '@kairos/ui/PartSelect';
 import { IconPlus, IconSparkles, IconTrash } from '@kairos/ui/icons';
 import { PdfPageThumbnail } from '@kairos/reader/render';
 import {
-  AI_ANALYSIS_COST_NOTE,
   aiSuggestionErrorMessage,
 } from '@/ui/features/repertoire/ai-suggestion-labels';
 
@@ -246,13 +246,7 @@ export function PartSplitModal({
           <IconSparkles className="h-4 w-4" />
           {suggesting ? 'Analisando o PDF…' : 'Sugerir partes com IA'}
         </button>
-        <FieldHelp label="Sugerir partes com IA">
-          <p>
-            A IA identifica onde começa cada parte e qual instrumento ou voz do grupo corresponde a
-            ela. Nada é criado antes de você revisar.
-          </p>
-          <p className="mt-1">{AI_ANALYSIS_COST_NOTE}</p>
-        </FieldHelp>
+        <PartSplitHelp />
         <button
           type="button"
           onClick={startManually}
@@ -373,12 +367,12 @@ export function PartSplitModal({
           disabled={busy}
           className="mt-0.5"
         />
-        <span>
+        <span className="flex items-center gap-1.5">
           Arquivar o PDF completo depois de separar
-          <span className="block text-xs text-muted">
+          <FieldHelp label="Arquivar o PDF completo">
             Se ficar, todos os músicos da obra continuam vendo o arquivo completo, e ele segue
             ocupando espaço junto com as partes.
-          </span>
+          </FieldHelp>
         </span>
       </label>
     </div>

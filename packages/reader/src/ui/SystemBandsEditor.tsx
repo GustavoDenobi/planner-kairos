@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { FieldHelp } from "@kairos/ui/FieldHelp";
+import { JumpsHelp, LongRestHelp, MeasureInheritHelp, PickupHelp } from "./MeasureHelp";
 import type { MeasureChange, SystemMeasures } from "../render/measure-map";
 import { boundariesFromBands, type SystemBand } from "../render/system-bands";
 
@@ -647,14 +647,14 @@ function PanelSection({
   children,
 }: {
   title: string;
-  help?: string;
+  help?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="border-t border-border py-3 first:border-t-0 first:pt-0">
       <div className="mb-2 flex items-center gap-1 text-xs font-medium text-text">
         {title}
-        {help ? <FieldHelp label={title}>{help}</FieldHelp> : null}
+        {help}
       </div>
       {children}
     </section>
@@ -707,7 +707,7 @@ function MeasurePanel({
         <div className="min-h-0 overflow-y-auto px-4 pb-3">
           <PanelSection
             title="Tempos por compasso"
-            help="Sem marcar, vale o mesmo do compasso anterior."
+            help={<MeasureInheritHelp label="Tempos por compasso" before="4" after="3" />}
           >
             <div className="flex flex-wrap gap-1">
               <button
@@ -731,7 +731,7 @@ function MeasurePanel({
           </PanelSection>
           <PanelSection
             title="Andamento"
-            help="Sem marcar, vale o mesmo do compasso anterior."
+            help={<MeasureInheritHelp label="Andamento" before="120" after="90" />}
           >
             <div className="flex items-center gap-1.5">
               <button
@@ -764,7 +764,7 @@ function MeasurePanel({
           {change?.pickup || info?.number === 1 ? (
             <PanelSection
               title="Anacruse"
-              help="Compasso incompleto antes do primeiro: conta como 0, e o compasso 1 é o seguinte."
+              help={<PickupHelp />}
             >
               <div className="flex gap-1">
                 <button
@@ -786,7 +786,7 @@ function MeasurePanel({
           ) : null}
           <PanelSection
             title="Pausa de vários compassos"
-            help="Quando a partitura imprime vários compassos de pausa num só (com um número em cima). Cada um conta como um compasso, com os tempos acima."
+            help={<LongRestHelp />}
           >
             <div className="flex items-center gap-1.5">
               <button
@@ -827,7 +827,7 @@ function MeasurePanel({
           {jumps ? (
             <PanelSection
               title="Voltas e saltos"
-              help="Ao terminar este compasso pela vez escolhida, a leitura vai para outro compasso. Serve para ritornello, casas, D.C., D.S., Coda e Fine."
+              help={<JumpsHelp />}
             >
               <div className="flex flex-col gap-1">
                 {jumps.list.map((jump) => (

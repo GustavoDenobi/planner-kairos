@@ -497,3 +497,37 @@ export function bandsFromBoundaries(boundaries: readonly number[]): SystemBand[]
   }
   return bands;
 }
+
+/**
+ * Sistemas da página com as divisões ajustadas à mão (sem elas, os detectados):
+ * as barras de compasso vêm do sistema detectado na mesma altura.
+ */
+export function bandsWithBoundaries(
+  detected: readonly SystemBand[] | undefined,
+  boundaries: readonly number[] | undefined,
+): readonly SystemBand[] | undefined {
+  if (!boundaries) return detected;
+  return bandsFromBoundaries(boundaries).map((band) => {
+    const inside = (detected ?? []).filter((found) => {
+      const middle = (found.staffTop + found.staffBottom) / 2;
+      return middle >= band.top && middle < band.bottom;
+    });
+    if (inside.length === 0) return band;
+    return {
+      ...band,
+      staffTop: Math.min(...inside.map((found) => found.staffTop)),
+      staffBottom: Math.max(...inside.map((found) => found.staffBottom)),
+      bars: inside.flatMap((found) => found.bars ?? []).sort((a, b) => a - b),
+      staffLeft: inside[0]!.staffLeft,
+      staffRight: inside[0]!.staffRight,
+      contentTop: Math.max(
+        band.top,
+        Math.min(...inside.map((found) => found.contentTop ?? found.top)),
+      ),
+      contentBottom: Math.min(
+        band.bottom,
+        Math.max(...inside.map((found) => found.contentBottom ?? found.bottom)),
+      ),
+    };
+  });
+}

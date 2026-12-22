@@ -14,16 +14,21 @@ import { PERFORMANCE_RANKING_SORT_LABELS } from '@/ui/features/repertoire/repert
 type ReportCardProps = {
   title: string;
   description?: string;
+  /** Ajuda ("?") ao lado do título. */
+  help?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 };
 
-export function ReportCard({ title, description, action, children }: ReportCardProps) {
+export function ReportCard({ title, description, help, action, children }: ReportCardProps) {
   return (
     <section className="rounded-xl border border-border bg-surface p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-text">{title}</h2>
+          <h2 className="flex items-center gap-1.5 text-base font-semibold text-text">
+            {title}
+            {help}
+          </h2>
           {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}

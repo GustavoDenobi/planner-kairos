@@ -23,7 +23,7 @@ import {
   type ScoreDraftBase,
 } from "../annotations";
 import {
-  bandsFromBoundaries,
+  bandsWithBoundaries,
   openPdfDocument,
   bandContentHeight,
   wirePdfDownloadProgress,
@@ -41,6 +41,9 @@ import { groupAnnotationsByPage } from "./group-annotations";
 import type { PdfColorMode } from "./pdf-color-mode";
 import { useHybridLoadProgress } from "./useHybridLoadProgress";
 import { useScreenWakeLock } from "@kairos/ui/useScreenWakeLock";
+
+/** Por quanto tempo a abertura num sistema acompanha o layout. */
+const OPEN_ALIGN_MS = 2700;
 
 const SWIPE_THRESHOLD_PX = 48;
 /** Na leitura linha a linha, giros da roda dentro deste intervalo contam como um passo. */
@@ -292,34 +295,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     (
       page: number,
       manual: readonly number[] | undefined,
-    ): readonly SystemBand[] | undefined => {
-      const detected = systemMap?.get(page);
-      if (!manual) return detected;
-      // Ajustado à mão: as barras de compasso vêm do sistema detectado na mesma altura.
-      return bandsFromBoundaries(manual).map((band) => {
-        const inside = (detected ?? []).filter((found) => {
-          const middle = (found.staffTop + found.staffBottom) / 2;
-          return middle >= band.top && middle < band.bottom;
-        });
-        if (inside.length === 0) return band;
-        return {
-          ...band,
-          staffTop: Math.min(...inside.map((found) => found.staffTop)),
-          staffBottom: Math.max(...inside.map((found) => found.staffBottom)),
-          bars: inside.flatMap((found) => found.bars ?? []).sort((a, b) => a - b),
-          staffLeft: inside[0]!.staffLeft,
-          staffRight: inside[0]!.staffRight,
-          contentTop: Math.max(
-            band.top,
-            Math.min(...inside.map((found) => found.contentTop ?? found.top)),
-          ),
-          contentBottom: Math.min(
-            band.bottom,
-            Math.max(...inside.map((found) => found.contentBottom ?? found.bottom)),
-          ),
-        };
-      });
-    },
+    ): readonly SystemBand[] | undefined =>
+      bandsWithBoundaries(systemMap?.get(page), manual),
     [systemMap],
   );
   /** Sistemas da página: o ajuste à mão, se houver; senão o detectado. */
@@ -778,6 +755,42 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     [getViewportElement, systemBandsFor],
   );
 
+  /**
+   * Abre a partitura num sistema. O zoom e o recorte chegam depois e mudam a
+   * altura das páginas: realinha até o layout se acomodar ou o usuário mexer.
+   * Devolve como parar.
+   */
+  const openAtLineSystem = useCallback(
+    (pageNumber: number, index: number) => {
+      const container = getViewportElement();
+      const content = viewport.contentRef.current;
+      let active = true;
+      const align = () => {
+        if (active) goToLineSystem(pageNumber, index);
+      };
+      const stop = () => {
+        active = false;
+      };
+      // Depois do realinhamento da página de entrada, que o viewport faz igual.
+      const alignTimer = window.setTimeout(align, 50);
+      const stopTimer = window.setTimeout(stop, OPEN_ALIGN_MS);
+      const observer = new ResizeObserver(align);
+      if (content) observer.observe(content);
+      const userEvents = ["wheel", "touchstart", "pointerdown"] as const;
+      userEvents.forEach((type) => container?.addEventListener(type, stop, { passive: true }));
+      window.addEventListener("keydown", stop);
+      return () => {
+        stop();
+        window.clearTimeout(alignTimer);
+        window.clearTimeout(stopTimer);
+        observer.disconnect();
+        userEvents.forEach((type) => container?.removeEventListener(type, stop));
+        window.removeEventListener("keydown", stop);
+      };
+    },
+    [getViewportElement, goToLineSystem, viewport.contentRef],
+  );
+
   // --- Avançar e voltar: botões, teclado e gestos ---
 
   const onPastEdgeRef = useRef(onPastEdge);
@@ -1014,7 +1027,9 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     lineModeRequested,
     resumeLineMode,
     cancelLineMode,
+    jumpToPage,
     goToLineSystem,
+    openAtLineSystem,
     getLineSystem,
     advanceLineSystem,
     lineStep,

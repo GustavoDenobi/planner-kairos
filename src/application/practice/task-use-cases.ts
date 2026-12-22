@@ -120,6 +120,7 @@ async function resolveReference(
         kind: 'point',
         page: location.page,
         endPage: location.endPage ?? null,
+        measures: location.measures ?? null,
         x: location.x ?? null,
         y: location.y ?? null,
       },
@@ -137,9 +138,14 @@ async function resolveReference(
       kind: 'toc',
       tocEntryId: entry.id,
       label: entry.label,
-      page: entry.targetPageNumber,
-      x: entry.targetX,
-      y: entry.targetY,
+      ...(location.measures && location.page
+        ? { page: location.page, measures: location.measures, x: null, y: null }
+        : {
+            page: entry.targetPageNumber,
+            measures: null,
+            x: entry.targetX,
+            y: entry.targetY,
+          }),
     },
   };
 }

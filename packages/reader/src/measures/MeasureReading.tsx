@@ -7,6 +7,7 @@ import {
 } from '../ui';
 import { AutoAdvanceProgress } from './AutoAdvanceProgress';
 import { AutoScrollSettingsModal } from './AutoScrollSettingsModal';
+import { ExcerptLayer } from './ExcerptLayer';
 import { JumpButtons } from './JumpButtons';
 import { JumpPickBar } from './JumpPickBar';
 import { LineReadingSettingsModal } from './LineReadingSettingsModal';
@@ -86,6 +87,13 @@ export function MeasurePageOverlay<T extends ScoreAnnotation>({
   }
   return (
     <>
+      <ExcerptLayer
+        pageNumber={pageNumber}
+        bands={bands}
+        systems={systems}
+        measures={measures.excerptMeasures}
+        dark={reader.colorMode === 'dark'}
+      />
       {reader.lineMode && autoAdvance.enabled ? (
         <MeasureLayer
           pageNumber={pageNumber}

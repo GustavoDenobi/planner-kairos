@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { IconCheck, IconLaser, IconPencil } from '@kairos/ui/icons';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { IconCheck, IconLaser, IconPencil, IconSettings } from '@kairos/ui/icons';
 
 const VIEWPORT_MARGIN_PX = 8;
 
@@ -58,6 +58,8 @@ type AnnotationLayerVisibilityDropdownProps = {
   buttonClassName?: string;
   /** Mantém a ordem enviada em `options` em vez de ordenar por título. */
   preserveOptionOrder?: boolean;
+  /** Ajuda ("?") ao lado do título das camadas. */
+  help?: ReactNode;
 };
 
 export function AnnotationLayerVisibilityDropdown({
@@ -76,6 +78,7 @@ export function AnnotationLayerVisibilityDropdown({
   onTogglePointer,
   buttonClassName,
   preserveOptionOrder = false,
+  help,
 }: AnnotationLayerVisibilityDropdownProps) {
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState<CSSProperties | null>(null);
@@ -235,7 +238,10 @@ export function AnnotationLayerVisibilityDropdown({
           ) : null}
 
           {hasMenuBelowPointer ? (
-            <p className="px-3 py-2 text-center text-xs font-bold text-text text-muted">Camadas de anotação</p>
+            <p className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-muted">
+              Camadas de anotação
+              {help}
+            </p>
           ) : null}
 
           {canHideAllLayers ? (
@@ -332,10 +338,10 @@ export function AnnotationLayerVisibilityDropdown({
               <button
                 type="button"
                 onClick={handleCreateLayer}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/20"
               >
-                <IconPencil className="h-4 w-4 shrink-0" />
-                Editar camadas
+                <IconSettings className="h-4 w-4 shrink-0" />
+                Gerenciar camadas
               </button>
             </div>
           ) : null}

@@ -6,6 +6,8 @@ type FieldHelpProps = {
   label: string;
   children: ReactNode;
   className?: string;
+  /** A ajuda traz uma demonstração animada: o badge ganha cor, para convidar a abrir. */
+  demo?: boolean;
 };
 
 const VIEWPORT_MARGIN = 8;
@@ -16,7 +18,7 @@ const GAP = 6;
  * mouse, ao focar pelo teclado ou ao tocar (toque fixa o tooltip até tocar fora).
  * Use no lugar de textos de ajuda inline, para reduzir a informação visível de imediato.
  */
-export function FieldHelp({ label, children, className = '' }: FieldHelpProps) {
+export function FieldHelp({ label, children, className = '', demo = false }: FieldHelpProps) {
   const tooltipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -121,7 +123,11 @@ export function FieldHelp({ label, children, className = '' }: FieldHelpProps) {
           event.stopPropagation();
           setPinned((current) => !current);
         }}
-        className={`relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-border bg-bg align-middle text-[10px] font-semibold leading-none text-muted hover:text-text after:absolute after:-inset-2 after:content-[''] ${className}`.trim()}
+        className={`relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full align-middle text-[10px] font-semibold leading-none ${
+          demo
+            ? 'bg-primary text-white hover:opacity-90'
+            : 'border border-border bg-bg text-muted hover:text-text'
+        } after:absolute after:-inset-2 after:content-[''] ${className}`.trim()}
       >
         ?
       </button>
@@ -131,7 +137,7 @@ export function FieldHelp({ label, children, className = '' }: FieldHelpProps) {
             ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
-            className="fixed z-[70] max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-xs font-normal leading-relaxed text-text shadow-lg"
+            className="field-help-tooltip fixed z-[70] max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-xs font-normal leading-relaxed text-text shadow-lg"
             style={
               position
                 ? { top: position.top, left: position.left }

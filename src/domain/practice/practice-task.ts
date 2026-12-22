@@ -1,3 +1,4 @@
+import type { MeasureRange } from '@/domain/repertoire/measure-range';
 import type { PracticeDailySchedule } from './daily';
 
 /**
@@ -14,12 +15,21 @@ export type PracticeTaskLocation =
       /** Nulo se o item do sumário foi apagado depois; a cópia abaixo continua valendo. */
       tocEntryId: string | null;
       label: string;
+      /** Com `measures`, a página do primeiro compasso; senão, a do começo do item. */
       page: number;
+      measures: MeasureRange | null;
       x: number | null;
       y: number | null;
     }
   /** A partir da página; com `endPage`, só até ela (inclusive). */
-  | { kind: 'point'; page: number; endPage: number | null; x: number | null; y: number | null };
+  | {
+      kind: 'point';
+      page: number;
+      endPage: number | null;
+      measures: MeasureRange | null;
+      x: number | null;
+      y: number | null;
+    };
 
 /** Vínculo opcional da tarefa com o repertório. */
 export type PracticeTaskReference =
@@ -29,8 +39,16 @@ export type PracticeTaskReference =
 
 export type PracticeTaskLocationInput =
   | { kind: 'whole_file' }
-  | { kind: 'toc'; tocEntryId: string }
-  | { kind: 'point'; page: number; endPage?: number | null; x?: number | null; y?: number | null };
+  /** `page` só com `measures`: onde fica o primeiro compasso. */
+  | { kind: 'toc'; tocEntryId: string; measures?: MeasureRange | null; page?: number }
+  | {
+      kind: 'point';
+      page: number;
+      endPage?: number | null;
+      measures?: MeasureRange | null;
+      x?: number | null;
+      y?: number | null;
+    };
 
 export type PracticeTaskReferenceInput =
   | { kind: 'none' }

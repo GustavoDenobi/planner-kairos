@@ -143,3 +143,11 @@ Cada etapa em commit próprio, com testes e conferência no navegador. Na 3, a m
 - Copiar compassos entre partes da mesma obra.
 - Ajuste pessoal por músico.
 - Usar número de compasso em tarefas, anotações e programa ("do 12 ao 28"). Passa a ser possível depois da etapa 3.
+
+## Etapa 9 — Trechos por compasso (2026-12-22)
+
+- Programação do evento e tarefa ganharam o escopo "Selecionar compassos" (de/até), dentro do item do Sumário quando a partitura tem um. No método com lições em lista, cada lição marcada pode ser limitada a compassos.
+- Grava os números dos compassos e as páginas deles: a liberação de lições continua valendo, e o trecho abre na página se os compassos forem apagados. Item do Sumário apagado: fica só a página.
+- O leitor abre na linha do primeiro compasso, marca o trecho e a rolagem automática começa nele. O setlist gerado do evento leva os compassos; o editor de setlist mostra e preserva.
+- Migração `20261222150000_excerpt_measures.sql`: precisa ir para produção **antes** da publicação (as leituras já pedem as colunas novas).
+- Fica para depois: escolher compassos no editor de setlist e tocando na partitura.

@@ -511,6 +511,16 @@ export function IconTuningFork(props: IconProps) {
   );
 }
 
+export function IconPiano(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 13v7M15 13v7" />
+      <path d="M7.5 4v9h3V4M13.5 4v9h3V4" />
+    </svg>
+  );
+}
+
 export function IconTranspose(props: IconProps) {
   return (
     <svg {...defaults} {...props}>

@@ -1,4 +1,5 @@
 import { isGroupWriterRole, type EnsembleRole } from '@/domain/ensemble';
+import { isValidMeasureRange, type MeasureRange } from '@/domain/repertoire/measure-range';
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   normalizePracticeDailySchedule,
@@ -35,6 +36,7 @@ export type PracticeTaskValidationError =
   | 'invalid_due_at'
   | 'audience_required'
   | 'invalid_reference'
+  | 'invalid_measures'
   | 'score_required'
   | PracticeDailyScheduleError;
 
@@ -100,6 +102,12 @@ export function validatePracticeTaskInput(
   if (location.kind === 'toc' && !location.tocEntryId) {
     return 'invalid_reference';
   }
+  if (location.kind !== 'whole_file' && location.measures) {
+    const { page } = location;
+    if (!isValidMeasureRange(location.measures) || !page || !Number.isInteger(page) || page < 1) {
+      return 'invalid_measures';
+    }
+  }
   if (location.kind === 'point') {
     if (!Number.isInteger(location.page) || location.page < 1) {
       return 'invalid_reference';
@@ -128,6 +136,8 @@ export type PracticeTaskReferenceColumns = {
   toc_label_snapshot: string | null;
   target_page: number | null;
   target_end_page: number | null;
+  target_measure: number | null;
+  target_end_measure: number | null;
   target_x: number | null;
   target_y: number | null;
 };
@@ -139,6 +149,8 @@ const EMPTY_REFERENCE_COLUMNS: PracticeTaskReferenceColumns = {
   toc_label_snapshot: null,
   target_page: null,
   target_end_page: null,
+  target_measure: null,
+  target_end_measure: null,
   target_x: null,
   target_y: null,
 };
@@ -168,6 +180,8 @@ export function practiceTaskReferenceToColumns(
       toc_entry_id: location.tocEntryId,
       toc_label_snapshot: location.label,
       target_page: location.page,
+      target_measure: location.measures?.start ?? null,
+      target_end_measure: location.measures?.end ?? null,
       target_x: location.x,
       target_y: location.y,
     };
@@ -176,6 +190,8 @@ export function practiceTaskReferenceToColumns(
     ...base,
     target_page: location.page,
     target_end_page: location.endPage,
+    target_measure: location.measures?.start ?? null,
+    target_end_measure: location.measures?.end ?? null,
     target_x: location.x,
     target_y: location.y,
   };
@@ -195,6 +211,10 @@ export function practiceTaskReferenceFromColumns(
     return { kind: 'piece', pieceId: columns.piece_id };
   }
 
+  const measures =
+    columns.target_measure == null
+      ? null
+      : { start: columns.target_measure, end: columns.target_end_measure };
   let location: PracticeTaskLocation;
   if (columns.toc_label_snapshot !== null && columns.target_page !== null) {
     location = {
@@ -202,6 +222,7 @@ export function practiceTaskReferenceFromColumns(
       tocEntryId: columns.toc_entry_id,
       label: columns.toc_label_snapshot,
       page: columns.target_page,
+      measures,
       x: columns.target_x,
       y: columns.target_y,
     };
@@ -210,6 +231,7 @@ export function practiceTaskReferenceFromColumns(
       kind: 'point',
       page: columns.target_page,
       endPage: columns.target_end_page,
+      measures,
       x: columns.target_x,
       y: columns.target_y,
     };
@@ -226,6 +248,24 @@ export function practiceTaskReferenceFromColumns(
 }
 
 /** Página em que o leitor deve abrir para esta referência (1 se não houver posição). */
+/**
+ * Compassos do trecho, contados no item do sumário (null: no arquivo). Item
+ * apagado depois: o número perde o sentido, e a tarefa fica só com a página.
+ */
+export function practiceTaskMeasures(
+  reference: PracticeTaskReference,
+): (MeasureRange & { tocEntryId: string | null }) | null {
+  if (reference.kind !== 'file' || reference.location.kind === 'whole_file') {
+    return null;
+  }
+  const { location } = reference;
+  const tocEntryId = location.kind === 'toc' ? location.tocEntryId : null;
+  if (!location.measures || (location.kind === 'toc' && !tocEntryId)) {
+    return null;
+  }
+  return { tocEntryId, ...location.measures };
+}
+
 export function practiceTaskReferenceStartPage(reference: PracticeTaskReference): number | null {
   if (reference.kind !== 'file') {
     return null;

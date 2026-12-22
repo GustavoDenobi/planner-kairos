@@ -15,7 +15,7 @@ const PLAYLIST_COLUMNS =
   'id, organization_id, owner_user_id, name, source_event_id, source_event_musician_ids, source_event_group_ids, archived_at, created_at, updated_at';
 
 const ITEM_COLUMNS =
-  'id, organization_id, playlist_id, piece_file_id, sort_order, label, notes, reference_kind, start_page, end_page, piece_file_toc_entry_id, navigation_shortcut_id, created_at';
+  'id, organization_id, playlist_id, piece_file_id, sort_order, label, notes, reference_kind, start_page, end_page, start_measure, end_measure, piece_file_toc_entry_id, navigation_shortcut_id, created_at';
 
 type TocRelation = {
   target_page_number: number;
@@ -37,6 +37,8 @@ type ItemRow = {
   reference_kind: 'page' | 'toc' | 'shortcut' | null;
   start_page: number | null;
   end_page: number | null;
+  start_measure: number | null;
+  end_measure: number | null;
   piece_file_toc_entry_id: string | null;
   navigation_shortcut_id: string | null;
   created_at: string;
@@ -204,6 +206,8 @@ function itemInsertRow(
   index: number,
 ) {
   const kind = item.referenceKind ?? null;
+  const measures = (kind === 'page' || kind === 'toc') && item.startMeasure != null;
+  const pages = kind === 'page' || measures;
   return {
     organization_id: organizationId,
     playlist_id: playlistId,
@@ -212,8 +216,10 @@ function itemInsertRow(
     label: item.label?.trim() || null,
     notes: item.notes?.trim() || null,
     reference_kind: kind,
-    start_page: kind === 'page' ? item.startPage ?? null : null,
-    end_page: kind === 'page' ? item.endPage ?? null : null,
+    start_page: pages ? item.startPage ?? null : null,
+    end_page: pages ? item.endPage ?? null : null,
+    start_measure: measures ? item.startMeasure ?? null : null,
+    end_measure: measures ? item.endMeasure ?? null : null,
     piece_file_toc_entry_id: kind === 'toc' ? item.pieceFileTocEntryId ?? null : null,
     navigation_shortcut_id: kind === 'shortcut' ? item.navigationShortcutId ?? null : null,
   };
@@ -237,6 +243,8 @@ function mapItemDetail(row: ItemRow, partLinks: PieceFilePartLink[]): ReadingPla
     referenceKind: row.reference_kind,
     startPage: row.start_page,
     endPage: row.end_page,
+    startMeasure: row.start_measure,
+    endMeasure: row.end_measure,
     pieceFileTocEntryId: row.piece_file_toc_entry_id,
     navigationShortcutId: row.navigation_shortcut_id,
     createdAt: row.created_at,

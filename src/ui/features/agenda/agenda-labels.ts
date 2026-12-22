@@ -25,6 +25,7 @@ export const AGENDA_ERROR_MESSAGES: Record<string, string> = {
   duplicate_unit_file: 'Não repita o mesmo arquivo na mesma linha da programação.',
   invalid_start_page: 'Página inicial inválida.',
   invalid_end_page: 'Página final inválida.',
+  invalid_measures: 'Confira os compassos do trecho.',
   invalid_page_range: 'A página final deve ser maior ou igual à inicial.',
   piece_deleted: 'Esta obra foi removida do catálogo. Escolha outra obra na programação.',
   piece_not_found: 'Obra não encontrada. Ela pode ter sido removida — atualize a página.',

@@ -5,6 +5,7 @@ import {
   canManagePracticeTask,
   findUnreachablePracticeAudience,
   practiceTaskReferenceFromColumns,
+  practiceTaskMeasures,
   practiceTaskReferenceStartPage,
   practiceTaskReferenceToColumns,
   resolvePracticeTaskStudentProgress,
@@ -86,6 +87,22 @@ describe('validatePracticeTaskInput', () => {
     expect(validatePracticeTaskInput(point(0))).toBe('invalid_reference');
     expect(validatePracticeTaskInput(point(2, 1.5))).toBe('invalid_reference');
   });
+
+  it('compassos precisam de número e página', () => {
+    const measures = (start: number, end: number | null, page: number) =>
+      input({
+        reference: {
+          kind: 'file',
+          pieceId: 'p-1',
+          pieceFileId: 'f-1',
+          location: { kind: 'toc', tocEntryId: 'toc-1', measures: { start, end }, page },
+        },
+      });
+    expect(validatePracticeTaskInput(measures(9, 16, 5))).toBeNull();
+    expect(validatePracticeTaskInput(measures(-1, null, 5))).toBe('invalid_measures');
+    expect(validatePracticeTaskInput(measures(9, 8, 5))).toBe('invalid_measures');
+    expect(validatePracticeTaskInput(measures(9, 16, 0))).toBe('invalid_measures');
+  });
 });
 
 describe('referência ↔ colunas', () => {
@@ -97,13 +114,27 @@ describe('referência ↔ colunas', () => {
       kind: 'file',
       pieceId: 'p-1',
       pieceFileId: 'f-1',
-      location: { kind: 'point', page: 4, endPage: 6, x: 0.2, y: 0.7 },
+      location: { kind: 'point', page: 4, endPage: 6, measures: null, x: 0.2, y: 0.7 },
     },
     {
       kind: 'file',
       pieceId: 'p-1',
       pieceFileId: 'f-1',
-      location: { kind: 'toc', tocEntryId: 'toc-1', label: '2º movimento', page: 3, x: null, y: 0.1 },
+      location: { kind: 'toc', tocEntryId: 'toc-1', label: '2º movimento', page: 3, measures: null, x: null, y: 0.1 },
+    },
+    {
+      kind: 'file',
+      pieceId: 'p-1',
+      pieceFileId: 'f-1',
+      location: {
+        kind: 'toc',
+        tocEntryId: 'toc-1',
+        label: '2º movimento',
+        page: 5,
+        measures: { start: 9, end: 16 },
+        x: null,
+        y: null,
+      },
     },
   ];
 
@@ -119,7 +150,7 @@ describe('referência ↔ colunas', () => {
       kind: 'file',
       pieceId: 'p-1',
       pieceFileId: 'f-1',
-      location: { kind: 'toc', tocEntryId: null, label: '2º movimento', page: 3, x: null, y: 0.1 },
+      location: { kind: 'toc', tocEntryId: null, label: '2º movimento', page: 3, measures: null, x: null, y: 0.1 },
     });
   });
 
@@ -134,6 +165,15 @@ describe('referência ↔ colunas', () => {
         target_y: null,
       }),
     ).toEqual({ kind: 'piece', pieceId: 'p-1' });
+  });
+
+  it('compassos só valem enquanto o item do sumário existe', () => {
+    expect(practiceTaskMeasures(cases[5]!)).toEqual({ tocEntryId: 'toc-1', start: 9, end: 16 });
+    expect(practiceTaskMeasures(cases[4]!)).toBeNull();
+    const columns = practiceTaskReferenceToColumns(cases[5]!);
+    const orphan = practiceTaskReferenceFromColumns({ ...columns, toc_entry_id: null });
+    expect(practiceTaskMeasures(orphan)).toBeNull();
+    expect(practiceTaskReferenceStartPage(orphan)).toBe(5);
   });
 
   it('página inicial do leitor', () => {

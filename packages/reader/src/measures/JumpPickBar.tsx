@@ -1,3 +1,5 @@
+import { JumpsHelp } from '../ui';
+
 type Props = {
   fromNumber: number | null;
   pass: number;
@@ -39,6 +41,7 @@ export function JumpPickBar({ fromNumber, pass, onPass, onEnd, onCancel }: Props
         ))}
       </div>
       <span className="text-muted">vez: toque no compasso de destino</span>
+      <JumpsHelp />
       <button type="button" className={chip(false)} onClick={onEnd}>
         Fim (Fine)
       </button>

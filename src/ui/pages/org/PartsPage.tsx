@@ -7,6 +7,7 @@ import { useEnsemble } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { PartsHelp } from '@/ui/features/ensemble/EnsembleHelp';
 import { Modal } from '@kairos/ui/Modal';
 import { PartsListSkeleton } from '@/ui/components/skeletons/page-list-skeletons';
 import { IconPencil } from '@kairos/ui/icons';
@@ -375,7 +376,10 @@ export function PartsPage() {
     <ListPageLayout
       header={
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-text">Partes</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold text-text">
+            Partes
+            <PartsHelp />
+          </h1>
           <button
             type="button"
             onClick={openCreatePartModal}

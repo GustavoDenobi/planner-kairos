@@ -8,6 +8,7 @@ import type { PieceFileOrganization, PieceFileWithLinks, PieceListItem, PdfNavig
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
+import { ExecutionHelp } from '@/ui/features/repertoire/ReportHelp';
 import { CategoryBadge } from '@kairos/ui/CategoryBadge';
 import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { SortableList } from '@kairos/ui/SortableList';
@@ -88,6 +89,8 @@ function toUnitInputs(units: ProgramItemDetail['units']): ProgramItemUnitInput[]
     sortOrder: unit.sortOrder,
     startPage: unit.startPage,
     endPage: unit.endPage,
+    startMeasure: unit.startMeasure,
+    endMeasure: unit.endMeasure,
     navigationShortcutId: unit.navigationShortcutId,
     pieceFileTocEntryId: unit.pieceFileTocEntryId,
     label: unit.label,
@@ -600,6 +603,7 @@ export function EventProgramSection({
                     disabled={isSaving}
                     onChange={(status) => void handleStatusChange(row.id, status)}
                   />
+                  <ExecutionHelp label="Status de execução" />
                 </div>
                 <div className="mt-2">
                   <ExcerptAccessNotice
@@ -693,6 +697,7 @@ export function EventProgramSection({
       />
 
       <EventProgramUnitsEditor
+        organizationId={organizationId}
         open={unitsEditorOpen}
         onClose={() => {
           setUnitsEditorOpen(false);

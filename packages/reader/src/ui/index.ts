@@ -3,6 +3,7 @@
 export * from './ScoreReader';
 export * from './AnnotationLayerVisibilityDropdown';
 export { AutoScrollHelp } from './ReaderHelp';
+export * from './MeasureHelp';
 export { readerIconButtonClass, ReaderSwitch, SaveStatus } from './ScoreReaderToolbar';
 export * from './useScoreReader';
 export * from './load-progress';

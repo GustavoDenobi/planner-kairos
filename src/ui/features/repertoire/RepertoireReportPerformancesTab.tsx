@@ -9,6 +9,7 @@ import {
   type PieceCategory,
   type RepertoireReport,
 } from '@/domain/repertoire';
+import { ExecutionHelp, ForgottenPiecesHelp } from '@/ui/features/repertoire/ReportHelp';
 import { formatEventDateNumeric } from '@/ui/features/agenda/agenda-date';
 import {
   formatMonthsAgo,
@@ -53,7 +54,10 @@ export function RepertoireReportPerformancesTab({
 
   return (
     <div className="space-y-4">
-      <ReportCard title="Programação do período">
+      <ReportCard
+        title="Programação do período"
+        help={<ExecutionHelp label="Programação do período" />}
+      >
         <div className="grid grid-cols-3 gap-3">
           <StatTile label="Tocadas" value={statusTotals.performed} />
           <StatTile label="Puladas" value={statusTotals.skipped} />
@@ -97,6 +101,7 @@ export function RepertoireReportPerformancesTab({
 
       <ReportCard
         title="Esquecidas"
+        help={<ForgottenPiecesHelp label="Esquecidas" months={forgottenThreshold} />}
         action={
           <ForgottenThresholdSelect
             value={forgottenThreshold}

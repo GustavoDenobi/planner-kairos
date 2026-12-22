@@ -10,7 +10,13 @@ export const SETLIST_HEADER_KEY = 'header';
 
 type SetlistEntry = Pick<
   ReadingPlaylistItemDetail,
-  'pieceFileId' | 'startPage' | 'endPage' | 'pieceFileTocEntryId' | 'navigationShortcutId'
+  | 'pieceFileId'
+  | 'startPage'
+  | 'endPage'
+  | 'startMeasure'
+  | 'endMeasure'
+  | 'pieceFileTocEntryId'
+  | 'navigationShortcutId'
 >;
 
 /** Salvar recria os itens com outros ids: a partitura, o trecho e a repetição identificam a linha. */

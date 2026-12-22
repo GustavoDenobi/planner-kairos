@@ -353,6 +353,8 @@ async function loadProgramForEvent(organizationId: string, eventId: string, erro
       sortOrder: number;
       startPage: number | null;
       endPage: number | null;
+      startMeasure: number | null;
+      endMeasure: number | null;
       navigationShortcutId: string | null;
       pieceFileTocEntryId: string | null;
       label: string | null;
@@ -369,7 +371,7 @@ async function loadProgramForEvent(organizationId: string, eventId: string, erro
     const { data: unitRows, error: unitsError } = await supabase
       .from('program_item_units')
       .select(
-        'id, program_item_id, piece_file_id, sort_order, start_page, end_page, navigation_shortcut_id, piece_file_toc_entry_id, label, piece_files (title), piece_file_navigation_shortcuts (label, target_page_number), piece_file_toc_entries (label, target_page_number, end_page_number)',
+        'id, program_item_id, piece_file_id, sort_order, start_page, end_page, start_measure, end_measure, navigation_shortcut_id, piece_file_toc_entry_id, label, piece_files (title), piece_file_navigation_shortcuts (label, target_page_number), piece_file_toc_entries (label, target_page_number, end_page_number)',
       )
       .eq('organization_id', organizationId)
       .in('program_item_id', programItemIds)
@@ -397,6 +399,8 @@ async function loadProgramForEvent(organizationId: string, eventId: string, erro
           sortOrder: row.sort_order,
           startPage: row.start_page,
           endPage: row.end_page,
+          startMeasure: row.start_measure,
+          endMeasure: row.end_measure,
           navigationShortcutId: row.navigation_shortcut_id,
           pieceFileTocEntryId: row.piece_file_toc_entry_id,
           label: row.label,
@@ -847,6 +851,8 @@ export function createEventRepository(): EventRepository {
           sort_order: number;
           start_page: number | null;
           end_page: number | null;
+          start_measure: number | null;
+          end_measure: number | null;
           navigation_shortcut_id: string | null;
           piece_file_toc_entry_id: string | null;
           label: string | null;
@@ -865,6 +871,8 @@ export function createEventRepository(): EventRepository {
               sort_order: unit.sortOrder ?? unitIndex,
               start_page: unit.startPage ?? null,
               end_page: unit.endPage ?? null,
+              start_measure: unit.startMeasure ?? null,
+              end_measure: unit.endMeasure ?? null,
               navigation_shortcut_id: unit.navigationShortcutId ?? null,
               piece_file_toc_entry_id: unit.pieceFileTocEntryId ?? null,
               label: unit.label?.trim() || null,
@@ -906,6 +914,8 @@ export function createEventRepository(): EventRepository {
           sort_order: unit.sortOrder ?? index,
           start_page: unit.startPage ?? null,
           end_page: unit.endPage ?? null,
+          start_measure: unit.startMeasure ?? null,
+          end_measure: unit.endMeasure ?? null,
           navigation_shortcut_id: unit.navigationShortcutId ?? null,
           piece_file_toc_entry_id: unit.pieceFileTocEntryId ?? null,
           label: unit.label?.trim() || null,
@@ -938,7 +948,7 @@ export function createEventRepository(): EventRepository {
         const { data, error } = await supabase
           .from('program_items')
           .select(
-            'event_id, program_item_units (piece_file_id, start_page, end_page, navigation_shortcut_id, piece_file_toc_entry_id)',
+            'event_id, program_item_units (piece_file_id, start_page, end_page, start_measure, end_measure, navigation_shortcut_id, piece_file_toc_entry_id)',
           )
           .eq('organization_id', organizationId)
           .eq('piece_id', pieceId)
@@ -955,6 +965,8 @@ export function createEventRepository(): EventRepository {
               pieceFileId: unit.piece_file_id,
               startPage: unit.start_page,
               endPage: unit.end_page,
+              startMeasure: unit.start_measure,
+              endMeasure: unit.end_measure,
               navigationShortcutId: unit.navigation_shortcut_id,
               pieceFileTocEntryId: unit.piece_file_toc_entry_id,
             })),

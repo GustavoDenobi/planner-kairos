@@ -14,7 +14,7 @@ import {
 } from '@/domain/repertoire';
 import { isGroupWriterRole } from '@/domain/ensemble';
 import { useEnsemble, useRepertoire } from '@/ui/app/AppServicesContext';
-import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { LessonSourcesHelp } from '@/ui/features/repertoire/RepertoireHelp';
 import {
   IconCheck,
   IconChevronRight,
@@ -343,19 +343,7 @@ function LessonSourcesCard({
         <div className="space-y-1">
           <h3 className="flex items-center gap-1.5 font-semibold text-text">
             Lições desta obra
-            <FieldHelp label="De onde vêm as lições">
-              <p>As lições seguem a ordem das partituras da obra:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                <li>Partitura sem sumário: a partitura inteira é uma lição.</li>
-                <li>
-                  Partitura com sumário: cada entrada do sumário é uma lição. Use “Dividir em
-                  lições” para marcar no PDF onde cada lição começa.
-                </li>
-              </ul>
-              <p className="mt-1">
-                Para mudar a ordem ou o nome das partituras, use a aba Arquivos.
-              </p>
-            </FieldHelp>
+            <LessonSourcesHelp />
           </h3>
           <p className="text-sm text-muted">
             {loading

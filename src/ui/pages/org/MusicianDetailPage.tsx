@@ -19,6 +19,11 @@ import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import {
+  EnsembleRoleHelp,
+  MergeMusicianHelp,
+  SectionHelp,
+} from '@/ui/features/ensemble/EnsembleHelp';
 import { Modal } from '@kairos/ui/Modal';
 import { MusicianLinkCopy } from '@/ui/components/MusicianLinkCopy';
 import { Tabs } from '@kairos/ui/Tabs';
@@ -1004,13 +1009,10 @@ export function MusicianDetailPage() {
                   )}
                   {canEdit && musicianNames.length > 1 && (
                     <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
-                      <div>
-                        <h2 className="text-sm font-semibold text-text">Mesclar músico</h2>
-                        <p className="mt-1 text-sm text-muted">
-                          Unir este cadastro a outro da organização. As atribuições serão somadas e
-                          este registro será removido.
-                        </p>
-                      </div>
+                      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-text">
+                        Mesclar músico
+                        <MergeMusicianHelp />
+                      </h2>
                       <button
                         type="button"
                         onClick={openMergeModal}
@@ -1227,7 +1229,10 @@ export function MusicianDetailPage() {
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Naipe (opcional)</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Naipe (opcional)
+              <SectionHelp />
+            </span>
             <select
               value={assignmentForm.sectionId}
               onChange={(e) => {
@@ -1270,7 +1275,10 @@ export function MusicianDetailPage() {
             )}
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Papel</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Papel
+              <EnsembleRoleHelp />
+            </span>
             <select
               value={assignmentForm.ensembleRole}
               onChange={(e) =>

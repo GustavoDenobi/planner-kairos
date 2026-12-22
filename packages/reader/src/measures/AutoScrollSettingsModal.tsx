@@ -1,3 +1,4 @@
+import { LeadBeatsHelp } from '../ui';
 import { Modal } from '@kairos/ui/Modal';
 
 /** Quantos tempos antes do fim da linha a tela pode passar. */
@@ -26,10 +27,10 @@ export function AutoScrollSettingsModal({
     <Modal open={open} onClose={onClose} title="Rolagem automática">
       <div className="space-y-5">
         <section>
-          <h3 className="mb-1 text-sm font-medium text-text">Passar a linha antes do fim</h3>
-          <p className="mb-2 text-xs text-muted">
-            Quantos tempos antes de a linha acabar a próxima já aparece, para você ler adiante.
-          </p>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-text">
+            Passar a linha antes do fim
+            <LeadBeatsHelp />
+          </h3>
           <div
             className="inline-flex flex-wrap rounded-lg bg-border/60 p-0.5"
             role="radiogroup"

@@ -1,5 +1,9 @@
 import type { RecurrenceRule } from '@/domain/agenda';
 import { formatRecurrencePreview, maxRecurrenceEndDateInputValue } from '@/domain/agenda';
+import {
+  RecurrenceIntervalHelp,
+  RecurrenceMonthlyModeHelp,
+} from '@/ui/features/agenda/AgendaHelp';
 import { IntegerInput } from '@kairos/ui/IntegerInput';
 import { toDateInputValue } from '@/ui/features/agenda/agenda-date';
 
@@ -86,7 +90,10 @@ export function RecurrenceFormFields({
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-sm text-muted">Intervalo</span>
+        <span className="mb-1 flex items-center gap-1.5 text-sm text-muted">
+          Intervalo
+          <RecurrenceIntervalHelp frequency={rule.frequency} />
+        </span>
         <IntegerInput
           min={1}
           value={rule.interval}
@@ -135,7 +142,10 @@ export function RecurrenceFormFields({
       {rule.frequency === 'monthly' && (
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-sm text-muted">Modo mensal</span>
+            <span className="mb-1 flex items-center gap-1.5 text-sm text-muted">
+              Modo mensal
+              <RecurrenceMonthlyModeHelp />
+            </span>
             <select
               value={rule.mode}
               onChange={(event) => {

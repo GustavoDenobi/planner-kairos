@@ -327,7 +327,7 @@ describe('createPracticeTask', () => {
         kind: 'file',
         pieceId: 'piece-1',
         pieceFileId: 'file-1',
-        location: { kind: 'toc', tocEntryId: 'toc-1', label: '2º movimento', page: 3, x: null, y: 0.4 },
+        location: { kind: 'toc', tocEntryId: 'toc-1', label: '2º movimento', page: 3, measures: null, x: null, y: 0.4 },
       });
     }
   });

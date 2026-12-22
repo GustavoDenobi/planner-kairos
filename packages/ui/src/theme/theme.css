@@ -300,3 +300,81 @@ html[data-keyboard-open] [data-modal-overlay] {
     animation: none;
   }
 }
+
+/* Balão do "?" (FieldHelp). */
+.field-help-tooltip {
+  animation: app-sidebar-menu-in 0.16s ease-out;
+}
+
+/* Ajudas animadas (HelpDemo): mesma duração em tudo; `--help-at` atrasa cada passo. */
+.help-demo-in,
+.help-demo-out,
+.help-demo-move,
+.help-demo-pulse,
+.help-demo-flash {
+  animation-duration: 6s;
+  animation-delay: calc(var(--help-at, 0) * 0.55s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.help-demo-in {
+  animation-name: help-demo-in;
+}
+
+.help-demo-out {
+  opacity: 0;
+  animation-name: help-demo-out;
+}
+
+.help-demo-move {
+  animation-name: help-demo-move;
+}
+
+.help-demo-pulse {
+  animation-name: help-demo-pulse;
+}
+
+.help-demo-flash {
+  opacity: 0;
+  animation-name: help-demo-flash;
+}
+
+@keyframes help-demo-flash {
+  0% { opacity: 0; }
+  1%, 9% { opacity: 1; }
+  11%, 100% { opacity: 0; }
+}
+
+@keyframes help-demo-in {
+  0%, 8% { opacity: 0; }
+  15%, 62% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+
+@keyframes help-demo-out {
+  0%, 8% { opacity: 1; }
+  15%, 62% { opacity: 0; }
+  70%, 100% { opacity: 1; }
+}
+
+@keyframes help-demo-move {
+  0%, 8% { transform: translate(var(--help-x, 0), var(--help-y, 0)); }
+  22%, 62% { transform: translate(0, 0); }
+  76%, 100% { transform: translate(var(--help-x, 0), var(--help-y, 0)); }
+}
+
+@keyframes help-demo-pulse {
+  0%, 8% { opacity: 0.3; }
+  12%, 20% { opacity: 1; }
+  30%, 100% { opacity: 0.3; }
+}
+
+/* Sem movimento, o desenho fica no estado final. */
+@media (prefers-reduced-motion: reduce) {
+  .field-help-tooltip,
+  [class*='help-demo-'] {
+    animation: none;
+  }
+}

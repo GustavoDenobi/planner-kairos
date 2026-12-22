@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PracticeTaskDetail, PracticeTaskList } from '@/application/practice';
-import { practiceTaskReferenceStartPage, type PracticeTask } from '@/domain/practice';
+import {
+  practiceTaskMeasures,
+  practiceTaskReferenceStartPage,
+  type PracticeTask,
+} from '@/domain/practice';
 import { formatPracticeTaskSchedule } from '@/ui/features/practice/practice-labels';
 import {
-  pageLocationLabel,
+  taskLocationLabel,
   type ReaderTaskOption,
 } from '@/ui/features/practice/reader-task-groups';
 import { usePractice } from '@/ui/app/AppServicesContext';
@@ -21,15 +25,6 @@ type UseReaderPracticeTasksOptions = {
 };
 
 export type { ReaderTaskOption as ReaderPracticeTaskOption } from '@/ui/features/practice/reader-task-groups';
-
-function locationLabel(reference: PracticeTask['reference']): string {
-  if (reference.kind !== 'file' || reference.location.kind === 'whole_file') {
-    return 'Partitura inteira';
-  }
-  return reference.location.kind === 'toc'
-    ? reference.location.label
-    : pageLocationLabel(reference.location.page, reference.location.endPage);
-}
 
 function audienceLabel(task: PracticeTask): string {
   const names = [...task.groups.map((group) => group.name)];
@@ -117,7 +112,8 @@ export function useReaderPracticeTasks({
         scheduleLabel: formatPracticeTaskSchedule(item.task),
         role: 'student' as const,
         startPage: startPageOf(item.task),
-        locationLabel: locationLabel(item.task.reference),
+        excerpt: practiceTaskMeasures(item.task.reference),
+        locationLabel: taskLocationLabel(item.task.reference) ?? 'Partitura inteira',
         audienceLabel: '',
         studentStatus: item.progress.status,
       })),
@@ -130,7 +126,8 @@ export function useReaderPracticeTasks({
         scheduleLabel: formatPracticeTaskSchedule(item.task),
         role: 'manager' as const,
         startPage: startPageOf(item.task),
-        locationLabel: locationLabel(item.task.reference),
+        excerpt: practiceTaskMeasures(item.task.reference),
+        locationLabel: taskLocationLabel(item.task.reference) ?? 'Partitura inteira',
         audienceLabel: audienceLabel(item.task),
         students: item.counts.students,
         delivered: item.counts.submitted + item.counts.reviewed + item.counts.redoRequested,

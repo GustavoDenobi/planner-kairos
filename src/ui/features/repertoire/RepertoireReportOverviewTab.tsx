@@ -9,6 +9,7 @@ import {
   type RepertoireReport,
   type RepertoireReportMonth,
 } from '@/domain/repertoire';
+import { ExecutionHelp, ForgottenPiecesHelp } from '@/ui/features/repertoire/ReportHelp';
 import {
   categoryBackgroundColor,
   parseCategoryHue,
@@ -94,7 +95,10 @@ export function RepertoireReportOverviewTab({
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ReportCard title="Execuções por mês">
+        <ReportCard
+          title="Execuções por mês"
+          help={<ExecutionHelp label="Execuções" />}
+        >
           <MonthlyBars months={report.months} />
         </ReportCard>
 
@@ -148,6 +152,7 @@ export function RepertoireReportOverviewTab({
 
         <ReportCard
           title="Esquecidas"
+          help={<ForgottenPiecesHelp label="Esquecidas" months={forgottenThreshold} />}
           description={`Tocadas antes, mas não nos últimos ${forgottenThreshold} meses`}
           action={
             <div className="flex flex-wrap items-center justify-end gap-2">

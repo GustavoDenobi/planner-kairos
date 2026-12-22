@@ -6,6 +6,7 @@ import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
 import { StudyMetronomeCard } from '@kairos/tools/StudyMetronomeCard';
 import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
+import { StudyPianoCard } from '@kairos/tools/StudyPianoCard';
 import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';
 import { StudyTimerCard } from '@kairos/tools/StudyTimerCard';
 import { StudyTunerCard } from '@kairos/tools/StudyTunerCard';
@@ -57,6 +58,9 @@ export function StudyToolsPage() {
           microphoneBlocked={isMicrophoneClaimed}
         />
         <StudyMetronomeCard userId={userId} />
+        <div className="min-w-0 lg:col-span-2">
+          <StudyPianoCard userId={userId} />
+        </div>
         <div className="lg:col-span-2">
           <StudyTimerCard />
         </div>

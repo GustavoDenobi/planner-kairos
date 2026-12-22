@@ -74,7 +74,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
 
 ### 4.3 Estudo e pedagogia
 
-- **Ferramentas**: afinador (referência por parte ou instrumento), metrônomo, cronômetro e gravador de estudo.
+- **Ferramentas**: afinador (referência por parte ou instrumento), metrônomo, piano, cronômetro e gravador de estudo.
 - **Tarefas de estudo** (recém-entregue): professor ou regente pede uma gravação com prazo, apontando para a obra, o arquivo ou o trecho exato (página ou item do sumário). O aluno grava e envia pelo app, inclusive fora do prazo, com status de entrega.
 
 ### 4.4 Plataforma

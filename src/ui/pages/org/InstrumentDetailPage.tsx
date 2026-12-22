@@ -5,6 +5,7 @@ import type { PartWithDivisions } from '@/application/ports/part-repository';
 import { instrumentDisplayStatus, isOpenLoan } from '@/domain/instruments';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useOrg } from '@/ui/app/OrgProvider';
+import { LoanFlowHelp } from '@/ui/features/instruments/InstrumentHelp';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { BackButton } from '@kairos/ui/BackButton';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
@@ -135,7 +136,10 @@ export function InstrumentDetailPage() {
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-text">Empréstimo atual</h2>
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-text">
+                  Empréstimo atual
+                  <LoanFlowHelp />
+                </h2>
               </div>
               {openLoan ? (
                 <>

@@ -1,4 +1,6 @@
-import type { PracticeTaskStudentStatus } from '@/domain/practice';
+import type { PracticeTaskReference, PracticeTaskStudentStatus } from '@/domain/practice';
+import { formatMeasureRange } from '@/domain/repertoire';
+import type { MeasureExcerpt } from '@kairos/reader/measures/layout';
 import { matchesSearchText } from '@kairos/ui/normalize-search-text';
 
 /** Rótulo de tarefa marcada por página (sem item do sumário). */
@@ -7,6 +9,19 @@ export function pageLocationLabel(page: number, endPage: number | null = null): 
     return `Páginas ${page}–${endPage}`;
   }
   return `Página ${page}`;
+}
+
+/** "Corda Mi", "Corda Mi, c. 9–16", "c. 9–16" ou "Página 12"; null na partitura inteira. */
+export function taskLocationLabel(reference: PracticeTaskReference): string | null {
+  if (reference.kind !== 'file' || reference.location.kind === 'whole_file') {
+    return null;
+  }
+  const { location } = reference;
+  const measures = location.measures ? formatMeasureRange(location.measures) : null;
+  if (location.kind === 'toc') {
+    return measures ? `${location.label}, ${measures}` : location.label;
+  }
+  return measures ?? pageLocationLabel(location.page, location.endPage);
 }
 
 export type ReaderTaskOption = {
@@ -18,6 +33,8 @@ export type ReaderTaskOption = {
   role: 'student' | 'manager';
   /** Página em que o trecho começa (null = partitura inteira). */
   startPage: number | null;
+  /** Compassos do trecho, quando ele foi marcado assim. */
+  excerpt?: MeasureExcerpt | null;
   /** "Corda Mi", "Página 12" ou "Partitura inteira". */
   locationLabel: string;
   /** Para quem (só para quem gerencia). */

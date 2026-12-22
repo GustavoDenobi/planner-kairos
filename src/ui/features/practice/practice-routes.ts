@@ -1,5 +1,6 @@
 import type { PracticeTaskReference } from '@/domain/practice';
-import { practiceTaskReferenceStartPage } from '@/domain/practice';
+import { practiceTaskMeasures, practiceTaskReferenceStartPage } from '@/domain/practice';
+import type { MeasureExcerpt } from '@kairos/reader/measures/layout';
 import { piecePdfViewerPath } from '@/ui/features/repertoire/piece-file-routes';
 
 export type PracticeTaskPrefill = {
@@ -53,6 +54,18 @@ export function practiceTaskEditPath(orgSlug: string, taskId: string): string {
   return `/${orgSlug}/tarefas/${taskId}/editar`;
 }
 
+/** Compassos pedidos no link do leitor (?compassos=9-16&item=…). */
+export function readReaderExcerpt(params: URLSearchParams): MeasureExcerpt | null {
+  const match = /^(\d+)-(\d*)$/.exec(params.get('compassos') ?? '');
+  return match
+    ? {
+        tocEntryId: params.get('item'),
+        start: Number(match[1]),
+        end: match[2] ? Number(match[2]) : null,
+      }
+    : null;
+}
+
 /** Leitor aberto no trecho da tarefa. */
 export function practiceReaderPath(
   orgSlug: string,
@@ -63,6 +76,11 @@ export function practiceReaderPath(
   const page = practiceTaskReferenceStartPage(reference);
   if (page && page > 1) {
     params.set('pagina', String(page));
+  }
+  const measures = practiceTaskMeasures(reference);
+  if (measures) {
+    params.set('compassos', `${measures.start}-${measures.end ?? ''}`);
+    if (measures.tocEntryId) params.set('item', measures.tocEntryId);
   }
   return `${piecePdfViewerPath(orgSlug, reference.pieceId, reference.pieceFileId)}?${params.toString()}`;
 }

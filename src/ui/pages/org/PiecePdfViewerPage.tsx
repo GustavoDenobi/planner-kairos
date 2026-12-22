@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { readReaderExcerpt } from '@/ui/features/practice/practice-routes';
 import { useReaderPracticeTaskUi } from '@/ui/features/practice/useReaderPracticeTaskUi';
 import type * as pdfjs from 'pdfjs-dist';
 import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, PdfAnnotation, PieceFileWithLinks, UpdateAnnotationSetInput, AnnotationSet, CreatePieceFileTocEntryInput, PieceFileTocEntry, UpdatePieceFileTocEntryInput } from '@/domain/repertoire';
@@ -977,6 +978,7 @@ export function PiecePdfViewerPage() {
     pieceId: pieceId ?? null,
     pieceFileId: fileId ?? null,
     initialTaskId: searchParams.get('tarefa'),
+    initialExcerpt: readReaderExcerpt(searchParams),
     online,
     recordingContext,
   });
@@ -1043,6 +1045,8 @@ export function PiecePdfViewerPage() {
         fullscreenHeading={scoreHeading}
         url={downloadUrl ?? ''}
         initialPage={initialPage}
+        excerpt={practiceTaskUi.excerpt}
+        openAtExcerpt={practiceTaskUi.openAtExcerpt}
         initialTocEditorOpen={searchParams.get(PDF_VIEWER_TOC_EDITOR_PARAM) === 'editar'}
         controlsBarExtra={practiceTaskUi.controlsBarExtra}
         toolbarExtraActions={practiceTaskUi.toolbarExtraActions}

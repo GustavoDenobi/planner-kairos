@@ -1,4 +1,4 @@
-import { MAX_LINE_STEP } from '../ui';
+import { LineStepHelp, MAX_LINE_STEP } from '../ui';
 import { Modal } from '@kairos/ui/Modal';
 
 type Props = {
@@ -28,8 +28,10 @@ export function LineReadingSettingsModal({
     <Modal open={open} onClose={onClose} title="Leitura linha a linha">
       <div className="space-y-5">
         <section>
-          <h3 className="mb-1 text-sm font-medium text-text">Linhas por toque</h3>
-          <p className="mb-2 text-xs text-muted">Quantas linhas cada deslize (ou toque no pedal) passa.</p>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-text">
+            Linhas por toque
+            <LineStepHelp />
+          </h3>
           <div className="inline-flex rounded-lg bg-border/60 p-0.5" role="radiogroup">
             {steps.map((step) => (
               <button

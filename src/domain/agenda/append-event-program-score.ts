@@ -3,14 +3,22 @@ import type { ProgramItemDetail, ProgramItemInput, ProgramItemUnitInput } from '
 export function programUnitIdentityKey(
   unit: Pick<
     ProgramItemUnitInput,
-    'pieceFileId' | 'pieceFileTocEntryId' | 'navigationShortcutId' | 'startPage' | 'endPage'
+    | 'pieceFileId'
+    | 'pieceFileTocEntryId'
+    | 'navigationShortcutId'
+    | 'startPage'
+    | 'endPage'
+    | 'startMeasure'
+    | 'endMeasure'
   >,
 ): string {
   const toc = unit.pieceFileTocEntryId ?? '';
   const shortcut = unit.navigationShortcutId ?? '';
   const start = unit.startPage ?? '';
   const end = unit.endPage ?? '';
-  return `file:${unit.pieceFileId}|toc:${toc}|sc:${shortcut}|sp:${start}|ep:${end}`;
+  const measures =
+    unit.startMeasure == null ? '' : `|sm:${unit.startMeasure}|em:${unit.endMeasure ?? ''}`;
+  return `file:${unit.pieceFileId}|toc:${toc}|sc:${shortcut}|sp:${start}|ep:${end}${measures}`;
 }
 
 function programDetailToInput(program: ProgramItemDetail[]): ProgramItemInput[] {
@@ -23,6 +31,8 @@ function programDetailToInput(program: ProgramItemDetail[]): ProgramItemInput[] 
       sortOrder: unit.sortOrder,
       startPage: unit.startPage,
       endPage: unit.endPage,
+      startMeasure: unit.startMeasure,
+      endMeasure: unit.endMeasure,
       navigationShortcutId: unit.navigationShortcutId,
       pieceFileTocEntryId: unit.pieceFileTocEntryId,
       label: unit.label,

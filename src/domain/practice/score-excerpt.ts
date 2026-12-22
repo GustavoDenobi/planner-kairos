@@ -10,7 +10,7 @@ export function practiceTaskExcerpt(
     return {
       pieceFileId,
       tocEntryId: location.tocEntryId,
-      startPage: 'page' in location ? location.page : null,
+      startPage: location.page || null,
       endPage: null,
     };
   }

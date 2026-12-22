@@ -5,4 +5,10 @@ export {
   toMeasureLayout,
   type MeasureLayout,
 } from './measure-layout';
+export {
+  measureRangePages,
+  measureSections,
+  type MeasureExcerpt,
+  type MeasureSection,
+} from './excerpt';
 export { mergeMeasureLayouts, sameMeasureLayout } from './merge-measure-layout';

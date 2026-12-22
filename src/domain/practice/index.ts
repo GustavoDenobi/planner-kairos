@@ -74,6 +74,7 @@ export {
   latestPracticeSubmission,
   normalizePracticeTaskInput,
   practiceTaskReferenceFromColumns,
+  practiceTaskMeasures,
   practiceTaskReferenceStartPage,
   practiceTaskReferenceToColumns,
   resolvePracticeTaskStudentProgress,

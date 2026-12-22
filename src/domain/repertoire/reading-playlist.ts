@@ -1,3 +1,4 @@
+import { formatMeasureRange, measureRangeOf } from './measure-range';
 import type { PieceFilePartLink } from './piece-file';
 import type { EventKind, ProgramItemUnitDetail, ProgramItemUnitInput } from '@/domain/agenda';
 
@@ -40,6 +41,9 @@ export type ReadingPlaylistItem = {
   referenceKind: ReadingPlaylistItemReferenceKind | null;
   startPage: number | null;
   endPage: number | null;
+  /** Trecho por compassos (ver `MeasureRange`); cópias antigas não têm. */
+  startMeasure?: number | null;
+  endMeasure?: number | null;
   pieceFileTocEntryId: string | null;
   navigationShortcutId: string | null;
   createdAt: string;
@@ -68,6 +72,8 @@ export type CreateReadingPlaylistItemInput = {
   referenceKind?: ReadingPlaylistItemReferenceKind | null;
   startPage?: number | null;
   endPage?: number | null;
+  startMeasure?: number | null;
+  endMeasure?: number | null;
   pieceFileTocEntryId?: string | null;
   navigationShortcutId?: string | null;
 };
@@ -150,6 +156,7 @@ export function splitPlaylistItemNotes(notes: string | null | undefined): {
 export type PlaylistItemOpenPageSource = {
   referenceKind?: ReadingPlaylistItemReferenceKind | null;
   startPage?: number | null;
+  startMeasure?: number | null;
   pieceFileTocEntryId?: string | null;
   pieceFileTocEntryTargetPage?: number | null;
   navigationShortcutId?: string | null;
@@ -166,6 +173,18 @@ function positivePage(page: number | null | undefined): number | null {
   return page != null && Number.isInteger(page) && page > 0 ? page : null;
 }
 
+/** "Lightly Row, c. 9–16": o nome do trecho com os compassos; null na partitura inteira. */
+export function playlistItemLabel(item: {
+  label: string | null;
+  startMeasure?: number | null;
+  endMeasure?: number | null;
+}): string | null {
+  const range = measureRangeOf(item);
+  return (
+    [item.label?.trim(), range && formatMeasureRange(range)].filter(Boolean).join(', ') || null
+  );
+}
+
 export function resolvePlaylistItemOpenPage(
   item: PlaylistItemOpenPageSource,
   lookup?: PlaylistItemPageLookup,
@@ -177,6 +196,9 @@ export function resolvePlaylistItemOpenPage(
   if (item.referenceKind === 'toc') {
     if (!item.pieceFileTocEntryId) {
       return null;
+    }
+    if (item.startMeasure != null && positivePage(item.startPage) !== null) {
+      return positivePage(item.startPage);
     }
     return positivePage(lookup?.tocTargetPage ?? item.pieceFileTocEntryTargetPage);
   }
@@ -211,7 +233,7 @@ export function resolvePlaylistItemLastPage(
     return numPages;
   }
   const endPage =
-    item.referenceKind === 'page'
+    item.referenceKind === 'page' || (item.startMeasure != null && item.endPage != null)
       ? item.endPage
       : item.referenceKind === 'toc'
         ? item.pieceFileTocEntryEndPage
@@ -240,6 +262,8 @@ export function programUnitFromPlaylistItem(
     | 'label'
     | 'startPage'
     | 'endPage'
+    | 'startMeasure'
+    | 'endMeasure'
     | 'pieceFileTocEntryId'
     | 'navigationShortcutId'
   >,
@@ -254,6 +278,8 @@ export function programUnitFromPlaylistItem(
     pieceFileId,
     startPage,
     endPage,
+    startMeasure: item.startMeasure ?? null,
+    endMeasure: item.endMeasure ?? null,
     pieceFileTocEntryId: item.pieceFileTocEntryId ?? null,
     navigationShortcutId: item.navigationShortcutId ?? null,
     label: item.label?.trim() || null,
@@ -264,15 +290,19 @@ export function playlistReferenceFromProgramUnit(unit: ProgramItemUnitDetail): {
   referenceKind: ReadingPlaylistItemReferenceKind | null;
   startPage: number | null;
   endPage: number | null;
+  startMeasure: number | null;
+  endMeasure: number | null;
   pieceFileTocEntryId: string | null;
   navigationShortcutId: string | null;
   label: string | null;
 } {
+  const measures = { startMeasure: unit.startMeasure ?? null, endMeasure: unit.endMeasure ?? null };
   if (unit.pieceFileTocEntryId) {
     return {
       referenceKind: 'toc',
-      startPage: null,
-      endPage: null,
+      startPage: measures.startMeasure === null ? null : unit.startPage,
+      endPage: measures.startMeasure === null ? null : unit.endPage,
+      ...measures,
       pieceFileTocEntryId: unit.pieceFileTocEntryId,
       navigationShortcutId: null,
       label: unit.pieceFileTocEntryLabel?.trim() || unit.label?.trim() || null,
@@ -282,6 +312,8 @@ export function playlistReferenceFromProgramUnit(unit: ProgramItemUnitDetail): {
   if (unit.navigationShortcutId) {
     return {
       referenceKind: 'shortcut',
+      startMeasure: null,
+      endMeasure: null,
       startPage: null,
       endPage: null,
       pieceFileTocEntryId: null,
@@ -293,6 +325,7 @@ export function playlistReferenceFromProgramUnit(unit: ProgramItemUnitDetail): {
   if (unit.startPage != null || unit.endPage != null) {
     return {
       referenceKind: 'page',
+      ...measures,
       startPage: unit.startPage,
       endPage: unit.endPage,
       pieceFileTocEntryId: null,
@@ -303,6 +336,8 @@ export function playlistReferenceFromProgramUnit(unit: ProgramItemUnitDetail): {
 
   return {
     referenceKind: null,
+    startMeasure: null,
+    endMeasure: null,
     startPage: null,
     endPage: null,
     pieceFileTocEntryId: null,

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
 import {
-  pieceFileOrganizationDescription,
   pieceFileOrganizationLabel,
 } from '@/domain/repertoire';
 import type {
@@ -18,6 +17,10 @@ import { Modal } from '@kairos/ui/Modal';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { Tabs } from '@kairos/ui/Tabs';
 import { FieldHelp } from '@kairos/ui/FieldHelp';
+import {
+  FileOrganizationHelp,
+  GradualReleaseHelp,
+} from '@/ui/features/repertoire/RepertoireHelp';
 import { IconTrash } from '@kairos/ui/icons';
 import {
   PieceFileAccessOverrideForm,
@@ -379,16 +382,7 @@ export function PieceEditModal({
       <label className="block space-y-1">
         <span className="flex items-center gap-1.5 text-sm font-medium text-text">
           Organização dos arquivos
-          <FieldHelp label="Organização dos arquivos">
-            <ul className="space-y-1">
-              {(['single', 'distributed', 'sequential'] as const).map((mode) => (
-                <li key={mode}>
-                  <span className="font-medium">{pieceFileOrganizationLabel(mode)}:</span>{' '}
-                  {pieceFileOrganizationDescription(mode)}
-                </li>
-              ))}
-            </ul>
-          </FieldHelp>
+          <FileOrganizationHelp />
         </span>
         <select
           value={info.fileOrganization}
@@ -491,17 +485,7 @@ export function PieceEditModal({
       <fieldset className="space-y-2">
         <legend className="flex items-center gap-1.5 text-sm font-medium text-text">
           Liberação gradual de lições
-          <FieldHelp label="Liberação gradual de lições">
-            <p>As lições seguem a ordem das partituras da obra:</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              <li>
-                Partitura sem sumário: a partitura inteira é uma lição (como cada arquivo de uma
-                obra com lições sequenciais).
-              </li>
-              <li>Partitura com sumário: cada entrada do sumário é uma lição.</li>
-            </ul>
-            <p className="mt-1">Quem pode abrir cada lição é definido na aba Liberações da obra.</p>
-          </FieldHelp>
+          <GradualReleaseHelp />
         </legend>
         <label className="flex items-start gap-2 text-sm text-text">
           <input

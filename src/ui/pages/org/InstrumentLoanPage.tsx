@@ -6,6 +6,7 @@ import { canEditLoanPhotos, isLoanOverdue } from '@/domain/instruments';
 import { useEnsemble, useInstruments } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
+import { LoanFlowHelp } from '@/ui/features/instruments/InstrumentHelp';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { BackButton } from '@kairos/ui/BackButton';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
@@ -202,8 +203,9 @@ export function InstrumentLoanPage() {
 
             {isAdmin && (loan.status === 'pending_acceptance' || loan.status === 'active') && (
               <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
-                <h2 className="text-sm font-semibold text-text">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-text">
                   {loan.status === 'pending_acceptance' ? 'Aguardando aceite' : 'Em andamento'}
+                  <LoanFlowHelp />
                 </h2>
                 <p className="text-sm text-muted">
                   {loan.status === 'pending_acceptance'

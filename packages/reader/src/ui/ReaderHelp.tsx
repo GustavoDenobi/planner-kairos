@@ -114,7 +114,7 @@ const HELP_CLASS = "max-h-[calc(100dvh-3rem)] w-72 max-w-full space-y-3 overflow
 /** Ajuda dos modos de leitura: mostra, animado, como cada um funciona. */
 export function ReadingModesHelp({ modes }: { modes: readonly ReaderReadingMode[] }) {
   return (
-    <FieldHelp label="Modos de leitura">
+    <FieldHelp demo label="Modos de leitura">
       <div className={HELP_CLASS}>
         {modes.map((mode) => (
           <div key={mode} className="flex items-center gap-3">
@@ -137,7 +137,7 @@ export function ReadingModesHelp({ modes }: { modes: readonly ReaderReadingMode[
 /** Ajuda da "Rolagem automática": o metrônomo conta e a tela passa as linhas sozinha. */
 export function AutoScrollHelp() {
   return (
-    <FieldHelp label="Rolagem automática">
+    <FieldHelp demo label="Rolagem automática">
       <div className={HELP_CLASS}>
         <div className="flex items-center gap-3">
           <DemoScreen>
@@ -200,7 +200,7 @@ export function AutoScrollHelp() {
 /** Ajuda do "Detectar conteúdo": as margens somem e a música cresce. */
 export function DetectContentHelp() {
   return (
-    <FieldHelp label="Detectar conteúdo">
+    <FieldHelp demo label="Detectar conteúdo">
       <div className={`${HELP_CLASS} flex items-center gap-3`}>
         <DemoScreen>
           <g className="reading-demo-crop">

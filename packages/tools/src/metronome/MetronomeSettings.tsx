@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FieldHelp } from '@kairos/ui/FieldHelp';
+import { BeatsPerMeasureHelp, TapTempoHelp } from '../ToolsHelp';
 import { METRONOME_BEATS_OPTIONS } from './metronome-engine';
 import type { MetronomeController } from './useMetronome';
 
@@ -76,9 +76,7 @@ export function MetronomeSettings({ metronome }: { metronome: MetronomeControlle
       <section>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
           Descobrir o andamento
-          <FieldHelp label="Descobrir o andamento">
-            Toque no botão várias vezes, no ritmo da música, e o andamento se ajusta sozinho.
-          </FieldHelp>
+          <TapTempoHelp />
         </h3>
         <button
           type="button"
@@ -91,9 +89,7 @@ export function MetronomeSettings({ metronome }: { metronome: MetronomeControlle
       <section>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
           Tempos por compasso
-          <FieldHelp label="Tempos por compasso">
-            O primeiro tempo de cada compasso soa mais forte. Com 1, todos soam iguais.
-          </FieldHelp>
+          <BeatsPerMeasureHelp />
         </h3>
         <div
           className="grid grid-cols-8 rounded-lg bg-border/60 p-0.5"

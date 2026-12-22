@@ -16,6 +16,7 @@ import type {
   PieceFileTocEntry,
   PieceFileWithLinks,
 } from '@/domain/repertoire';
+import { formatMeasureRange, measureRangeOf } from '@/domain/repertoire';
 import type { AssociableAudience } from '@/application/agenda';
 import { useAgenda, useRepertoire } from '@/ui/app/AppServicesContext';
 import { Modal } from '@kairos/ui/Modal';
@@ -53,8 +54,11 @@ function unitSummary(
   shortcutsById: Map<string, PdfNavigationShortcut>,
 ): string {
   const fileTitle = filesById.get(unit.pieceFileId)?.title ?? 'Partitura';
+  const range = measureRangeOf(unit);
+  const measures = range ? `, ${formatMeasureRange(range)}` : '';
   if (unit.pieceFileTocEntryId) {
-    return unit.label?.trim() || tocById.get(unit.pieceFileTocEntryId)?.label || fileTitle;
+    const lesson = unit.label?.trim() || tocById.get(unit.pieceFileTocEntryId)?.label || fileTitle;
+    return `${lesson}${measures}`;
   }
   const title = unit.label?.trim() || fileTitle;
   if (unit.navigationShortcutId) {
@@ -66,7 +70,7 @@ function unitSummary(
       unit.startPage != null && unit.endPage != null && unit.startPage !== unit.endPage
         ? `p. ${unit.startPage}–${unit.endPage}`
         : `p. ${unit.startPage ?? unit.endPage}`;
-    return `${title} (${pages})`;
+    return `${title}${measures} (${pages})`;
   }
   return `${title} (completo)`;
 }
@@ -591,6 +595,7 @@ export function AddPieceToEventsModal({
       </Modal>
 
       <EventProgramUnitsEditor
+        organizationId={organizationId}
         open={open && unitsEditorOpen}
         onClose={() => setUnitsEditorOpen(false)}
         pieceTitle={piece.title}

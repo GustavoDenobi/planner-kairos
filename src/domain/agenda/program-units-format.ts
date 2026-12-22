@@ -1,4 +1,18 @@
+import { formatMeasureRange, measureRangeOf } from '@/domain/repertoire/measure-range';
 import type { ProgramItemUnitDetail } from './program-item';
+
+/** "Lightly Row, c. 9–16": os compassos entram junto do nome. */
+function withMeasures(name: string, unit: ProgramItemUnitDetail): string {
+  const range = measureRangeOf(unit);
+  return range ? `${name}, ${formatMeasureRange(range)}` : name;
+}
+
+/** Páginas do item do sumário, ou só as dos compassos escolhidos nele. */
+function tocPages(unit: ProgramItemUnitDetail): string | null {
+  return unit.startMeasure != null
+    ? formatPageRange(unit.startPage, unit.endPage)
+    : formatPageRange(unit.pieceFileTocEntryTargetPage, unit.pieceFileTocEntryEndPage);
+}
 
 function formatPageRange(startPage: number | null, endPage: number | null): string | null {
   if (startPage == null && endPage == null) {
@@ -12,10 +26,10 @@ function formatPageRange(startPage: number | null, endPage: number | null): stri
 }
 
 export function formatProgramUnitDetail(unit: ProgramItemUnitDetail): string {
-  const title =
-    unit.label?.trim()
-    || unit.pieceFileTocEntryLabel?.trim()
-    || unit.pieceFileTitle;
+  const title = withMeasures(
+    unit.label?.trim() || unit.pieceFileTocEntryLabel?.trim() || unit.pieceFileTitle,
+    unit,
+  );
 
   if (unit.pieceFileTocEntryId && unit.pieceFileTocEntryLabel) {
     return title;
@@ -42,7 +56,7 @@ function formatProgramUnitSummaryPart(unit: ProgramItemUnitDetail): string {
   if (!unit.pieceFileTocEntryId || !unit.pieceFileTocEntryLabel) {
     return detail;
   }
-  const pages = formatPageRange(unit.pieceFileTocEntryTargetPage, unit.pieceFileTocEntryEndPage);
+  const pages = tocPages(unit);
   return pages ? `${detail} (${pages})` : detail;
 }
 
@@ -52,11 +66,9 @@ export function formatProgramUnitSegment(unit: ProgramItemUnitDetail): string | 
     if (!name) {
       return null;
     }
-    const pages = formatPageRange(
-      unit.pieceFileTocEntryTargetPage,
-      unit.pieceFileTocEntryEndPage,
-    );
-    return pages ? `${name} (${pages})` : name;
+    const pages = tocPages(unit);
+    const full = withMeasures(name, unit);
+    return pages ? `${full} (${pages})` : full;
   }
 
   if (unit.navigationShortcutId && unit.navigationShortcutLabel?.trim()) {
@@ -64,7 +76,9 @@ export function formatProgramUnitSegment(unit: ProgramItemUnitDetail): string | 
   }
 
   const pages = formatPageRange(unit.startPage, unit.endPage);
-  const custom = unit.label?.trim() || null;
+  const range = measureRangeOf(unit);
+  const label = unit.label?.trim() || null;
+  const custom = label ? withMeasures(label, unit) : range && formatMeasureRange(range);
   if (custom && pages) {
     return `${custom} (${pages})`;
   }

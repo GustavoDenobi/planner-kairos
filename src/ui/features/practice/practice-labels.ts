@@ -34,6 +34,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_due_at: 'Informe até quando a tarefa deve ser entregue.',
   audience_required: 'Escolha pelo menos um aluno ou grupo.',
   audience_not_allowed: 'Você só pode passar tarefas para os grupos em que dá aula ou rege.',
+  invalid_measures: 'Confira os compassos do trecho.',
   invalid_reference: 'A partitura escolhida não está mais disponível.',
   score_required: 'Escolha a partitura da obra, ou remova a obra da tarefa.',
   audience_without_score_access:

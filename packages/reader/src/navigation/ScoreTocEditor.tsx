@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { ScoreTocEntry, ScoreTocEntryInput } from '../format';
+import { TocHelp, TocPositionHelp, TocSuggestHelp } from '../ui/MeasureHelp';
 
-import { FieldHelp } from '@kairos/ui/FieldHelp';
 import { IconCheck, IconCrosshair, IconLock, IconSparkles } from '@kairos/ui/icons';
 import { IntegerInput } from '@kairos/ui/IntegerInput';
 import { Modal } from '@kairos/ui/Modal';
@@ -311,9 +311,12 @@ export function ScoreTocEditor({
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium text-text" htmlFor="toc-target-page">
-          Página inicial
-        </label>
+        <div className="mb-1 flex items-center gap-1.5">
+          <label className="text-sm font-medium text-text" htmlFor="toc-target-page">
+            Página inicial
+          </label>
+          <TocPositionHelp />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <IntegerInput
             id="toc-target-page"
@@ -523,12 +526,7 @@ export function ScoreTocEditor({
             <IconSparkles className="h-4 w-4" />
             Sugerir lições com IA
           </button>
-          <FieldHelp label="Sugerir lições com IA">
-            <p>
-              A IA lê o PDF e sugere onde cada lição começa, ignorando capa, prefácio e índice.
-            </p>
-            <p className="mt-1">Nada é salvo antes de você revisar e confirmar.</p>
-          </FieldHelp>
+          <TocSuggestHelp />
         </div>
       )}
       {entries.length === 0 ? (
@@ -593,13 +591,16 @@ export function ScoreTocEditor({
       }
       headerActions={
         mode === 'list' ? (
-          <button
-            type="button"
-            onClick={startAdd}
-            className="rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
-          >
-            Adicionar
-          </button>
+          <>
+            <TocHelp />
+            <button
+              type="button"
+              onClick={startAdd}
+              className="rounded-lg border border-border px-2 py-1 text-sm font-medium text-text hover:bg-bg"
+            >
+              Adicionar
+            </button>
+          </>
         ) : undefined
       }
     >

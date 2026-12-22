@@ -8,6 +8,9 @@ export type ProgramItemUnit = {
   sortOrder: number;
   startPage: number | null;
   endPage: number | null;
+  /** Trecho por compassos (ver `MeasureRange`); cópias antigas não têm. */
+  startMeasure?: number | null;
+  endMeasure?: number | null;
   navigationShortcutId: string | null;
   pieceFileTocEntryId: string | null;
   label: string | null;
@@ -18,6 +21,8 @@ export type ProgramItemUnitInput = {
   sortOrder?: number;
   startPage?: number | null;
   endPage?: number | null;
+  startMeasure?: number | null;
+  endMeasure?: number | null;
   navigationShortcutId?: string | null;
   pieceFileTocEntryId?: string | null;
   label?: string | null;
@@ -80,11 +85,16 @@ export type ProgramItemValidationContext = {
 export function resolveProgramUnitStartPage(unit: Pick<
   ProgramItemUnitDetail,
   | 'startPage'
+  | 'startMeasure'
   | 'navigationShortcutId'
   | 'navigationShortcutTargetPage'
   | 'pieceFileTocEntryId'
   | 'pieceFileTocEntryTargetPage'
 >): number | null {
+  // Com compassos, a página gravada é a do primeiro deles.
+  if (unit.startMeasure != null && unit.startPage != null) {
+    return unit.startPage;
+  }
   if (unit.pieceFileTocEntryId && unit.pieceFileTocEntryTargetPage != null) {
     return unit.pieceFileTocEntryTargetPage;
   }

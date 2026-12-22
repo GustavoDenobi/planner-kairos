@@ -20,6 +20,7 @@ import {
   resolvePlaylistItemLastPage,
   resolvePlaylistItemOpenPage,
 } from '@/domain/repertoire';
+import { measureRangeOf, playlistItemLabel } from '@/domain/repertoire';
 
 import { compareViews } from '@/application/offline/view-changes';
 
@@ -497,6 +498,11 @@ export function ReadingPlaylistReaderPage() {
     !itemFailure &&
     !skipUnavailable &&
     Boolean(currentItem && (downloadUrl || cachedCurrentItem?.pdfDocument));
+
+  const itemMeasures = currentItem ? measureRangeOf(currentItem) : null;
+  const itemExcerpt = itemMeasures
+    ? { tocEntryId: currentItem?.pieceFileTocEntryId ?? null, ...itemMeasures }
+    : null;
 
   // A página de abertura não muda depois: a conexão que volta ou a lista que muda levariam
   // o leitor de volta ao começo.
@@ -2611,7 +2617,7 @@ export function ReadingPlaylistReaderPage() {
 
     fileTitle: currentItem.fileTitle,
 
-    segment: currentItem.label,
+    segment: playlistItemLabel(currentItem),
 
     observation,
 
@@ -2793,6 +2799,10 @@ export function ReadingPlaylistReaderPage() {
         playlist={playlistContext}
 
         initialPage={openPageRef.current.page}
+        excerpt={practiceTaskUi.excerpt ?? itemExcerpt}
+        openAtExcerpt={
+          practiceTaskUi.excerpt ? practiceTaskUi.openAtExcerpt : navState.initialPage === undefined
+        }
 
         entryDirection={navState.direction}
 

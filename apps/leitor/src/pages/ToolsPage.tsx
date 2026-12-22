@@ -1,6 +1,7 @@
 import type { TransposePartOption } from '@kairos/tools/TunerSettings';
 import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
 import { StudyMetronomeCard } from '@kairos/tools/StudyMetronomeCard';
+import { StudyPianoCard } from '@kairos/tools/StudyPianoCard';
 import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';
 import { StudyTimerCard } from '@kairos/tools/StudyTimerCard';
 import { StudyTunerCard } from '@kairos/tools/StudyTunerCard';
@@ -27,6 +28,9 @@ export function ToolsPage() {
           microphoneBlocked={isMicrophoneClaimed}
         />
         <StudyMetronomeCard userId={LOCAL_USER_ID} />
+        <div className="min-w-0 lg:col-span-2">
+          <StudyPianoCard userId={LOCAL_USER_ID} />
+        </div>
         <div className="lg:col-span-2">
           <StudyTimerCard />
         </div>

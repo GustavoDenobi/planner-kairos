@@ -247,13 +247,19 @@ function mapProgramItem(item: ProgramItemDetail) {
     situacao: PROGRAM_STATUS_LABEL[item.status] ?? item.status,
     observacoes: item.notes,
     trechos: item.units.map((unit) => {
-      const start = unit.pieceFileTocEntryTargetPage ?? unit.startPage ?? unit.navigationShortcutTargetPage;
-      const end = unit.pieceFileTocEntryEndPage ?? unit.endPage;
+      const byMeasure = unit.startMeasure != null;
+      const start = byMeasure
+        ? unit.startPage
+        : unit.pieceFileTocEntryTargetPage ?? unit.startPage ?? unit.navigationShortcutTargetPage;
+      const end = byMeasure ? unit.endPage : unit.pieceFileTocEntryEndPage ?? unit.endPage;
       return {
         arquivo: unit.pieceFileTitle,
         rotulo: unit.label ?? unit.pieceFileTocEntryLabel ?? unit.navigationShortcutLabel,
         paginaInicial: start ?? null,
         paginaFinal: end ?? null,
+        ...(byMeasure
+          ? { compassoInicial: unit.startMeasure, compassoFinal: unit.endMeasure ?? null }
+          : {}),
       };
     }),
   };

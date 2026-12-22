@@ -17,6 +17,7 @@ import {
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
+import { SetlistFromProgramHelp } from '@/ui/features/repertoire/SetlistHelp';
 import { Modal } from '@kairos/ui/Modal';
 import { IconPencil, IconPlus, IconScoreSheet, IconTrash } from '@kairos/ui/icons';
 import { formatEventDateShort } from '@/ui/features/agenda/agenda-date';
@@ -40,6 +41,8 @@ type PrepareRow = {
   referenceKind: ReadingPlaylistItemReferenceKind | null;
   startPage: number | null;
   endPage: number | null;
+  startMeasure: number | null;
+  endMeasure: number | null;
   pieceFileTocEntryId: string | null;
   navigationShortcutId: string | null;
   /** Partituras possíveis quando a programação não fixou um arquivo. */
@@ -71,6 +74,8 @@ const NO_REFERENCE = {
   referenceKind: null,
   startPage: null,
   endPage: null,
+  startMeasure: null,
+  endMeasure: null,
   pieceFileTocEntryId: null,
   navigationShortcutId: null,
 } as const;
@@ -204,6 +209,8 @@ export function EventPreparePlaylistModal({
               referenceKind: reference.referenceKind,
               startPage: reference.startPage,
               endPage: reference.endPage,
+              startMeasure: reference.startMeasure,
+              endMeasure: reference.endMeasure,
               pieceFileTocEntryId: reference.pieceFileTocEntryId,
               navigationShortcutId: reference.navigationShortcutId,
               candidates: [],
@@ -314,6 +321,8 @@ export function EventPreparePlaylistModal({
         referenceKind: row.referenceKind,
         startPage: row.startPage,
         endPage: row.endPage,
+        startMeasure: row.startMeasure,
+        endMeasure: row.endMeasure,
         pieceFileTocEntryId: row.pieceFileTocEntryId,
         navigationShortcutId: row.navigationShortcutId,
       }));
@@ -411,8 +420,9 @@ export function EventPreparePlaylistModal({
               </label>
 
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
                   Partituras ({includedCount} de {rows.length})
+                  <SetlistFromProgramHelp />
                 </p>
                 {rows.length === 0 ? (
                   <p className="rounded-lg bg-bg px-3 py-2 text-sm text-muted">

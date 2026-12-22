@@ -82,6 +82,8 @@ function programItemToInput(item: ProgramItemDetail): ProgramItemInput {
         sortOrder: index,
         startPage: unit.startPage,
         endPage: unit.endPage,
+        startMeasure: unit.startMeasure,
+        endMeasure: unit.endMeasure,
         navigationShortcutId: unit.navigationShortcutId,
         pieceFileTocEntryId: unit.pieceFileTocEntryId,
         label: unit.label,

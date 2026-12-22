@@ -18,6 +18,7 @@ import {
   fromDatetimeLocalValue,
   toDatetimeLocalValue,
 } from '@/ui/features/agenda/agenda-date';
+import { PracticeCadenceHelp } from '@/ui/features/practice/PracticeHelp';
 import { PracticeReferenceField } from '@/ui/features/practice/PracticeReferenceField';
 import { ExcerptAccessNotice } from '@/ui/features/repertoire/ExcerptAccessNotice';
 import { useExcerptAccessCheck } from '@/ui/features/repertoire/useExcerptAccessCheck';
@@ -62,7 +63,12 @@ function referenceToInput(reference: PracticeTaskReference): PracticeTaskReferen
     return {
       ...reference,
       location: location.tocEntryId
-        ? { kind: 'toc', tocEntryId: location.tocEntryId }
+        ? {
+            kind: 'toc',
+            tocEntryId: location.tocEntryId,
+            measures: location.measures,
+            page: location.page,
+          }
         : { kind: 'point', page: location.page, endPage: null, x: location.x, y: location.y },
     };
   }
@@ -429,7 +435,10 @@ export function PracticeTaskForm({
       </section>
 
       <section className="space-y-2">
-        <h2 className={sectionTitleClass}>Entrega</h2>
+        <h2 className={`${sectionTitleClass} flex items-center gap-1.5`}>
+          Entrega
+          <PracticeCadenceHelp />
+        </h2>
         <div
           role="radiogroup"
           aria-label="Frequência da entrega"
@@ -513,9 +522,6 @@ export function PracticeTaskForm({
               })}
             </div>
           </div>
-          <p className="text-xs text-muted">
-            O aluno deverá enviar uma gravação em cada dia selecionado.
-          </p>
         </section>
       ) : (
         <section className="space-y-2">

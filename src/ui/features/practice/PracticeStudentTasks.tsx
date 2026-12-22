@@ -1,4 +1,4 @@
-import { pageLocationLabel } from '@/ui/features/practice/reader-task-groups';
+import { taskLocationLabel } from '@/ui/features/practice/reader-task-groups';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -8,7 +8,6 @@ import {
   type PracticeStudentsOverview,
   type PracticeStudentTaskItem,
 } from '@/application/practice';
-import type { PracticeTask } from '@/domain/practice';
 import { useAgenda, usePractice } from '@/ui/app/AppServicesContext';
 import { Modal } from '@kairos/ui/Modal';
 import { IconChevronDown, IconPlus } from '@kairos/ui/icons';
@@ -30,16 +29,6 @@ const inCardLinkClass =
   'inline-flex items-center rounded-lg border border-border bg-bg px-3 py-1.5 text-sm font-medium text-text hover:border-primary/40';
 const newTaskButtonClass =
   'inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:opacity-50';
-
-function referenceLabel(task: PracticeTask): string | null {
-  const reference = task.reference;
-  if (reference.kind !== 'file' || reference.location.kind === 'whole_file') {
-    return null;
-  }
-  return reference.location.kind === 'toc'
-    ? reference.location.label
-    : pageLocationLabel(reference.location.page, reference.location.endPage);
-}
 
 // ---------------------------------------------------------------------------
 // Dados
@@ -90,7 +79,7 @@ type StudentTaskRowProps = {
 function StudentTaskRow({ orgSlug, organizationId, userId, item, onChanged }: StudentTaskRowProps) {
   const { task, progress, submissions } = item;
   const [expanded, setExpanded] = useState(progress.status === 'submitted');
-  const location = referenceLabel(task);
+  const location = taskLocationLabel(task.reference);
 
   return (
     <li className="rounded-lg border border-border bg-bg">

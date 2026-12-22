@@ -18,6 +18,7 @@ import {
   useAutoSavedMeasureLayout,
   useMeasureLayout,
   useMeasureReading,
+  type MeasureExcerpt,
   type MeasureLayout,
   type SaveMeasureLayout,
 } from "@kairos/reader/measures";
@@ -98,6 +99,7 @@ import { useReaderPreferenceAdapters } from "@/ui/features/repertoire/useReaderP
 import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransposition";
 import { useStudyRecordingSession } from "@kairos/tools/recording-session-context";
 import { ConfirmModal } from "@kairos/ui/ConfirmModal";
+import { AnnotationLayersHelp } from "@/ui/features/repertoire/RepertoireHelp";
 import { ReaderCloseContext } from "@kairos/ui/reader-close-context";
 
 const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
@@ -167,6 +169,10 @@ type PdfViewerProps = {
   onTocEntryReorder?: (orderedIds: string[]) => Promise<void>;
   /** Compassos da partitura (processados e ajustados), compartilhados com quem a acessa. */
   measureLayout?: MeasureLayout;
+  /** Compassos do trecho da tarefa ou do setlist: ficam marcados, e a partitura abre neles. */
+  excerpt?: MeasureExcerpt | null;
+  /** Não: só marca o trecho, sem ir até ele. */
+  openAtExcerpt?: boolean;
   /** Sem isto, o usuário lê com os compassos mas não os processa nem ajusta. */
   onMeasureLayoutChange?: SaveMeasureLayout;
   /** Sugestão de lições por IA no editor de sumário. */
@@ -252,6 +258,8 @@ export function PdfViewer({
   onManageDirectedSet,
   playlist,
   initialPage = 1,
+  excerpt = null,
+  openAtExcerpt = true,
   initialTocEditorOpen = false,
   entryDirection,
   preloadedPdf = null,
@@ -432,6 +440,8 @@ export function PdfViewer({
     leadBeats,
     onLeadBeatsChange: changeLeadBeats,
     lockedPages,
+    excerpt,
+    openAtExcerpt,
     onError: setMeasureError,
   });
   // Tirar um item afeta mais do que os compassos: pergunta antes.
@@ -561,6 +571,7 @@ export function PdfViewer({
 
   const layerMenu = (
     <AnnotationLayerVisibilityDropdown
+      help={<AnnotationLayersHelp />}
       options={layers.layerMenuOptions}
       preserveOptionOrder={directedSetOptionsPreserveOrder}
       onToggle={layers.toggleLayerVisibility}

@@ -22,6 +22,8 @@ import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { InviteLinkCopy } from '@/ui/components/InviteLinkCopy';
 import { usePublicUrl } from '@/ui/utils/public-url';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
+import { EnsembleRoleHelp, SectionHelp } from '@/ui/features/ensemble/EnsembleHelp';
+import { FileAccessHelp } from '@/ui/features/repertoire/RepertoireHelp';
 import { Modal } from '@kairos/ui/Modal';
 import { SortableDragHandle, SortableList } from '@kairos/ui/SortableList';
 import { Tabs } from '@kairos/ui/Tabs';
@@ -1112,8 +1114,9 @@ export function GroupDetailPage() {
                     )}
                   </div>
                   <div className="mt-6 flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
-                    <h2 className="text-base font-semibold text-text">
+                    <h2 className="flex items-center gap-1.5 text-base font-semibold text-text">
                       Acesso a arquivos de repertório
+                      <FileAccessHelp label="Acesso a arquivos de repertório" />
                     </h2>
                     <GroupFileAccessSettingsForm
                       fileAccessScope={form.fileAccessScope}
@@ -1517,10 +1520,10 @@ export function GroupDetailPage() {
           </label>
           {orgParts.length > 0 && (
             <fieldset className="flex flex-col gap-2 text-sm">
-              <legend className="font-medium text-text">Partes do naipe</legend>
-              <p className="text-muted">
-                Selecione as partes que pertencem a este naipe. Usado para validar atribuições de músicos.
-              </p>
+              <legend className="flex items-center gap-1.5 font-medium text-text">
+                Partes do naipe
+                <SectionHelp label="Partes do naipe" />
+              </legend>
               {shouldShowPartFilter(orgParts.length) && (
                 <div className="flex items-center gap-2">
                   <PartFilterInput value={sectionPartQuery} onChange={setSectionPartQuery} />
@@ -1593,7 +1596,10 @@ export function GroupDetailPage() {
             </p>
           )}
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Naipe (opcional)</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Naipe (opcional)
+              <SectionHelp />
+            </span>
             <select
               value={assignmentForm.sectionId}
               onChange={(e) => {
@@ -1634,7 +1640,10 @@ export function GroupDetailPage() {
             )}
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Papel</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Papel
+              <EnsembleRoleHelp />
+            </span>
             <select
               value={assignmentForm.ensembleRole}
               onChange={(e) =>
@@ -1718,7 +1727,10 @@ export function GroupDetailPage() {
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Naipe (opcional)</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Naipe (opcional)
+              <SectionHelp />
+            </span>
             <select
               value={addMusicianForm.sectionId}
               onChange={(e) => {
@@ -1756,7 +1768,10 @@ export function GroupDetailPage() {
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-text">Papel</span>
+            <span className="flex items-center gap-1.5 font-medium text-text">
+              Papel
+              <EnsembleRoleHelp />
+            </span>
             <select
               value={addMusicianForm.ensembleRole}
               onChange={(e) =>

@@ -170,6 +170,7 @@ export type {
 } from './reading-playlist';
 export {
   normalizeSourceEventAudience,
+  playlistItemLabel,
   playlistItemObservation,
   playlistReferenceFromProgramUnit,
   programUnitFromPlaylistItem,
@@ -346,3 +347,4 @@ export {
   lockedExcerptLessons,
   musiciansBlockedFromExcerpts,
 } from './excerpt-lessons';
+export * from './measure-range';

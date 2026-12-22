@@ -919,14 +919,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "created_at": string,"id": string,"image_storage_key": string | null,"mcp_available": boolean,"mcp_available_at": string | null,"mcp_available_by": string | null,"mcp_disconnected_at": string | null,"mcp_enabled": boolean,"mcp_enabled_at": string | null,"mcp_enabled_by": string | null,"mcp_notice_version": string | null,"mcp_tool_settings": Json,"mcp_write_enabled": boolean,"mcp_write_enabled_at": string | null,"mcp_write_enabled_by": string | null,"name": string,"plan_id": string,"requires_rules_acceptance": boolean,"rules_markdown": string | null,"rules_title": string | null,"rules_version": number,"slug": string,"time_zone": string,"updated_at": string
+                    "created_at": string,"id": string,"image_storage_key": string | null,"mcp_available": boolean,"mcp_available_at": string | null,"mcp_available_by": string | null,"mcp_disconnected_at": string | null,"mcp_enabled": boolean,"mcp_enabled_at": string | null,"mcp_enabled_by": string | null,"mcp_notice_version": string | null,"mcp_tool_settings": NonNullable<Json>,"mcp_write_enabled": boolean,"mcp_write_enabled_at": string | null,"mcp_write_enabled_by": string | null,"name": string,"plan_id": string,"requires_rules_acceptance": boolean,"rules_markdown": string | null,"rules_title": string | null,"rules_version": number,"slug": string,"time_zone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"image_storage_key"?: string | null,"mcp_available"?: boolean,"mcp_available_at"?: string | null,"mcp_available_by"?: string | null,"mcp_disconnected_at"?: string | null,"mcp_enabled"?: boolean,"mcp_enabled_at"?: string | null,"mcp_enabled_by"?: string | null,"mcp_notice_version"?: string | null,"mcp_tool_settings"?: Json,"mcp_write_enabled"?: boolean,"mcp_write_enabled_at"?: string | null,"mcp_write_enabled_by"?: string | null,"name": string,"plan_id": string,"requires_rules_acceptance"?: boolean,"rules_markdown"?: string | null,"rules_title"?: string | null,"rules_version"?: number,"slug": string,"time_zone"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"image_storage_key"?: string | null,"mcp_available"?: boolean,"mcp_available_at"?: string | null,"mcp_available_by"?: string | null,"mcp_disconnected_at"?: string | null,"mcp_enabled"?: boolean,"mcp_enabled_at"?: string | null,"mcp_enabled_by"?: string | null,"mcp_notice_version"?: string | null,"mcp_tool_settings"?: NonNullable<Json>,"mcp_write_enabled"?: boolean,"mcp_write_enabled_at"?: string | null,"mcp_write_enabled_by"?: string | null,"name": string,"plan_id": string,"requires_rules_acceptance"?: boolean,"rules_markdown"?: string | null,"rules_title"?: string | null,"rules_version"?: number,"slug": string,"time_zone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"image_storage_key"?: string | null,"mcp_available"?: boolean,"mcp_available_at"?: string | null,"mcp_available_by"?: string | null,"mcp_disconnected_at"?: string | null,"mcp_enabled"?: boolean,"mcp_enabled_at"?: string | null,"mcp_enabled_by"?: string | null,"mcp_notice_version"?: string | null,"mcp_tool_settings"?: Json,"mcp_write_enabled"?: boolean,"mcp_write_enabled_at"?: string | null,"mcp_write_enabled_by"?: string | null,"name"?: string,"plan_id"?: string,"requires_rules_acceptance"?: boolean,"rules_markdown"?: string | null,"rules_title"?: string | null,"rules_version"?: number,"slug"?: string,"time_zone"?: string,"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"image_storage_key"?: string | null,"mcp_available"?: boolean,"mcp_available_at"?: string | null,"mcp_available_by"?: string | null,"mcp_disconnected_at"?: string | null,"mcp_enabled"?: boolean,"mcp_enabled_at"?: string | null,"mcp_enabled_by"?: string | null,"mcp_notice_version"?: string | null,"mcp_tool_settings"?: NonNullable<Json>,"mcp_write_enabled"?: boolean,"mcp_write_enabled_at"?: string | null,"mcp_write_enabled_by"?: string | null,"name"?: string,"plan_id"?: string,"requires_rules_acceptance"?: boolean,"rules_markdown"?: string | null,"rules_title"?: string | null,"rules_version"?: number,"slug"?: string,"time_zone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -938,6 +938,12 @@ isOneToOne: false
     },{
       foreignKeyName: "organizations_mcp_enabled_by_fkey"
       columns: ["mcp_enabled_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organizations_mcp_write_enabled_by_fkey"
+      columns: ["mcp_write_enabled_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -1079,6 +1085,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"piece_file_measure_layouts": {
+                  Row: {
+                    "created_at": string,"layout": NonNullable<Json>,"organization_id": string,"piece_file_id": string,"revision": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"layout": NonNullable<Json>,"organization_id": string,"piece_file_id": string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"layout"?: NonNullable<Json>,"organization_id"?: string,"piece_file_id"?: string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "piece_file_measure_layouts_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "piece_file_measure_layouts_piece_file_id_fkey"
+      columns: ["piece_file_id"]
+isOneToOne: true
+      referencedRelation: "piece_files"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"piece_file_navigation_shortcuts": {
                   Row: {
                     "anchor_page_number": number | null,"anchor_x": number | null,"anchor_y": number | null,"author_user_id": string,"color": string,"created_at": string,"id": string,"label": string,"organization_id": string,"piece_file_id": string,"sort_order": number,"target_page_number": number,"target_x": number | null,"target_y": number | null,"updated_at": string
@@ -1145,32 +1177,6 @@ isOneToOne: false
       foreignKeyName: "piece_file_part_links_piece_file_id_fkey"
       columns: ["piece_file_id"]
 isOneToOne: false
-      referencedRelation: "piece_files"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"piece_file_measure_layouts": {
-                  Row: {
-                    "created_at": string,"layout": Json,"organization_id": string,"piece_file_id": string,"revision": number,"updated_at": string,"updated_by": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"layout": Json,"organization_id": string,"piece_file_id": string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
-                  }
-                  Update: {
-                    "created_at"?: string,"layout"?: Json,"organization_id"?: string,"piece_file_id"?: string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "piece_file_measure_layouts_organization_id_fkey"
-      columns: ["organization_id"]
-isOneToOne: false
-      referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "piece_file_measure_layouts_piece_file_id_fkey"
-      columns: ["piece_file_id"]
-isOneToOne: true
       referencedRelation: "piece_files"
       referencedColumns: ["id"]
     }
@@ -1641,14 +1647,14 @@ isOneToOne: false
                   ]
                 },"practice_tasks": {
                   Row: {
-                    "accept_late_submissions": boolean,"cadence": Database["public"]['Enums']["practice_task_cadence"],"closed_at": string | null,"created_at": string,"created_by": string | null,"due_at": string,"ends_on": string | null,"id": string,"instructions": string,"linked_event_id": string | null,"organization_id": string,"piece_file_id": string | null,"piece_id": string | null,"starts_on": string | null,"target_end_page": number | null,"target_page": number | null,"target_x": number | null,"target_y": number | null,"title": string,"toc_entry_id": string | null,"toc_label_snapshot": string | null,"updated_at": string,"weekdays": (number)[] | null
+                    "accept_late_submissions": boolean,"cadence": Database["public"]['Enums']["practice_task_cadence"],"closed_at": string | null,"created_at": string,"created_by": string | null,"due_at": string,"ends_on": string | null,"id": string,"instructions": string,"linked_event_id": string | null,"organization_id": string,"piece_file_id": string | null,"piece_id": string | null,"starts_on": string | null,"target_end_measure": number | null,"target_end_page": number | null,"target_measure": number | null,"target_page": number | null,"target_x": number | null,"target_y": number | null,"title": string,"toc_entry_id": string | null,"toc_label_snapshot": string | null,"updated_at": string,"weekdays": (number)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accept_late_submissions"?: boolean,"cadence"?: Database["public"]['Enums']["practice_task_cadence"],"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at": string,"ends_on"?: string | null,"id"?: string,"instructions"?: string,"linked_event_id"?: string | null,"organization_id": string,"piece_file_id"?: string | null,"piece_id"?: string | null,"starts_on"?: string | null,"target_end_page"?: number | null,"target_page"?: number | null,"target_x"?: number | null,"target_y"?: number | null,"title": string,"toc_entry_id"?: string | null,"toc_label_snapshot"?: string | null,"updated_at"?: string,"weekdays"?: (number)[] | null
+                    "accept_late_submissions"?: boolean,"cadence"?: Database["public"]['Enums']["practice_task_cadence"],"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at": string,"ends_on"?: string | null,"id"?: string,"instructions"?: string,"linked_event_id"?: string | null,"organization_id": string,"piece_file_id"?: string | null,"piece_id"?: string | null,"starts_on"?: string | null,"target_end_measure"?: number | null,"target_end_page"?: number | null,"target_measure"?: number | null,"target_page"?: number | null,"target_x"?: number | null,"target_y"?: number | null,"title": string,"toc_entry_id"?: string | null,"toc_label_snapshot"?: string | null,"updated_at"?: string,"weekdays"?: (number)[] | null
                   }
                   Update: {
-                    "accept_late_submissions"?: boolean,"cadence"?: Database["public"]['Enums']["practice_task_cadence"],"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at"?: string,"ends_on"?: string | null,"id"?: string,"instructions"?: string,"linked_event_id"?: string | null,"organization_id"?: string,"piece_file_id"?: string | null,"piece_id"?: string | null,"starts_on"?: string | null,"target_end_page"?: number | null,"target_page"?: number | null,"target_x"?: number | null,"target_y"?: number | null,"title"?: string,"toc_entry_id"?: string | null,"toc_label_snapshot"?: string | null,"updated_at"?: string,"weekdays"?: (number)[] | null
+                    "accept_late_submissions"?: boolean,"cadence"?: Database["public"]['Enums']["practice_task_cadence"],"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_at"?: string,"ends_on"?: string | null,"id"?: string,"instructions"?: string,"linked_event_id"?: string | null,"organization_id"?: string,"piece_file_id"?: string | null,"piece_id"?: string | null,"starts_on"?: string | null,"target_end_measure"?: number | null,"target_end_page"?: number | null,"target_measure"?: number | null,"target_page"?: number | null,"target_x"?: number | null,"target_y"?: number | null,"title"?: string,"toc_entry_id"?: string | null,"toc_label_snapshot"?: string | null,"updated_at"?: string,"weekdays"?: (number)[] | null
                   }
                   Relationships: [
                     {
@@ -1705,14 +1711,14 @@ isOneToOne: false
                   ]
                 },"program_item_units": {
                   Row: {
-                    "created_at": string,"end_page": number | null,"id": string,"label": string | null,"navigation_shortcut_id": string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id": string | null,"program_item_id": string,"sort_order": number,"start_page": number | null
+                    "created_at": string,"end_measure": number | null,"end_page": number | null,"id": string,"label": string | null,"navigation_shortcut_id": string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id": string | null,"program_item_id": string,"sort_order": number,"start_measure": number | null,"start_page": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id"?: string | null,"program_item_id": string,"sort_order"?: number,"start_page"?: number | null
+                    "created_at"?: string,"end_measure"?: number | null,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id"?: string | null,"program_item_id": string,"sort_order"?: number,"start_measure"?: number | null,"start_page"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"organization_id"?: string,"piece_file_id"?: string,"piece_file_toc_entry_id"?: string | null,"program_item_id"?: string,"sort_order"?: number,"start_page"?: number | null
+                    "created_at"?: string,"end_measure"?: number | null,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"organization_id"?: string,"piece_file_id"?: string,"piece_file_toc_entry_id"?: string | null,"program_item_id"?: string,"sort_order"?: number,"start_measure"?: number | null,"start_page"?: number | null
                   }
                   Relationships: [
                     {
@@ -1801,14 +1807,14 @@ isOneToOne: false
                   ]
                 },"reading_playlist_items": {
                   Row: {
-                    "created_at": string,"end_page": number | null,"id": string,"label": string | null,"navigation_shortcut_id": string | null,"notes": string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id": string | null,"playlist_id": string,"reference_kind": Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order": number,"start_page": number | null
+                    "created_at": string,"end_measure": number | null,"end_page": number | null,"id": string,"label": string | null,"navigation_shortcut_id": string | null,"notes": string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id": string | null,"playlist_id": string,"reference_kind": Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order": number,"start_measure": number | null,"start_page": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"notes"?: string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id"?: string | null,"playlist_id": string,"reference_kind"?: Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order"?: number,"start_page"?: number | null
+                    "created_at"?: string,"end_measure"?: number | null,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"notes"?: string | null,"organization_id": string,"piece_file_id": string,"piece_file_toc_entry_id"?: string | null,"playlist_id": string,"reference_kind"?: Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order"?: number,"start_measure"?: number | null,"start_page"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"notes"?: string | null,"organization_id"?: string,"piece_file_id"?: string,"piece_file_toc_entry_id"?: string | null,"playlist_id"?: string,"reference_kind"?: Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order"?: number,"start_page"?: number | null
+                    "created_at"?: string,"end_measure"?: number | null,"end_page"?: number | null,"id"?: string,"label"?: string | null,"navigation_shortcut_id"?: string | null,"notes"?: string | null,"organization_id"?: string,"piece_file_id"?: string,"piece_file_toc_entry_id"?: string | null,"playlist_id"?: string,"reference_kind"?: Database["public"]['Enums']["reading_playlist_item_reference_kind"] | null,"sort_order"?: number,"start_measure"?: number | null,"start_page"?: number | null
                   }
                   Relationships: [
                     {

@@ -3,7 +3,13 @@ import type { ProgramItemUnitInput } from './program-item';
 
 type UnitIdentity = Pick<
   ProgramItemUnitInput,
-  'pieceFileId' | 'pieceFileTocEntryId' | 'navigationShortcutId' | 'startPage' | 'endPage'
+  | 'pieceFileId'
+  | 'pieceFileTocEntryId'
+  | 'navigationShortcutId'
+  | 'startPage'
+  | 'endPage'
+  | 'startMeasure'
+  | 'endMeasure'
 >;
 
 /** Uma linha da programação de um evento que contém a obra. Sem unidades = obra inteira. */

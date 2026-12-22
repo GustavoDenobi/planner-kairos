@@ -1,6 +1,7 @@
 import type { RecurrenceEditScope } from '@/domain/agenda';
 import { ConfirmModal } from '@kairos/ui/ConfirmModal';
 import { Modal } from '@kairos/ui/Modal';
+import { RecurrenceScopeHelp } from '@/ui/features/agenda/AgendaHelp';
 import {
   RECURRENCE_SCOPE_CANCEL_LABELS,
   RECURRENCE_SCOPE_DELETE_LABELS,
@@ -61,7 +62,10 @@ export function RecurrenceScopeModal({
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
-        <p className="text-sm text-muted">{description}</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm text-muted">{description}</p>
+          <RecurrenceScopeHelp scopes={scopes} splitsSeries={mode === 'save'} />
+        </div>
         <div className="space-y-2">
           {scopes.map((scope) => {
             const label = labelFor(scope);

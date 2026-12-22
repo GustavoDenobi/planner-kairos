@@ -4,6 +4,7 @@ import type { PracticeTaskReference } from '@/domain/practice';
 import type { PieceDetail } from '@/domain/repertoire';
 import { useRepertoire } from '@/ui/app/AppServicesContext';
 import { IconScoreSheet } from '@kairos/ui/icons';
+import { taskLocationLabel } from '@/ui/features/practice/reader-task-groups';
 import { practiceReaderPath } from '@/ui/features/practice/practice-routes';
 import { pieceDetailPath } from '@/ui/features/repertoire/piece-file-routes';
 import { distinctTitleParts } from '@kairos/ui/title-parts';
@@ -59,7 +60,9 @@ export function PracticeReferenceSummary({
   let locationLabel: string | null = null;
   if (reference.kind === 'file') {
     const location = reference.location;
-    if (location.kind === 'toc') {
+    if (location.kind !== 'whole_file' && location.measures) {
+      locationLabel = `${taskLocationLabel(reference)} (p. ${location.page})`;
+    } else if (location.kind === 'toc') {
       locationLabel = `${location.label} (p. ${location.page})`;
     } else if (location.kind === 'point') {
       locationLabel =

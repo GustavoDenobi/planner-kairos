@@ -13,6 +13,7 @@ import {
   validateRecurrenceEndDate,
   validateRecurrenceRule,
 } from './recurrence-engine';
+import { isValidMeasureRange, measureRangeOf } from '@/domain/repertoire/measure-range';
 import { durationMinutesBetween } from './date-utils';
 
 const EVENT_KINDS: EventKind[] = ['rehearsal', 'service', 'class', 'special'];
@@ -123,6 +124,11 @@ function validateProgramItemUnitPages(unit: ProgramItemUnitInput): string | null
   }
   if (startPage != null && endPage != null && endPage < startPage) {
     return 'invalid_page_range';
+  }
+  const measures = measureRangeOf(unit);
+  // As páginas vão junto: o trecho abre nelas se os compassos sumirem.
+  if (measures && (!isValidMeasureRange(measures) || startPage == null)) {
+    return 'invalid_measures';
   }
   return null;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import type { MeasureExcerpt } from '@kairos/reader/measures/layout';
 import type { ScoreRecordingContext } from '@kairos/tools/RecorderBar';
 import {
   ReaderPracticeTaskBar,
@@ -15,6 +16,8 @@ type UseReaderPracticeTaskUiOptions = {
   pieceId: string | null;
   pieceFileId: string | null;
   initialTaskId: string | null;
+  /** Compassos da tarefa do link: valem já, sem esperar a lista de tarefas. */
+  initialExcerpt?: MeasureExcerpt | null;
   online: boolean;
   /** Mesmo contexto do gravador do leitor: com tarefa em foco, ele vai para a faixa. */
   recordingContext: ScoreRecordingContext | null;
@@ -31,6 +34,7 @@ export function useReaderPracticeTaskUi({
   pieceId,
   pieceFileId,
   initialTaskId,
+  initialExcerpt = null,
   online,
   recordingContext,
 }: UseReaderPracticeTaskUiOptions) {
@@ -55,9 +59,12 @@ export function useReaderPracticeTaskUi({
     tasks;
   /** Página em que o formulário foi aberto (a tarefa nova aponta para ela). */
   const [newTaskPage, setNewTaskPage] = useState<number | null>(null);
+  /** Tarefa criada aqui: marca o trecho, mas o leitor fica onde está. */
+  const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
 
   const selectTask = useCallback(
     (taskId: string) => {
+      setCreatedTaskId(null);
       setActiveTaskId(taskId);
       const option = options.find((item) => item.taskId === taskId);
       if (option?.startPage) {
@@ -98,6 +105,7 @@ export function useReaderPracticeTaskUi({
             prefill={newTaskPrefill}
             onSaved={(task) => {
               setNewTaskPage(null);
+              setCreatedTaskId(task.id);
               setActiveTaskId(task.id);
               refresh();
             }}
@@ -130,5 +138,21 @@ export function useReaderPracticeTaskUi({
   /** Com a faixa da tarefa aberta, os controles de gravação ficam nela. */
   const recorderEmbedded = controlsBarExtra !== null && recordingContext !== null;
 
-  return { toolbarExtraActions, controlsBarExtra, pageRequest, onPageChange, recorderEmbedded };
+  /** Compassos da tarefa em foco, para o leitor marcar e abrir neles. */
+  const excerpt =
+    activeTaskId === null
+      ? null
+      : activeTaskId === initialTaskId && initialExcerpt
+        ? initialExcerpt
+        : (options.find((option) => option.taskId === activeTaskId)?.excerpt ?? null);
+
+  return {
+    toolbarExtraActions,
+    controlsBarExtra,
+    pageRequest,
+    onPageChange,
+    recorderEmbedded,
+    excerpt,
+    openAtExcerpt: activeTaskId !== createdTaskId,
+  };
 }

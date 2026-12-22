@@ -12,6 +12,10 @@ import { useRepertoire } from "@/ui/app/AppServicesContext";
 import { IconPlus, IconX } from "@kairos/ui/icons";
 import { EventProgramPiecePicker } from "@/ui/features/agenda/EventProgramPiecePicker";
 import {
+  EMPTY_MEASURE_RANGE_DRAFT,
+  measureRangeFromDraft,
+} from "@/ui/features/repertoire/MeasureRangeFields";
+import {
   ScoreExcerptScopeFields,
   type ScoreExcerptScopeDraft,
 } from "@/ui/features/repertoire/ScoreExcerptScopeFields";
@@ -34,13 +38,24 @@ function locationToDraft(location: PracticeTaskLocationInput | null): ScoreExcer
   const empty: ScoreExcerptScopeDraft = {
     scope: "full",
     pieceFileTocEntryId: "",
-    startPage: "",
-    endPage: "",
+    ...EMPTY_MEASURE_RANGE_DRAFT,
     navigationShortcutId: "",
     label: "",
   };
   if (!location || location.kind === "whole_file") {
     return empty;
+  }
+  if (location.measures) {
+    const { start, end } = location.measures;
+    return {
+      ...empty,
+      scope: "measures",
+      pieceFileTocEntryId: location.kind === "toc" ? location.tocEntryId : "",
+      startMeasure: String(start),
+      endMeasure: end !== null ? String(end) : "",
+      startPage: location.page ? String(location.page) : "",
+      endPage: location.kind === "point" && location.endPage ? String(location.endPage) : "",
+    };
   }
   if (location.kind === "toc") {
     return { ...empty, scope: "toc", pieceFileTocEntryId: location.tocEntryId };
@@ -56,6 +71,14 @@ function locationToDraft(location: PracticeTaskLocationInput | null): ScoreExcer
 function draftToLocation(draft: ScoreExcerptScopeDraft): PracticeTaskLocationInput {
   if (draft.scope === "toc" && draft.pieceFileTocEntryId) {
     return { kind: "toc", tocEntryId: draft.pieceFileTocEntryId };
+  }
+  if (draft.scope === "measures") {
+    // Sem página, os compassos ainda não valem: a tarefa não salva assim.
+    const measures = measureRangeFromDraft(draft) ?? { start: -1, end: null };
+    const page = Number(draft.startPage) || 0;
+    return draft.pieceFileTocEntryId
+      ? { kind: "toc", tocEntryId: draft.pieceFileTocEntryId, measures, page }
+      : { kind: "point", page, endPage: Number(draft.endPage) || null, measures };
   }
   if (draft.scope === "pages") {
     const page = Math.max(1, Math.floor(Number(draft.startPage) || 1));
@@ -266,6 +289,8 @@ export function PracticeReferenceField({
 
       {value.kind === "file" ? (
         <ScoreExcerptScopeFields
+          organizationId={organizationId}
+          pieceFileId={value.pieceFileId}
           draft={scopeDraft}
           shortcuts={[]}
           tocEntries={tocEntries}

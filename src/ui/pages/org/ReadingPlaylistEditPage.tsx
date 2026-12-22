@@ -22,6 +22,7 @@ import type {
   ReadingPlaylistPieceCategory,
   ReadingPlaylistSourceEventAudience,
 } from '@/domain/repertoire';
+import { measureRangeOf, playlistItemLabel } from '@/domain/repertoire';
 import {
   filterScoreCandidatesForUser,
   lessonKey,
@@ -32,6 +33,10 @@ import { LoadFailure } from '@/ui/features/pwa/LoadFailure';
 import { useAgenda, useEnsemble, useOffline, useRepertoire } from '@/ui/app/AppServicesContext';
 import { useAuth } from '@/ui/app/auth/AuthProvider';
 import { useOrg } from '@/ui/app/OrgProvider';
+import {
+  SetlistProgramSyncHelp,
+  SetlistReadingHelp,
+} from '@/ui/features/repertoire/SetlistHelp';
 import { useLoadingBar } from '@kairos/ui/useLoadingBar';
 import { BackButton } from '@kairos/ui/BackButton';
 import { CategoryBadge } from '@kairos/ui/CategoryBadge';
@@ -74,6 +79,8 @@ type PlaylistItemReference = {
   referenceKind: ReadingPlaylistItemReferenceKind | null;
   startPage: number | null;
   endPage: number | null;
+  startMeasure: number | null;
+  endMeasure: number | null;
   pieceFileTocEntryId: string | null;
   navigationShortcutId: string | null;
 };
@@ -82,6 +89,8 @@ const EMPTY_REFERENCE: PlaylistItemReference = {
   referenceKind: null,
   startPage: null,
   endPage: null,
+  startMeasure: null,
+  endMeasure: null,
   pieceFileTocEntryId: null,
   navigationShortcutId: null,
 };
@@ -120,9 +129,10 @@ function formatPages(start: number | null, end: number | null): string | null {
 
 /** Onde o item abre: lição, atalho ou páginas. Null quando é a partitura inteira. */
 function playlistItemPosition(item: EditableItem): string | null {
-  const label = item.label.trim() || null;
+  const range = measureRangeOf(item);
+  const label = playlistItemLabel(item);
   const pages =
-    item.referenceKind === 'page'
+    item.referenceKind === 'page' || range
       ? formatPages(item.startPage, item.endPage)
       : item.referenceKind === 'toc' || item.referenceKind === 'shortcut'
         ? formatPages(item.referencePages?.start ?? null, item.referencePages?.end ?? null)
@@ -157,6 +167,8 @@ function toSnapshot(name: string, items: EditableItem[]): PlaylistSnapshot {
       referenceKind: item.referenceKind,
       startPage: item.startPage,
       endPage: item.endPage,
+      startMeasure: item.startMeasure,
+      endMeasure: item.endMeasure,
       pieceFileTocEntryId: item.pieceFileTocEntryId,
       navigationShortcutId: item.navigationShortcutId,
     })),
@@ -168,6 +180,8 @@ function itemSelectionKey(item: PlaylistItemReference & { pieceFileId: string })
     pieceFileId: item.pieceFileId,
     startPage: item.startPage,
     endPage: item.endPage,
+    startMeasure: item.startMeasure,
+    endMeasure: item.endMeasure,
     pieceFileTocEntryId: item.pieceFileTocEntryId,
     navigationShortcutId: item.navigationShortcutId,
   });
@@ -185,6 +199,8 @@ function snapshotsEqual(left: PlaylistSnapshot, right: PlaylistSnapshot): boolea
       item.referenceKind === right.items[index]?.referenceKind &&
       item.startPage === right.items[index]?.startPage &&
       item.endPage === right.items[index]?.endPage &&
+      item.startMeasure === right.items[index]?.startMeasure &&
+      item.endMeasure === right.items[index]?.endMeasure &&
       item.pieceFileTocEntryId === right.items[index]?.pieceFileTocEntryId &&
       item.navigationShortcutId === right.items[index]?.navigationShortcutId,
   );
@@ -258,6 +274,8 @@ export function ReadingPlaylistNewPage() {
         referenceKind: item.referenceKind,
         startPage: item.startPage,
         endPage: item.endPage,
+        startMeasure: item.startMeasure,
+        endMeasure: item.endMeasure,
         pieceFileTocEntryId: item.pieceFileTocEntryId,
         navigationShortcutId: item.navigationShortcutId,
       })),
@@ -338,6 +356,8 @@ function toEditableItem(item: ReadingPlaylistItemDetail): EditableItem {
     referenceKind: item.referenceKind ?? null,
     startPage: item.startPage ?? null,
     endPage: item.endPage ?? null,
+    startMeasure: item.startMeasure ?? null,
+    endMeasure: item.endMeasure ?? null,
     pieceFileTocEntryId: item.pieceFileTocEntryId ?? null,
     navigationShortcutId: item.navigationShortcutId ?? null,
     pieceCategory: item.pieceCategory,
@@ -846,6 +866,8 @@ export function ReadingPlaylistEditPage() {
         ?? (startPage != null || endPage != null ? 'page' : null),
       startPage,
       endPage,
+      startMeasure: reference.startMeasure ?? null,
+      endMeasure: reference.endMeasure ?? null,
       pieceFileTocEntryId: reference.pieceFileTocEntryId ?? null,
       navigationShortcutId: reference.navigationShortcutId ?? null,
       pieceCategory,
@@ -875,6 +897,8 @@ export function ReadingPlaylistEditPage() {
       label: newItem.label,
       startPage: newItem.startPage,
       endPage: newItem.endPage,
+      startMeasure: newItem.startMeasure,
+      endMeasure: newItem.endMeasure,
       pieceFileTocEntryId: newItem.pieceFileTocEntryId,
       navigationShortcutId: newItem.navigationShortcutId,
     });
@@ -1270,7 +1294,10 @@ function PlaylistEditorShell({
               </div>
             )}
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-text">Partituras</h2>
+              <h2 className="flex items-center gap-1.5 text-base font-semibold text-text">
+                Partituras
+                <SetlistReadingHelp />
+              </h2>
             </div>
 
             {items.length === 0 ? (
@@ -1878,7 +1905,8 @@ function AddScoreFileModal({
                     />
                     <span>
                       Também adicionar à programação de{' '}
-                      <span className="font-medium">{eventProgramSync.eventTitle}</span>
+                      <span className="font-medium">{eventProgramSync.eventTitle}</span>{' '}
+                      <SetlistProgramSyncHelp />
                     </span>
                   </label>
                 ) : null}
