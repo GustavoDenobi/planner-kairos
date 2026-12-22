@@ -28,6 +28,7 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
   const [beatPulse, setBeatPulse] = useState(0);
   const [downbeatPulse, setDownbeatPulse] = useState(false);
   const beatPulseTimeoutsRef = useRef<number[]>([]);
+  const beatListenersRef = useRef(new Set<MetronomeBeatListener>());
   const [bpm, setBpmState] = useState(DEFAULT_METRONOME_BPM);
   const [beatsPerMeasure, setBeatsPerMeasureState] = useState<MetronomeBeatsPerMeasure>(
     DEFAULT_METRONOME_BEATS,
@@ -81,6 +82,9 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
       beatPulseTimeoutsRef.current = beatPulseTimeoutsRef.current.filter((id) => id !== timeoutId);
       setDownbeatPulse(beatIndex === 0);
       setBeatPulse((value) => value + 1);
+      for (const listener of beatListenersRef.current) {
+        listener(beatIndex);
+      }
     }, Math.max(0, delaySec) * 1000);
     beatPulseTimeoutsRef.current.push(timeoutId);
   }, []);
@@ -166,6 +170,14 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     [persistPreferences],
   );
 
+  /** Avisa cada tempo na hora em que soa; devolve como cancelar. */
+  const subscribeBeat = useCallback((listener: MetronomeBeatListener) => {
+    beatListenersRef.current.add(listener);
+    return () => {
+      beatListenersRef.current.delete(listener);
+    };
+  }, []);
+
   const registerTap = useCallback(() => {
     const result = registerTapTempo(tapTimestampsRef.current, Date.now());
     tapTimestampsRef.current = result.taps;
@@ -188,5 +200,11 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     setBpm,
     setBeatsPerMeasure,
     registerTap,
+    subscribeBeat,
   };
 }
+
+/** Recebe o índice do tempo dentro do compasso (0 = tempo forte). */
+export type MetronomeBeatListener = (beatIndex: number) => void;
+
+export type MetronomeController = ReturnType<typeof useMetronome>;

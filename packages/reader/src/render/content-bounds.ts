@@ -245,13 +245,15 @@ export function detectContentRectFromPixels(
   return detectContentRectFromInk(inkSampleFromPixels(data, width, height));
 }
 
-async function samplePageInk(
+/** Renders the page small and marks its ink; `width` is the sample width in px. */
+export async function samplePageInk(
   pdf: pdfjs.PDFDocumentProxy,
   pageNumber: number,
+  width = SAMPLE_WIDTH_PX,
 ): Promise<InkSample | null> {
   const page = await pdf.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: SAMPLE_WIDTH_PX / base.width });
+  const viewport = page.getViewport({ scale: width / base.width });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));

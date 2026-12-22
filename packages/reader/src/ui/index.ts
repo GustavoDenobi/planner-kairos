@@ -2,7 +2,8 @@
 // que os apps usam nos slots. Importe também './reader.css'.
 export * from './ScoreReader';
 export * from './AnnotationLayerVisibilityDropdown';
-export { readerIconButtonClass, readerMoreOptionClass } from './ScoreReaderToolbar';
+export { readerIconButtonClass } from './ScoreReaderToolbar';
 export * from './useScoreReader';
 export * from './load-progress';
 export * from './pdf-color-mode';
+export * from './SystemBandsEditor';

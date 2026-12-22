@@ -69,7 +69,13 @@ export class MetronomeEngine {
   }
 
   setBeatsPerMeasure(beatsPerMeasure: number): void {
-    this.beatsPerMeasure = normalizeBeatsPerMeasure(beatsPerMeasure);
+    const next = normalizeBeatsPerMeasure(beatsPerMeasure);
+    // Reaplicar o mesmo valor (o app faz isso ao dar play) não pode recomeçar
+    // o compasso: daria dois tempos fortes seguidos.
+    if (next === this.beatsPerMeasure) {
+      return;
+    }
+    this.beatsPerMeasure = next;
     this.beatIndex = 0;
   }
 

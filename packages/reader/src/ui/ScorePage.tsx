@@ -611,6 +611,10 @@ export function ScorePage<T extends ScoreAnnotation>({
     <div
       className={`relative mx-auto shrink-0 ${cropped ? "overflow-hidden" : ""}`}
       data-page-number={pageNumber}
+      data-crop-y={cropped ? effectiveCrop.y : 0}
+      data-crop-height={cropped ? effectiveCrop.height : 1}
+      data-crop-x={cropped ? effectiveCrop.x : 0}
+      data-crop-width={cropped ? effectiveCrop.width : 1}
       style={{
         width: slotWidth,
         height: slotHeight,

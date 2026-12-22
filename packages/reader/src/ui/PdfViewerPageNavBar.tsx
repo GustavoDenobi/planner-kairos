@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
-import { IconChevronLeft, IconChevronRight, IconHome, IconList, IconLock } from '@kairos/ui/icons';
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconHome,
+  IconList,
+  IconLock,
+  IconMeasures,
+} from '@kairos/ui/icons';
 import { PdfPageThumbnail } from '../render';
 
 const AUTO_HIDE_MS = 3000;
@@ -14,6 +21,8 @@ type PdfViewerPageNavBarProps = {
   numPages: number;
   onGoHome: () => void;
   onOpenToc?: () => void;
+  /** Abre o ajuste de compassos (linhas, barras e Sumário). */
+  onOpenMeasures?: () => void;
   onPageChange: (page: number) => void;
   onRequestClose: () => void;
   showTocButton?: boolean;
@@ -30,6 +39,7 @@ export function PdfViewerPageNavBar({
   numPages,
   onGoHome,
   onOpenToc,
+  onOpenMeasures,
   onPageChange,
   onRequestClose,
   showTocButton = false,
@@ -207,6 +217,20 @@ export function PdfViewerPageNavBar({
               <IconList className="h-4 w-4" />
             </button>
           )}
+          {onOpenMeasures ? (
+            <button
+              type="button"
+              onClick={() => {
+                keepOpenOnAction();
+                onOpenMeasures();
+              }}
+              title="Compassos: linhas, barras, tempos e itens do Sumário"
+              aria-label="Compassos"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-border/60 text-text hover:bg-border"
+            >
+              <IconMeasures className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
 
         <input

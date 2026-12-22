@@ -6,4 +6,7 @@ export * from './page-render-cache';
 export * from './page-work-queue';
 export * from './page-layout-cache';
 export * from './content-bounds';
+export * from './system-bands';
 export * from './PdfPageThumbnail';
+export * from './measure-map';
+export * from './performance-order';

@@ -181,11 +181,12 @@ describe("ScoreReader", () => {
 
   it("grava a preferência ao mudar o modo de navegação", async () => {
     await renderReader();
-    fireEvent.click(screen.getByLabelText("Usar navegação vertical"));
+    fireEvent.click(screen.getByLabelText("Modo de leitura: Página a página"));
+    fireEvent.click(screen.getByRole("radio", { name: /Rolagem contínua/ }));
     expect(memoryPreferences.save).toHaveBeenCalledWith({
       navigation: "vertical",
     });
-    expect(screen.getByLabelText("Usar navegação lateral")).toBeTruthy();
+    expect(screen.getByLabelText("Modo de leitura: Rolagem contínua")).toBeTruthy();
   });
 });
 

@@ -6,6 +6,7 @@ import {
   useState,
   type PointerEvent,
   type TouchEvent,
+  type WheelEvent,
 } from "react";
 import type * as pdfjs from "pdfjs-dist";
 import type { ScoreAnnotation } from "../format";
@@ -21,14 +22,33 @@ import {
   type AnnotationToolPreferencesAdapter,
   type ScoreDraftBase,
 } from "../annotations";
-import { openPdfDocument, wirePdfDownloadProgress } from "../render";
-import { useScoreViewport, type PdfNavigationMode } from "../viewport";
+import {
+  bandsFromBoundaries,
+  getPageSystemBands,
+  openPdfDocument,
+  peekPageSystemBands,
+  bandContentHeight,
+  wirePdfDownloadProgress,
+  type SystemBand,
+} from "../render";
+import {
+  currentLineSystem,
+  scrollToLineSystem,
+  lineSystemStarts,
+  stepLines,
+  useScoreViewport,
+  type PdfNavigationMode,
+} from "../viewport";
 import { groupAnnotationsByPage } from "./group-annotations";
 import type { PdfColorMode } from "./pdf-color-mode";
 import { useHybridLoadProgress } from "./useHybridLoadProgress";
 import { useScreenWakeLock } from "@kairos/ui/useScreenWakeLock";
 
 const SWIPE_THRESHOLD_PX = 48;
+/** Na leitura linha a linha, giros da roda dentro deste intervalo contam como um passo. */
+const LINE_WHEEL_COOLDOWN_MS = 350;
+/** Quantos sistemas um passo pode avançar, no máximo. */
+export const MAX_LINE_STEP = 4;
 const PAGE_NAV_BAR_BOTTOM_ZONE_RATIO = 0.5;
 
 function isInteractivePointerTarget(target: EventTarget | null): boolean {
@@ -42,6 +62,18 @@ function isInteractivePointerTarget(target: EventTarget | null): boolean {
   );
 }
 
+/**
+ * Botões grandes sobre a partitura (os compassos) marcados com
+ * `data-reader-swipe-through`: o toque é deles, mas o deslize que começa
+ * neles ainda passa as linhas.
+ */
+function blocksSwipe(target: EventTarget | null): boolean {
+  return (
+    isInteractivePointerTarget(target) &&
+    !(target instanceof Element && target.closest("[data-reader-swipe-through]"))
+  );
+}
+
 export function isNextPageKey(key: string): boolean {
   return key === "ArrowRight" || key === "PageDown" || key === "ArrowDown";
 }
@@ -50,17 +82,25 @@ export function isPrevPageKey(key: string): boolean {
   return key === "ArrowLeft" || key === "PageUp" || key === "ArrowUp";
 }
 
+export type ReaderReadingMode = "horizontal" | "vertical" | "lines";
+
 export type ScoreReaderPreferences = {
   colorMode: PdfColorMode;
   navigation: PdfNavigationMode;
   /** Recorta as margens brancas das páginas. */
   detectContent: boolean;
+  /** Na rolagem vertical, avança de sistema em sistema (linha a linha). */
+  lineByLine?: boolean;
+  /** Sistemas por passo na leitura linha a linha. */
+  lineStep?: number;
 };
 
 export const DEFAULT_SCORE_READER_PREFERENCES: ScoreReaderPreferences = {
   colorMode: "light",
   navigation: "horizontal",
   detectContent: true,
+  lineByLine: false,
+  lineStep: 1,
 };
 
 /** Onde o app guarda as preferências; memorize (useMemo) para não recarregar à toa. */
@@ -109,6 +149,10 @@ export type UseScoreReaderOptions<T extends ScoreAnnotation, C> = {
   onAnnotatingChange?: (isAnnotating: boolean) => void;
   /** Antes de entrar na anotação (ex.: fechar ferramentas abertas). */
   onBeforeAnnotating?: () => void;
+  /** Oferece a leitura linha a linha (detecção de sistemas; feita para partes). */
+  lineModeAvailable?: boolean;
+  /** Divisões de sistemas ajustadas à mão, por página (ver `boundariesFromBands`). */
+  systemBoundaries?: ReadonlyMap<number, readonly number[]>;
   /** Passou da primeira ou da última página na navegação lateral. */
   onPastEdge?: (direction: "next" | "prev") => void;
   /** Atalhos de teclado do app; devolva true quando tratar a tecla. */
@@ -147,6 +191,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   onBeforeAnnotating,
   onPastEdge,
   onKeyDown,
+  lineModeAvailable = false,
+  systemBoundaries,
 }: UseScoreReaderOptions<T, C>) {
   // --- Documento ---
 
@@ -170,6 +216,15 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       () => preferences?.load() ?? DEFAULT_SCORE_READER_PREFERENCES,
     );
   const { colorMode, navigation, detectContent } = readerPreferences;
+  const lineByLine = readerPreferences.lineByLine ?? false;
+  const lineStep = Math.min(
+    MAX_LINE_STEP,
+    Math.max(1, Math.round(readerPreferences.lineStep ?? 1)),
+  );
+  const [editingLines, setEditingLines] = useState(false);
+  const lineModeOn = lineModeAvailable && navigation === "vertical" && lineByLine;
+  // Ajustando as divisões, a rolagem fica livre para chegar a qualquer sistema.
+  const lineMode = lineModeOn && !editingLines;
   const inverted = colorMode === "dark";
   useEffect(() => {
     if (preferences) {
@@ -199,7 +254,9 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   const [isFullscreen, setIsFullscreen] = useState(initialFullscreen);
   const [fullscreenControlsVisible, setFullscreenControlsVisible] =
     useState(false);
-  const [toolbarPanel, setToolbarPanel] = useState<"zoom" | "more" | null>(
+  const [toolbarPanel, setToolbarPanel] = useState<
+    "zoom" | "reading" | null
+  >(
     null,
   );
   const [pageNavBarVisible, setPageNavBarVisible] = useState(false);
@@ -210,12 +267,16 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   const singleTapRef = useRef<(point: { x: number; y: number }) => void>(
     () => {},
   );
+  // Linha a linha: altura do sistema mais alto, para o zoom caber a linha inteira.
+  const [lineFitHeight, setLineFitHeight] = useState<number | null>(null);
   const viewport = useScoreViewport<T>({
     pdf,
     numPages,
     navigation,
     detectContent,
     lockPageGestures: pageGestureLock,
+    lineStepping: lineMode,
+    lineFitHeight: lineMode ? lineFitHeight : null,
     navigationLocked: isAnnotating,
     onBeforePageChange: () => flushRef.current(),
     onPageChange,
@@ -411,6 +472,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       return;
     }
     onBeforeAnnotatingRef.current?.();
+    // Um modo de tela por vez: anotar fecha o ajuste de compassos.
+    setEditingLines(false);
     startSession();
     pointerActiveRef.current = false;
     setPointerActive(false);
@@ -445,6 +508,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     if (isAnnotatingRef.current && !(await exitAnnotationMode())) {
       return;
     }
+    setEditingLines(false);
     pointerActiveRef.current = true;
     setPointerActive(true);
   }, [clearLaserStrokes, exitAnnotationMode]);
@@ -533,6 +597,173 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     }
   }, [jumpToPage, navigation, updatePreferences]);
 
+  /** Página a página, rolagem contínua ou linha a linha (só se oferecida). */
+  const readingMode: ReaderReadingMode =
+    navigation === "horizontal" ? "horizontal" : lineModeOn ? "lines" : "vertical";
+  const setReadingMode = useCallback(
+    (mode: ReaderReadingMode) => {
+      const wantsHorizontal = mode === "horizontal";
+      if (wantsHorizontal !== (navigation === "horizontal")) {
+        toggleNavigation();
+      }
+      if (!wantsHorizontal) {
+        updatePreferences({ lineByLine: mode === "lines" });
+      }
+    },
+    [navigation, toggleNavigation, updatePreferences],
+  );
+
+  const toggleLineByLine = useCallback(
+    () => updatePreferences({ lineByLine: !lineByLine }),
+    [lineByLine, updatePreferences],
+  );
+  const setLineStep = useCallback(
+    (step: number) => updatePreferences({ lineStep: step }),
+    [updatePreferences],
+  );
+
+  /**
+   * Ajuste de compassos: um modo de tela por vez, então entrar nele salva e
+   * sai da anotação e desliga o apontador.
+   */
+  const editingLinesRef = useRef(editingLines);
+  editingLinesRef.current = editingLines;
+  const toggleEditingLines = useCallback(async () => {
+    if (editingLinesRef.current) {
+      setEditingLines(false);
+      return;
+    }
+    if (isAnnotatingRef.current && !(await exitAnnotationMode())) {
+      return;
+    }
+    if (pointerActiveRef.current) {
+      pointerActiveRef.current = false;
+      setPointerActive(false);
+      clearLaserStrokes();
+    }
+    setEditingLines(true);
+  }, [clearLaserStrokes, exitAnnotationMode]);
+  useEffect(() => {
+    if (!lineModeOn) {
+      setEditingLines(false);
+    }
+  }, [lineModeOn]);
+
+  // Linha a linha: detecta os sistemas de todas as páginas (a fila prioriza as
+  // próximas da atual). Quem rola lê o que já terminou na hora do passo; o
+  // editor de divisões redesenha quando cada página termina.
+  const [systemBandsVersion, setSystemBandsVersion] = useState(0);
+  useEffect(() => {
+    if (!lineModeOn || !pdf) {
+      return;
+    }
+    let cancelled = false;
+    for (let page = 1; page <= numPages; page += 1) {
+      void getPageSystemBands(pdf, page).then(() => {
+        if (!cancelled) setSystemBandsVersion((version) => version + 1);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [lineModeOn, numPages, pdf]);
+
+  const systemBoundariesRef = useRef(systemBoundaries);
+  systemBoundariesRef.current = systemBoundaries;
+  /** Sistemas da página: o ajuste à mão, se houver; senão o detectado. */
+  const systemBandsFor = useCallback(
+    (page: number): readonly SystemBand[] | undefined => {
+      const detected = pdf ? peekPageSystemBands(pdf, page) : undefined;
+      const manual = systemBoundariesRef.current?.get(page);
+      if (!manual) return detected;
+      // Ajustado à mão: as barras de compasso vêm do sistema detectado na mesma altura.
+      return bandsFromBoundaries(manual).map((band) => {
+        const inside = (detected ?? []).filter((found) => {
+          const middle = (found.staffTop + found.staffBottom) / 2;
+          return middle >= band.top && middle < band.bottom;
+        });
+        if (inside.length === 0) return band;
+        return {
+          ...band,
+          staffTop: Math.min(...inside.map((found) => found.staffTop)),
+          staffBottom: Math.max(...inside.map((found) => found.staffBottom)),
+          bars: inside.flatMap((found) => found.bars ?? []).sort((a, b) => a - b),
+          staffLeft: inside[0]!.staffLeft,
+          staffRight: inside[0]!.staffRight,
+          contentTop: Math.max(
+            band.top,
+            Math.min(...inside.map((found) => found.contentTop ?? found.top)),
+          ),
+          contentBottom: Math.min(
+            band.bottom,
+            Math.max(...inside.map((found) => found.contentBottom ?? found.bottom)),
+          ),
+        };
+      });
+    },
+    [pdf],
+  );
+
+  useEffect(() => {
+    if (!lineModeOn) {
+      setLineFitHeight(null);
+      return;
+    }
+    let tallest = 0;
+    for (let page = 1; page <= numPages; page += 1) {
+      for (const band of systemBandsFor(page) ?? []) {
+        tallest = Math.max(tallest, bandContentHeight(band));
+      }
+    }
+    // Arredonda para não reajustar o zoom por diferenças mínimas.
+    const next = tallest > 0 ? Math.ceil(tallest * 200) / 200 : null;
+    setLineFitHeight((current) => (current === next ? current : next));
+  }, [lineModeOn, numPages, systemBandsFor, systemBandsVersion, systemBoundaries]);
+
+  const stepSystems = useCallback(
+    (direction: "next" | "prev") => {
+      const container = getViewportElement();
+      if (!container) {
+        return false;
+      }
+      return stepLines(container, direction, lineStep, systemBandsFor);
+    },
+    [getViewportElement, lineStep, systemBandsFor],
+  );
+
+  /** Sistema no topo da tela e o seguinte (para o avanço automático). */
+  const getLineSystem = useCallback(() => {
+    const container = getViewportElement();
+    return container ? currentLineSystem(container, systemBandsFor) : null;
+  }, [getViewportElement, systemBandsFor]);
+
+  /** Avança um sistema (só um, qualquer que seja o passo); false no fim. */
+  const advanceLineSystem = useCallback(() => {
+    const container = getViewportElement();
+    const position = container ? currentLineSystem(container, systemBandsFor) : null;
+    if (!container || !position?.next) {
+      return false;
+    }
+    scrollToLineSystem(container, position.next);
+    return true;
+  }, [getViewportElement, systemBandsFor]);
+
+  /** Leva um sistema ao topo (ex.: começar a tocar dali). */
+  const goToLineSystem = useCallback(
+    (pageNumber: number, index: number) => {
+      const container = getViewportElement();
+      if (!container) return false;
+      const start = lineSystemStarts(container, systemBandsFor).find(
+        (found) => found.pageNumber === pageNumber && found.index === index,
+      );
+      if (!start) return false;
+      // Sem animação: quem chama (o avanço) já conta a partir dali.
+      container.scrollTo({ top: start.top, behavior: "auto" });
+      return true;
+    },
+    [getViewportElement, systemBandsFor],
+  );
+
   // --- Avançar e voltar: botões, teclado e gestos ---
 
   const onPastEdgeRef = useRef(onPastEdge);
@@ -540,6 +771,10 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   const turnPage = useCallback(
     (direction: "next" | "prev") => {
       if (isAnnotating) {
+        return;
+      }
+      if (lineMode && !isZoomed) {
+        stepSystems(direction);
         return;
       }
       const atEdge =
@@ -562,9 +797,12 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       flush,
       interactionLocked,
       isAnnotating,
+      isZoomed,
+      lineMode,
       navigation,
       numPages,
       stepPage,
+      stepSystems,
     ],
   );
 
@@ -645,7 +883,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     swipeStartRef.current = null;
     if (
       !start ||
-      navigation !== "horizontal" ||
+      !(navigation === "horizontal" || lineMode) ||
       pageGestureLock ||
       isZoomed ||
       isGesturing
@@ -654,6 +892,16 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     }
     const deltaX = x - start.x;
     const deltaY = y - start.y;
+    if (lineMode) {
+      // Puxar para cima mostra o que vem depois, como na rolagem.
+      if (
+        Math.abs(deltaY) >= SWIPE_THRESHOLD_PX &&
+        Math.abs(deltaY) > Math.abs(deltaX)
+      ) {
+        turnPage(deltaY < 0 ? "next" : "prev");
+      }
+      return;
+    }
     if (
       Math.abs(deltaX) >= SWIPE_THRESHOLD_PX &&
       Math.abs(deltaX) > Math.abs(deltaY)
@@ -661,13 +909,29 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       turnPage(deltaX < 0 ? "next" : "prev");
     }
   };
-  const swipeHandlers = isFullscreen
+  const lastLineWheelRef = useRef(0);
+  const onLineWheel = (event: WheelEvent) => {
+    if (!lineMode || isZoomed || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (Math.abs(event.deltaY) < 4 || Math.abs(event.deltaY) < Math.abs(event.deltaX)) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastLineWheelRef.current < LINE_WHEEL_COOLDOWN_MS) {
+      lastLineWheelRef.current = now;
+      return;
+    }
+    lastLineWheelRef.current = now;
+    turnPage(event.deltaY > 0 ? "next" : "prev");
+  };
+  const touchSwipeHandlers = isFullscreen
     ? {
         onPointerDown: (event: PointerEvent) => {
           swipeStartRef.current =
             pageGestureLock ||
             isGesturing ||
-            isInteractivePointerTarget(event.target)
+            blocksSwipe(event.target)
               ? null
               : { x: event.clientX, y: event.clientY };
         },
@@ -685,7 +949,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
             event.touches.length !== 1 ||
             isZoomed ||
             isGesturing ||
-            isInteractivePointerTarget(event.target)
+            blocksSwipe(event.target)
               ? null
               : { x: touch.clientX, y: touch.clientY };
         },
@@ -696,6 +960,9 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
           }
         },
       };
+  const swipeHandlers = lineMode
+    ? { ...touchSwipeHandlers, onWheel: onLineWheel }
+    : touchSwipeHandlers;
 
   const interactionMode: AnnotationInteractionMode = isAnnotating
     ? editTool
@@ -719,6 +986,22 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     setColorMode,
     toggleNavigation,
     toggleDetectContent,
+    lineModeAvailable,
+    readingMode,
+    setReadingMode,
+    lineMode,
+    lineModeOn,
+    editingLines,
+    toggleEditingLines,
+    systemBandsFor,
+    systemBandsVersion,
+    goToLineSystem,
+    getLineSystem,
+    advanceLineSystem,
+    lineByLine,
+    lineStep,
+    toggleLineByLine,
+    setLineStep,
     turnPage,
 
     isAnnotating,

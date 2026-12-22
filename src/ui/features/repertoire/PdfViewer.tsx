@@ -23,7 +23,6 @@ import {
 } from "@kairos/reader/setlist";
 import {
   readerIconButtonClass,
-  readerMoreOptionClass,
   ScoreReader,
   useScoreReader,
 } from "@kairos/reader/ui";
@@ -610,19 +609,6 @@ export function PdfViewer({
               className={readerIconButtonClass()}
             >
               <IconMusic className="h-4 w-4" />
-            </button>
-          ) : null,
-          moreOptions: audioPicker?.visible ? (
-            <button
-              type="button"
-              onClick={() => {
-                setToolbarPanel(null);
-                audioPicker.onOpenPicker();
-              }}
-              className={readerMoreOptionClass}
-            >
-              <IconMusic className="h-4 w-4" />
-              Áudios da obra
             </button>
           ) : null,
           tools: studyTools,

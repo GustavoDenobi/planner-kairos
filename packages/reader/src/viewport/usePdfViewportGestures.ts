@@ -81,6 +81,8 @@ type UsePdfViewportGesturesOptions = {
   fitScale: number;
   navigation: PdfNavigationMode;
   lockPageGestures: boolean;
+  /** Leitura linha a linha: sem zoom, um dedo não rola (o leitor trata o swipe). */
+  lineStepping?: boolean;
   enabled: boolean;
   onDoubleTap?: () => void;
   onSingleTap?: (point: Point) => void;
@@ -122,6 +124,7 @@ export function usePdfViewportGestures({
   fitScale,
   navigation,
   lockPageGestures,
+  lineStepping = false,
   enabled,
   onDoubleTap,
   onSingleTap,
@@ -141,6 +144,8 @@ export function usePdfViewportGestures({
   fitScaleRef.current = fitScale;
   const lockPageGesturesRef = useRef(lockPageGestures);
   lockPageGesturesRef.current = lockPageGestures;
+  const lineSteppingRef = useRef(lineStepping);
+  lineSteppingRef.current = lineStepping;
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
   const onDoubleTapRef = useRef(onDoubleTap);
@@ -681,7 +686,8 @@ export function usePdfViewportGestures({
         event.touches.length === 1 &&
         touch &&
         !lockPageGesturesRef.current &&
-        navigationRef.current !== 'horizontal'
+        navigationRef.current !== 'horizontal' &&
+        !(lineSteppingRef.current && !zoomed)
       ) {
         touchScrollRef.current = {
           touchId: touch.identifier,

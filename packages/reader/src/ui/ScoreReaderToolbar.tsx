@@ -10,41 +10,42 @@ import {
   IconArrowUpDown,
   IconCheck,
   IconChevronLeft,
+  IconLineByLine,
   IconLoader,
   IconMaximize,
   IconMinimize,
-  IconMoreVertical,
   IconPen,
   IconUndo,
   IconZoomIn,
 } from "@kairos/ui/icons";
-import type { ScoreReaderController } from "./useScoreReader";
+import {
+  type ReaderReadingMode,
+  type ScoreReaderController,
+} from "./useScoreReader";
 
 const ROW_CLASS =
   "flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 py-2";
 const PANEL_ROW_CLASS = `${ROW_CLASS} border-t border-border`;
+/** Linha principal: no celular em pé, tudo numa linha só (botões e espaços menores). */
+const MAIN_ROW_CLASS = `${ROW_CLASS} max-sm:gap-x-1 max-sm:px-1`;
 const GROUP_CLASS =
-  "flex shrink-0 items-center justify-center gap-1.5 lg:gap-2";
+  "flex shrink-0 items-center justify-center gap-1.5 max-sm:gap-0.5 lg:gap-2";
 const ZOOM_BUTTON_CLASS =
   "rounded-lg border border-border px-2 py-1 text-sm text-text";
 
 /** Botão quadrado da barra do leitor; use nos slots para manter o visual. */
 export const readerIconButtonClass = (active = false) =>
-  `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm ${
+  `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm max-sm:h-8 max-sm:w-8 ${
     active
       ? "border-primary bg-primary/10 text-primary"
       : "border-border text-text"
   }`;
 
-/** Botão com texto do menu "Mais opções" (celular). */
-export const readerMoreOptionClass =
-  "inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm text-text";
-
 export type ScoreReaderToolbarSlots = {
-  /** Botões depois do modo de navegação (ex.: áudios); somem no celular. */
+  /** Botões depois do modo de leitura (ex.: áudios). */
   viewTools?: ReactNode;
-  /** As mesmas ações para o menu "Mais opções" do celular. */
-  moreOptions?: ReactNode;
+  /** No painel de leitura, com a leitura linha a linha: abre as configurações dela. */
+  readingSettings?: ReactNode;
   /** Ferramentas do app (metrônomo, afinador, gravador…). */
   tools?: ReactNode;
   /**
@@ -285,22 +286,107 @@ function AnnotationBar<T extends ScoreAnnotation>({
   );
 }
 
+const SEGMENT_GROUP_CLASS = "inline-flex shrink-0 rounded-lg bg-border/60 p-0.5";
+const segmentClass = (active: boolean) =>
+  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm ${
+    active ? "bg-primary text-white shadow-sm" : "text-text hover:bg-border"
+  }`;
+
+const READING_MODE_META: Record<
+  ReaderReadingMode,
+  { label: string; short: string; icon: ReactNode }
+> = {
+  horizontal: {
+    label: "Página a página",
+    short: "Páginas",
+    icon: <IconArrowUpDown className="h-4 w-4 rotate-90" />,
+  },
+  vertical: {
+    label: "Rolagem contínua",
+    short: "Contínua",
+    icon: <IconArrowUpDown className="h-4 w-4" />,
+  },
+  lines: {
+    label: "Linha a linha",
+    short: "Linhas",
+    icon: <IconLineByLine className="h-4 w-4" />,
+  },
+};
+
+/** Botão da barra que abre o painel de modo de leitura. */
+function ReadingModeButton<T extends ScoreAnnotation>({ reader }: ReaderProps<T>) {
+  const open = reader.toolbarPanel === "reading";
+  const meta = READING_MODE_META[reader.readingMode];
+  return (
+    <button
+      type="button"
+      onClick={() => reader.setToolbarPanel((current) => (current === "reading" ? null : "reading"))}
+      aria-expanded={open}
+      aria-label={`Modo de leitura: ${meta.label}`}
+      title="Modo de leitura"
+      className={`${readerIconButtonClass(open)} lg:h-9 lg:w-auto lg:gap-1.5 lg:px-2.5`}
+    >
+      {meta.icon}
+      <span className="hidden lg:inline">{meta.short}</span>
+    </button>
+  );
+}
+
+/** Painel do modo de leitura: modo, passo da leitura linha a linha e ajuste das linhas. */
+function ReadingPanel<T extends ScoreAnnotation>({
+  reader,
+  settings,
+}: ReaderProps<T> & { settings?: ReactNode }) {
+  const modes: ReaderReadingMode[] = reader.lineModeAvailable
+    ? ["horizontal", "vertical", "lines"]
+    : ["horizontal", "vertical"];
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+      <div className={SEGMENT_GROUP_CLASS} role="radiogroup" aria-label="Modo de leitura">
+        {modes.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={reader.readingMode === mode}
+            onClick={() => reader.setReadingMode(mode)}
+            className={segmentClass(reader.readingMode === mode)}
+          >
+            {READING_MODE_META[mode].icon}
+            <span className="sm:hidden">{READING_MODE_META[mode].short}</span>
+            <span className="max-sm:hidden">{READING_MODE_META[mode].label}</span>
+          </button>
+        ))}
+      </div>
+      {reader.readingMode === "lines" ? (
+        <>
+          {settings}
+          {/* O ajuste abre pelo botão Compassos, na barra de páginas; concluir fica aqui. */}
+          {reader.editingLines ? (
+            <button
+              type="button"
+              onClick={reader.toggleEditingLines}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white"
+            >
+              <IconCheck className="h-4 w-4" />
+              Concluir ajuste
+            </button>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function ReadingBar<T extends ScoreAnnotation>({
   reader,
   slots,
 }: ReaderProps<T> & { slots: ScoreReaderToolbarSlots }) {
-  const { isFullscreen, navigation, toolbarPanel, setToolbarPanel } = reader;
+  const { isFullscreen, toolbarPanel, setToolbarPanel } = reader;
   const fullscreenLabel = isFullscreen ? "Sair da tela cheia" : "Tela cheia";
-  const isHorizontal = navigation === "horizontal";
-  const nextNavigationLabel = isHorizontal
-    ? "Navegação vertical"
-    : "Navegação lateral";
-  const navigationIcon = (
-    <IconArrowUpDown className={`h-4 w-4 ${isHorizontal ? "rotate-90" : ""}`} />
-  );
   return (
     <>
-      <div className={ROW_CLASS}>
+      <div className={MAIN_ROW_CLASS}>
         <div className={GROUP_CLASS}>
           <button
             type="button"
@@ -308,7 +394,7 @@ function ReadingBar<T extends ScoreAnnotation>({
             aria-pressed={isFullscreen}
             aria-label={fullscreenLabel}
             title={fullscreenLabel}
-            className={`${readerIconButtonClass(isFullscreen)} max-sm:hidden`}
+            className={`${readerIconButtonClass(isFullscreen)}`}
           >
             <FullscreenIcon active={isFullscreen} />
           </button>
@@ -321,49 +407,19 @@ function ReadingBar<T extends ScoreAnnotation>({
             aria-expanded={toolbarPanel === "zoom"}
             aria-pressed={toolbarPanel === "zoom"}
             title="Zoom"
-            className={`${readerIconButtonClass(toolbarPanel === "zoom")} max-sm:hidden`}
+            className={`${readerIconButtonClass(toolbarPanel === "zoom")}`}
           >
             <IconZoomIn className="h-4 w-4" />
           </button>
-          <div className="max-sm:hidden">
-            <PdfColorModeDropdown
-              value={reader.colorMode}
-              onChange={reader.setColorMode}
-              buttonClassName={readerIconButtonClass(
-                reader.colorMode !== "light",
-              )}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={reader.toggleNavigation}
-            aria-label={
-              isHorizontal ? "Usar navegação vertical" : "Usar navegação lateral"
-            }
-            title={nextNavigationLabel}
-            className={`${readerIconButtonClass()} max-sm:hidden lg:h-auto lg:w-auto lg:gap-1 lg:px-2 lg:py-2`}
-          >
-            {navigationIcon}
-            <span className="hidden lg:inline">
-              {isHorizontal ? "Lateral" : "Vertical"}
-            </span>
-          </button>
-          {slots.viewTools ? (
-            <div className="contents max-sm:hidden">{slots.viewTools}</div>
-          ) : null}
-          <button
-            type="button"
-            onClick={() =>
-              setToolbarPanel((current) => (current ? null : "more"))
-            }
-            aria-label="Mais opções do leitor"
-            aria-expanded={toolbarPanel !== null}
-            title="Mais opções"
-            className={`${readerIconButtonClass(toolbarPanel !== null)} sm:hidden`}
-          >
-            <IconMoreVertical className="h-4 w-4" />
-          </button>
+          <PdfColorModeDropdown
+            value={reader.colorMode}
+            onChange={reader.setColorMode}
+            buttonClassName={readerIconButtonClass(reader.colorMode !== "light")}
+          />
+          <ReadingModeButton reader={reader} />
+          {slots.viewTools}
         </div>
+        <span className="h-6 w-px shrink-0 bg-border max-sm:hidden" aria-hidden />
         <div className={GROUP_CLASS}>
           {slots.tools}
           {slots.layerMenu ??
@@ -381,49 +437,15 @@ function ReadingBar<T extends ScoreAnnotation>({
           {slots.toolbarEnd}
         </div>
       </div>
-      {toolbarPanel === "more" ? (
-        <div className={`${PANEL_ROW_CLASS} sm:hidden`}>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setToolbarPanel(null);
-                reader.toggleFullscreen();
-              }}
-              className={readerMoreOptionClass}
-            >
-              <FullscreenIcon active={isFullscreen} />
-              {fullscreenLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setToolbarPanel("zoom")}
-              className={readerMoreOptionClass}
-            >
-              <IconZoomIn className="h-4 w-4" />
-              Zoom
-            </button>
-            <PdfColorModeDropdown
-              value={reader.colorMode}
-              onChange={reader.setColorMode}
-              buttonClassName={readerMoreOptionClass}
-              showLabel
-            />
-            <button
-              type="button"
-              onClick={reader.toggleNavigation}
-              className={readerMoreOptionClass}
-            >
-              {navigationIcon}
-              {nextNavigationLabel}
-            </button>
-            {slots.moreOptions}
-          </div>
-        </div>
-      ) : null}
       {toolbarPanel === "zoom" ? (
         <div className={PANEL_ROW_CLASS}>
           <ZoomControls reader={reader} />
+        </div>
+      ) : null}
+      {/* Ajustando, o painel fica aberto: o "Concluir ajuste" está nele. */}
+      {toolbarPanel === "reading" || reader.editingLines ? (
+        <div className={PANEL_ROW_CLASS}>
+          <ReadingPanel reader={reader} settings={slots.readingSettings} />
         </div>
       ) : null}
     </>

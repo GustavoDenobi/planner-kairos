@@ -184,6 +184,27 @@ export function IconList(props: IconProps) {
   );
 }
 
+/** Leitura linha a linha: o sistema atual em destaque e o passo para o seguinte. */
+export function IconLineByLine(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <rect x="3" y="3.5" width="18" height="6" rx="1.5" />
+      <path d="m9 12.5 3 3 3-3" />
+      <line x1="3" x2="21" y1="19.5" y2="19.5" />
+    </svg>
+  );
+}
+
+/** Pauta (5 linhas) cortada por uma barra de compasso. */
+export function IconMeasures(props: IconProps) {
+  return (
+    <svg {...defaults} {...props}>
+      <path d="M3 5h18M3 8.5h18M3 12h18M3 15.5h18M3 19h18" strokeWidth={1.5} />
+      <line x1="13" x2="13" y1="5" y2="19" />
+    </svg>
+  );
+}
+
 export function IconMenu(props: IconProps) {
   return (
     <svg {...defaults} {...props}>

@@ -49,6 +49,13 @@ export type UseScoreViewportOptions = {
   detectContent: boolean;
   /** Pinça e arrasto ficam com a ferramenta (anotando, laser). */
   lockPageGestures: boolean;
+  /** Leitura linha a linha (só na rolagem vertical): o swipe avança sistemas. */
+  lineStepping?: boolean;
+  /**
+   * Altura do sistema mais alto (fração da altura da página). Com ela, o
+   * ajuste à largura diminui até o sistema inteiro caber na tela.
+   */
+  lineFitHeight?: number | null;
   /** Bloqueia avançar/voltar página (ex.: enquanto anota). */
   navigationLocked: boolean;
   /** Chamado antes de `goToPage` trocar de página (ex.: salvar anotações). */
@@ -75,6 +82,8 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
   navigation,
   detectContent,
   lockPageGestures,
+  lineStepping = false,
+  lineFitHeight = null,
   navigationLocked,
   onBeforePageChange,
   onPageChange,
@@ -127,6 +136,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     fitScale,
     navigation,
     lockPageGestures,
+    lineStepping,
     enabled: Boolean(pdf) && numPages > 0,
     onDoubleTap: () => doubleTapFitRef.current(),
     onSingleTap: (point) => onSingleTapRef.current?.(point),
@@ -186,8 +196,14 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
 
   const applyFitScale = useCallback(
     (next: number, force = false) => {
+      // Os refs andam junto, sem esperar o próximo render: dois ajustes
+      // seguidos (a altura da tela mudando) não podem deixar a escala acima
+      // do ajuste, o que pareceria zoom e desligaria a leitura linha a linha.
+      const zoomed = !force && isScaleZoomed(scaleRef.current, fitScaleRef.current);
+      fitScaleRef.current = next;
       setFitScale(next);
-      if (force || !isScaleZoomed(scaleRef.current, fitScaleRef.current)) {
+      if (!zoomed) {
+        scaleRef.current = next;
         setScale(next);
         resetPan();
       }
@@ -328,7 +344,20 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
       }
 
       if (mode === "width") {
-        return containerWidth / viewport.width;
+        const widthScale = containerWidth / viewport.width;
+        if (lineFitHeight && lineFitHeight > 0) {
+          // Linha a linha: o sistema mais alto cabe inteiro na altura da tela.
+          // (A barra da tela cheia some sozinha; não conta.)
+          // A barra da tela cheia empurra a área só enquanto aparece: soma de volta.
+          let transient = 0;
+          for (const node of document.querySelectorAll<HTMLElement>("[data-reader-transient]")) {
+            transient = Math.max(transient, Number(node.dataset.readerTransient) || 0);
+          }
+          const available = container.clientHeight + transient - 16;
+          const lineScale = available / (fullViewport.height * lineFitHeight);
+          if (lineScale > 0) return Math.min(widthScale, lineScale);
+        }
+        return widthScale;
       }
 
       if (containerHeight <= 0 || viewport.height <= 0) {
@@ -340,7 +369,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
         containerHeight / viewport.height,
       );
     },
-    [pdf, getViewportElement, navigation, detectContent],
+    [pdf, getViewportElement, navigation, detectContent, lineFitHeight],
   );
 
   const fitToWidth = useCallback(
@@ -423,11 +452,23 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
     };
 
     window.addEventListener("resize", handleResize);
+    // Linha a linha a altura também conta: abrir o metrônomo encolhe a área.
+    const container = lineFitHeight ? getViewportElement() : null;
+    let lastHeight = container?.clientHeight ?? 0;
+    const observer = container
+      ? new ResizeObserver(() => {
+          if (Math.abs(container.clientHeight - lastHeight) < 2) return;
+          lastHeight = container.clientHeight;
+          handleResize();
+        })
+      : null;
+    if (container) observer?.observe(container);
     return () => {
       clearTimeout(timeoutId);
       window.removeEventListener("resize", handleResize);
+      observer?.disconnect();
     };
-  }, [pdf, numPages, refit]);
+  }, [pdf, numPages, refit, lineFitHeight, getViewportElement]);
 
   useEffect(() => {
     resetPan();

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ScoreAnnotation } from "../format";
 import { AnnotationSavingDialog } from "./AnnotationSavingDialog";
 import { PDF_COLOR_MODE_META } from "./pdf-color-mode";
@@ -117,6 +117,7 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
     >
       <div
         ref={controlsRef}
+        data-reader-overlay
         className={
           isFullscreen
             ? `pdf-fullscreen-controls absolute inset-x-0 top-0 z-20 flex flex-col border-b border-border bg-surface/95 pt-[var(--safe-area-top)] shadow-md backdrop-blur-sm ${
@@ -134,6 +135,10 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
       </div>
       {/* Na tela cheia a barra flutua por cima: as ferramentas descem junto e ficam visíveis quando ela some. */}
       <div
+        data-reader-overlay
+        data-reader-transient={
+          floatingTools && controlsVisible ? Math.round(controlsHeight) : 0
+        }
         className={
           floatingTools
             ? "shrink-0 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none"
@@ -178,6 +183,15 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
               onOpenToc?.();
               reader.setPageNavBarVisible(false);
             }}
+            onOpenMeasures={
+              reader.lineModeAvailable
+                ? () => {
+                    if (!reader.lineModeOn) reader.setReadingMode("lines");
+                    if (!reader.editingLines) reader.toggleEditingLines();
+                    reader.setPageNavBarVisible(false);
+                  }
+                : undefined
+            }
             onPageChange={reader.viewport.goToPage}
             onRequestClose={() => reader.setPageNavBarVisible(false)}
           />
@@ -212,6 +226,26 @@ function ScorePages<T extends ScoreAnnotation>({
     currentPage,
     isFullscreen,
   } = reader;
+  // Linha a linha sem zoom: a rolagem livre some e o swipe anda de sistema em sistema.
+  const lineStepping = reader.lineMode && !viewport.isZoomed;
+  // Páginas de larguras diferentes deixam o conteúdo mais largo que a tela. Sem
+  // barra para rolar de lado, centraliza o conteúdo pela rolagem horizontal.
+  const centerLines = reader.lineModeOn && !viewport.isZoomed;
+  const { scrollRef } = viewport;
+  useLayoutEffect(() => {
+    const container = scrollRef.current;
+    if (!centerLines || !container) {
+      return;
+    }
+    const center = () => {
+      container.scrollLeft = Math.max(0, (container.scrollWidth - container.clientWidth) / 2);
+    };
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(container);
+    if (container.firstElementChild) observer.observe(container.firstElementChild);
+    return () => observer.disconnect();
+  }, [centerLines, scrollRef]);
   if (!pdf) {
     return null;
   }
@@ -309,6 +343,7 @@ function ScorePages<T extends ScoreAnnotation>({
       : undefined;
   const paddingClass = isFullscreen ? "p-0" : "p-2";
 
+
   if (reader.navigation === "horizontal") {
     const { shouldAnimate, slideDirection, horizontalSlideKey } =
       viewport.transition;
@@ -351,10 +386,17 @@ function ScorePages<T extends ScoreAnnotation>({
   return (
     <div
       ref={viewport.scrollRef}
-      className={`flex min-h-0 flex-1 flex-col items-center overflow-auto overscroll-contain ${
-        viewport.isZoomed ? "touch-pan-x touch-pan-y" : "touch-pan-y"
+      className={`flex min-h-0 flex-1 flex-col ${centerLines ? "items-start" : "items-center"} overscroll-contain ${
+        lineStepping
+          ? "overflow-hidden touch-none"
+          : reader.lineModeOn && !viewport.isZoomed
+            ? "overflow-y-auto overflow-x-hidden touch-pan-y"
+            : viewport.isZoomed
+              ? "overflow-auto touch-pan-x touch-pan-y"
+              : "overflow-auto touch-pan-y"
       } ${paddingClass} ${surfaceClass}`}
-      style={surfaceStyle}
+      style={centerLines ? { ...surfaceStyle, scrollbarWidth: "none" } : surfaceStyle}
+      {...(reader.lineMode ? reader.swipeHandlers : {})}
     >
       <div
         ref={viewport.contentRef}
@@ -380,6 +422,10 @@ function ScorePages<T extends ScoreAnnotation>({
         )}
       </div>
       {slots.afterPages}
+      {reader.lineModeOn ? (
+        // Espaço para o último sistema também chegar ao topo da tela.
+        <div className="h-[85%] w-full shrink-0" aria-hidden />
+      ) : null}
     </div>
   );
 }
