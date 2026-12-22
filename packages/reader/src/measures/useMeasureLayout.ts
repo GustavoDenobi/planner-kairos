@@ -84,8 +84,9 @@ export function useMeasureLayout({ layout, update, flush, saveStatus }: MeasureL
       return {
         setPageBoundaries: (page: number, values: number[] | null) =>
           update((current) => {
-            const next = withPageBoundaries(current, page, values);
-            return values ? freeze(next, page) : next;
+            if (!values) return withPageBoundaries(current, page, null);
+            const bands = bandsWith(page, current.boundaries[page]) ?? [];
+            return freeze(withPageBoundaries(freeze(current, page), page, values, bands), page);
           }),
         setBars: (page: number, index: number, values: number[]) =>
           update((current) => withSystemBars(freeze(current, page), page, index, values)),

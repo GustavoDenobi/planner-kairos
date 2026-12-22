@@ -208,6 +208,8 @@ export function SystemBandsEditor({
       // (a volta acontece no fim do compasso, não na barra que o abre).
       if (near >= 0) return;
       bars.push(x);
+      // Os compassos seguintes mudam de posição: o painel aberto seria de outro.
+      setOpenMeasure(null);
       onBarsChange(
         index,
         bars.sort((a, b) => a - b),
@@ -390,8 +392,10 @@ export function SystemBandsEditor({
                       <button
                         type="button"
                         key={`n-${measure}`}
-                        className="absolute top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center whitespace-nowrap rounded-md bg-[#800020] px-2 py-0.5 text-sm font-semibold leading-5 text-white shadow-md"
+                        className="absolute z-10 flex -translate-x-1/2 flex-col items-center whitespace-nowrap rounded-md bg-[#800020] px-2 py-0.5 text-sm font-semibold leading-5 text-white shadow-md"
                         style={{
+                          // Logo abaixo da divisória, livre dos botões que ficam sobre ela.
+                          top: `calc(${barStart} + 0.875rem)`,
                           left: `${((x + (system.starts[measure + 1] ?? bands[index]?.staffRight ?? 1)) / 2) * 100}%`,
                         }}
                         onClick={(event) => {
