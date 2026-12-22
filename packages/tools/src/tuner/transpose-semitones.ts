@@ -57,6 +57,28 @@ export function transposeKeyPitchClass(semitones: number): string {
   return formatTransposeKeyDisplay(pitchClass);
 }
 
+/** "+2 semitons", "−1 semitom", "0 semitons". */
+export function formatSemitones(semitones: number): string {
+  const clamped = clampPartTransposeSemitones(semitones);
+  const sign = clamped > 0 ? '+' : clamped < 0 ? '−' : '';
+  return `${sign}${Math.abs(clamped)} ${Math.abs(clamped) === 1 ? 'semitom' : 'semitons'}`;
+}
+
+const SOLFEGE_BY_SEMITONE = [
+  'Dó', 'Dó♯', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Si♭', 'Si',
+] as const;
+
+/** O efeito no afinador, com o Dó de exemplo. */
+export function describeTransposition(semitones: number): string {
+  const clamped = clampPartTransposeSemitones(semitones);
+  if (clamped === 0) return 'Mostra a nota que soa';
+  if (clamped % 12 === 0) {
+    const octaves = Math.abs(clamped) / 12;
+    return `Mostra ${octaves} oitava${octaves > 1 ? 's' : ''} ${clamped > 0 ? 'acima' : 'abaixo'}`;
+  }
+  return `Soa Dó, aparece ${SOLFEGE_BY_SEMITONE[((clamped % 12) + 12) % 12]}`;
+}
+
 export function formatTransposeKeyWithSemitones(semitones: number): string {
   const clamped = clampPartTransposeSemitones(semitones);
   const key = transposeKeyPitchClass(clamped);

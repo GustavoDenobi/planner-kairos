@@ -1,10 +1,8 @@
 import { useCallback } from 'react';
-import { IconChevronLeft, IconChevronRight, IconReturn } from '@kairos/ui/icons';
+import { IconChevronLeft, IconChevronRight } from '@kairos/ui/icons';
 import type { ScoreAnnotation, ScoreTocEntry } from '../format';
 import { toNormalizedCoords } from '../geometry';
-import { readerIconButtonClass, type ScoreReaderController } from '../ui';
-import { ScoreShortcutEditor } from './ScoreShortcutEditor';
-import { ScoreShortcutOverlay } from './ScoreShortcutOverlay';
+import type { ScoreReaderController } from '../ui';
 import { ScoreTocEditor, ScoreTocPanel, type TocSuggestionResult } from './ScoreTocEditor';
 import { ScoreTocOverlay } from './ScoreTocOverlay';
 import type { ScoreNavigationController } from './useScoreNavigation';
@@ -14,22 +12,7 @@ type NavigationProps<T extends ScoreAnnotation> = {
   reader: ScoreReaderController<T>;
 };
 
-/** Botão da barra que abre o editor de atalhos. */
-export function ScoreShortcutsButton({ navigation }: { navigation: ScoreNavigationController }) {
-  return (
-    <button
-      type="button"
-      onClick={() => navigation.setShortcutEditorOpen(true)}
-      aria-label="Atalhos de navegação"
-      title="Atalhos"
-      className={readerIconButtonClass(navigation.shortcutEditorOpen)}
-    >
-      <IconReturn className="h-4 w-4" />
-    </button>
-  );
-}
-
-/** Atalhos e entradas do sumário por cima de uma página (slot `pageOverlay`). */
+/** Entradas do sumário por cima de uma página (slot `pageOverlay`). */
 export function ScoreNavigationOverlay<T extends ScoreAnnotation>({
   navigation,
   reader,
@@ -38,16 +21,6 @@ export function ScoreNavigationOverlay<T extends ScoreAnnotation>({
   const { isPicking } = navigation;
   return (
     <>
-      <ScoreShortcutOverlay
-        shortcuts={navigation.shortcuts}
-        pageNumber={pageNumber}
-        onShortcutPress={(shortcut) => navigation.goToShortcut(shortcut, reader)}
-        inverted={reader.inverted}
-        disabled={isPicking}
-        visible={navigation.shortcutsVisible}
-        pulsingShortcutId={navigation.pulsingShortcutId}
-        pulseToken={navigation.pulseToken}
-      />
       {navigation.tocEditorOpen || navigation.tocPanelOpen ? (
         <ScoreTocOverlay
           entries={navigation.tocEntries}
@@ -80,7 +53,6 @@ function PickingBar<T extends ScoreAnnotation>({
   tocPickHint,
 }: NavigationProps<T> & { tocPickHint: string }) {
   const { currentPage, numPages } = reader;
-  const pickKind = navigation.shortcutPickRequest?.kind;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-4">
       <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-lg border border-primary bg-primary/90 px-4 py-2 text-sm font-medium text-white shadow-md">
@@ -109,13 +81,7 @@ function PickingBar<T extends ScoreAnnotation>({
             </button>
           </>
         )}
-        <p>
-          {pickKind === 'anchor'
-            ? 'Toque na partitura para posicionar o botão'
-            : pickKind === 'target'
-              ? 'Toque na partitura para definir a posição de destino'
-              : tocPickHint}
-        </p>
+        <p>{tocPickHint}</p>
         <button
           type="button"
           onClick={navigation.cancelPick}
@@ -136,7 +102,7 @@ type ScoreNavigationPanelsProps<T extends ScoreAnnotation> = NavigationProps<T> 
   tocPickHint?: string;
 };
 
-/** Janelas do sumário e dos atalhos; ficam dentro do `ScoreReader`. */
+/** Janelas do sumário; ficam dentro do `ScoreReader`. */
 export function ScoreNavigationPanels<T extends ScoreAnnotation>({
   navigation,
   reader,
@@ -147,19 +113,11 @@ export function ScoreNavigationPanels<T extends ScoreAnnotation>({
   const {
     tocEntries,
     tocStore,
-    shortcutStore,
     setTocEditorOpen,
     setTocPickActive,
     setTocPickResult,
-    setShortcutEditorOpen,
-    setShortcutPickRequest,
-    setShortcutPickResult,
   } = navigation;
   const consumeTocPick = useCallback(() => setTocPickResult(null), [setTocPickResult]);
-  const consumeShortcutPick = useCallback(
-    () => setShortcutPickResult(null),
-    [setShortcutPickResult],
-  );
 
   return (
     <>
@@ -214,28 +172,6 @@ export function ScoreNavigationPanels<T extends ScoreAnnotation>({
             }
             return created.length;
           }}
-        />
-      ) : null}
-      {shortcutStore ? (
-        <ScoreShortcutEditor
-          open={navigation.shortcutEditorOpen}
-          shortcuts={navigation.shortcuts}
-          numPages={reader.numPages}
-          buttonsVisible={navigation.shortcutsVisible}
-          onButtonsVisibleChange={navigation.onShortcutsVisibleChange}
-          pickRequest={navigation.shortcutPickRequest}
-          lastPick={navigation.shortcutPickResult}
-          onPickConsumed={consumeShortcutPick}
-          onClose={() => {
-            setShortcutEditorOpen(false);
-            setShortcutPickRequest(null);
-            setShortcutPickResult(null);
-          }}
-          onRequestPick={setShortcutPickRequest}
-          onCreate={async (input) => void (await shortcutStore.create(input))}
-          onUpdate={async (id, input) => void (await shortcutStore.update(id, input))}
-          onDelete={shortcutStore.delete}
-          onReorder={async (orderedIds) => void (await shortcutStore.reorder(orderedIds))}
         />
       ) : null}
     </>

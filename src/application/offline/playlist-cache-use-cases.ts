@@ -1,5 +1,7 @@
 import type { OfflineAnnotationStore } from '@/application/ports/offline-annotation-store';
 import type { OfflineNavigationShortcutStore } from '@/application/ports/offline-navigation-shortcut-store';
+import type { OfflineMeasureLayoutStore } from '@/application/ports/offline-measure-layout-store';
+import type { PieceFileMeasureLayoutRepository } from '@/application/ports/piece-file-measure-layout-repository';
 import type { OfflineTocEntryStore } from '@/application/ports/offline-toc-entry-store';
 import type { OfflineFileCache } from '@/application/ports/offline-file-cache';
 import type { OfflinePlaylistCache } from '@/application/ports/offline-playlist-cache';
@@ -17,6 +19,7 @@ import type {
 } from '@/domain/repertoire';
 import { Result } from '@/domain/shared';
 import { cachePieceFileForOffline, isBrowserOnline } from './file-cache-use-cases';
+import { cacheMeasureLayout } from './measure-layout-offline-use-cases';
 import type { CachePlaylistProgress } from './types';
 
 function isPlaylistItemAvailable(item: ReadingPlaylistItemDetail): boolean {
@@ -63,6 +66,11 @@ async function removeUnreferencedFiles(
   }
 }
 
+export type MeasureLayoutPorts = {
+  repo: PieceFileMeasureLayoutRepository;
+  store: OfflineMeasureLayoutStore;
+};
+
 async function cacheAnnotationsShortcutsAndTocForFile(
   annotationRepo: PieceFileAnnotationRepository,
   annotationStore: OfflineAnnotationStore,
@@ -71,6 +79,7 @@ async function cacheAnnotationsShortcutsAndTocForFile(
   navigationShortcutStore: OfflineNavigationShortcutStore,
   tocRepo: PieceFileTocEntryRepository,
   tocStore: OfflineTocEntryStore,
+  measureLayouts: MeasureLayoutPorts,
   organizationId: string,
   pieceFileId: string,
 ): Promise<void> {
@@ -128,6 +137,13 @@ async function cacheAnnotationsShortcutsAndTocForFile(
       syncStatus: 'synced',
     });
   }
+
+  await cacheMeasureLayout(
+    measureLayouts.repo,
+    measureLayouts.store,
+    organizationId,
+    pieceFileId,
+  );
 }
 
 export async function cacheReadingPlaylistForOffline(
@@ -144,6 +160,7 @@ export async function cacheReadingPlaylistForOffline(
   navigationShortcutStore: OfflineNavigationShortcutStore,
   tocRepo: PieceFileTocEntryRepository,
   tocStore: OfflineTocEntryStore,
+  measureLayouts: MeasureLayoutPorts,
   organizationId: string,
   playlistId: string,
   userId: string,
@@ -196,6 +213,7 @@ export async function cacheReadingPlaylistForOffline(
         navigationShortcutStore,
         tocRepo,
         tocStore,
+        measureLayouts,
         organizationId,
         item.pieceFileId,
       );
@@ -251,6 +269,7 @@ export async function cacheUserReadingPlaylistsForOffline(
   navigationShortcutStore: OfflineNavigationShortcutStore,
   tocRepo: PieceFileTocEntryRepository,
   tocStore: OfflineTocEntryStore,
+  measureLayouts: MeasureLayoutPorts,
   organizationId: string,
   userId: string,
   onProgress?: (progress: CachePlaylistProgress) => void,
@@ -275,6 +294,7 @@ export async function cacheUserReadingPlaylistsForOffline(
     navigationShortcutStore,
     tocRepo,
     tocStore,
+    measureLayouts,
     organizationId,
     userId,
     onProgress,
@@ -303,6 +323,7 @@ async function cacheUserReadingPlaylistsForOfflineOnce(
   navigationShortcutStore: OfflineNavigationShortcutStore,
   tocRepo: PieceFileTocEntryRepository,
   tocStore: OfflineTocEntryStore,
+  measureLayouts: MeasureLayoutPorts,
   organizationId: string,
   userId: string,
   onProgress?: (progress: CachePlaylistProgress) => void,
@@ -348,6 +369,7 @@ async function cacheUserReadingPlaylistsForOfflineOnce(
       navigationShortcutStore,
       tocRepo,
       tocStore,
+      measureLayouts,
       organizationId,
       playlist.id,
       userId,

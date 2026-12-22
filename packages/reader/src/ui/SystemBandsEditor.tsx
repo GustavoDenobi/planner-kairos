@@ -25,6 +25,10 @@ const PILL_BASE =
   "pointer-events-auto inline-flex h-7 items-center justify-center rounded-md px-2 text-xs font-medium shadow-md";
 const PILL_CLASS = `${PILL_BASE} bg-surface text-text`;
 
+/** Controles no começo da linha: seguem a borda da tela se a página passar dela. */
+const EDGE_CONTROLS_CLASS =
+  "pointer-events-auto sticky flex items-center gap-1";
+
 export type SystemBandsEditorProps = {
   /** Sistemas da página agora (ajustados ou detectados). */
   bands: readonly SystemBand[];
@@ -33,6 +37,8 @@ export type SystemBandsEditorProps = {
   onChange: (boundaries: number[]) => void;
   /** Volta à detecção automática. */
   onReset: () => void;
+  /** A página não tem música: tira as linhas dela. */
+  onIgnorePage?: () => void;
   /** Numeração e itens do Sumário de cada sistema da página. */
   measures?: readonly SystemMeasures[];
   /** Barras do sistema (ajustadas ou detectadas), em fração da largura. */
@@ -77,6 +83,7 @@ export function SystemBandsEditor({
   isManual,
   onChange,
   onReset,
+  onIgnorePage,
   measures,
   barsFor,
   onBarsChange,
@@ -282,6 +289,13 @@ export function SystemBandsEditor({
     setTocLabel("");
   };
 
+  /** Encosta no começo da parte visível, depois de `offset`. */
+  const edgeStyle = (offset: string) => ({
+    left: offset,
+    marginLeft: `calc(${visibleX.left * 100}% + ${offset})`,
+  });
+
+  // A camada deixa passar os toques; cada grupo de controles os liga de volta.
   return (
     <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20">
       {shown.slice(0, -1).map((top, index) => {
@@ -295,6 +309,11 @@ export function SystemBandsEditor({
         const staffBottom =
           band && !dragging ? (band.staffBottom - top) / height : 0.85;
         const bars = barsFor(index);
+        // As barras vão de uma divisória à outra; as posições são em relação à pauta.
+        const staffHeight = Math.max(0.05, staffBottom - staffTop);
+        const barStart = `${(-staffTop / staffHeight) * 100}%`;
+        const barEnd = `${((1 - staffTop) / staffHeight) * 100}%`;
+        const barLength = `${100 / staffHeight}%`;
         return (
           <div
             key={`band-${index}`}
@@ -305,7 +324,7 @@ export function SystemBandsEditor({
               className="pointer-events-auto absolute inset-x-0 cursor-crosshair"
               style={{
                 top: `${staffTop * 100}%`,
-                height: `${Math.max(0.05, staffBottom - staffTop) * 100}%`,
+                height: `${staffHeight * 100}%`,
               }}
               onClick={toggleBar(index)}
               role="presentation"
@@ -319,16 +338,15 @@ export function SystemBandsEditor({
                 return (
                   <span key={`bar-${bar}`}>
                     <span
-                      className="pointer-events-none absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-primary/75"
-                      style={{ left: `${x * 100}%` }}
+                      className="pointer-events-none absolute -translate-x-1/2 border-l-2 border-dashed border-primary"
+                      style={{ left: `${x * 100}%`, top: barStart, height: barLength }}
                     />
                     <button
                       type="button"
                       className="absolute z-30 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full bg-primary text-white shadow-md"
                       style={{
                         left: `${x * 100}%`,
-                        // Em cima da divisória que fecha o sistema.
-                        top: `${((1 - staffTop) / Math.max(0.05, staffBottom - staffTop)) * 100}%`,
+                        top: barEnd,
                         touchAction: "none",
                       }}
                       onClick={(event) => event.stopPropagation()}
@@ -432,122 +450,139 @@ export function SystemBandsEditor({
                 />
               ) : null}
             </div>
+            {/* Com o menu aberto, fica por cima dos botões das linhas de baixo. */}
             <div
-              className="absolute top-6 z-40 flex items-center gap-1"
-              style={{ left: `calc(${visibleX.left * 100}% + 0.25rem)` }}
-              onClick={(event) => event.stopPropagation()}
+              className={`absolute inset-x-0 top-0 flex -translate-y-1/2 ${lineMenu === index ? "z-50" : "z-40"}`}
             >
-              {/* Opções da linha num menu só, no começo dela: o meio fica para os compassos. */}
-              <div className="relative">
-                <button
-                  type="button"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-800 text-base text-white shadow-md"
-                  onClick={() =>
-                    setLineMenu((open) => (open === index ? null : index))
-                  }
-                  aria-expanded={lineMenu === index}
-                  aria-label={`Opções da linha ${index + 1}`}
-                >
-                  ⋯
-                </button>
-                {lineMenu === index ? (
-                  <div className="absolute left-0 top-full z-30 mt-1 flex w-max flex-col gap-1 rounded-lg bg-blue-800 p-1 shadow-xl">
-                    {index > 0 ? (
+              <div
+                className={EDGE_CONTROLS_CLASS}
+                style={edgeStyle("2.25rem")}
+                onClick={(event) => event.stopPropagation()}
+              >
+                {/* Opções da linha num menu só, ao lado do botão de arrastar: o meio fica para os compassos. */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-800 text-base text-white shadow-md"
+                    onClick={() =>
+                      setLineMenu((open) => (open === index ? null : index))
+                    }
+                    aria-expanded={lineMenu === index}
+                    aria-label={`Opções da linha ${index + 1}`}
+                  >
+                    ⋯
+                  </button>
+                  {lineMenu === index ? (
+                    <div className="absolute left-0 top-full z-30 mt-1 flex w-max flex-col gap-1 rounded-lg bg-blue-800 p-1 shadow-xl">
+                      {index > 0 ? (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
+                          onClick={() => {
+                            setLineMenu(null);
+                            merge(index);
+                          }}
+                          aria-label={`Remover a divisão acima da linha ${index + 1}`}
+                        >
+                          Remover divisão (juntar com a de cima)
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
                         onClick={() => {
                           setLineMenu(null);
-                          merge(index);
+                          split(index);
                         }}
-                        aria-label={`Remover a divisão acima da linha ${index + 1}`}
+                        aria-label={`Dividir o sistema ${index + 1} em dois`}
                       >
-                        Remover divisão (juntar com a de cima)
+                        Dividir a linha em duas
+                      </button>
+                      {isManual ? (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
+                          onClick={() => {
+                            setLineMenu(null);
+                            onReset();
+                          }}
+                          title="Desfaz divisões, barras, andamentos e saltos ajustados nesta página"
+                        >
+                          Voltar a página ao automático
+                        </button>
+                      ) : null}
+                      {onIgnorePage ? (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
+                          onClick={() => {
+                            setLineMenu(null);
+                            onIgnorePage();
+                          }}
+                        >
+                          Ignorar esta página
+                        </button>
+                      ) : null}
+                      {onAddTocEntry && system?.tocEntries.length === 0 ? (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
+                          onClick={() => {
+                            setLineMenu(null);
+                            setTocLabel("");
+                            setNamingIndex(index);
+                          }}
+                        >
+                          Começar item do Sumário aqui
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {system?.tocEntries.map((entry) => (
+                  <span
+                    key={entry.id}
+                    className={`${PILL_BASE} gap-1 bg-primary pr-1 text-white`}
+                  >
+                    {entry.label}
+                    {onRemoveTocEntry ? (
+                      <button
+                        type="button"
+                        className="h-5 w-5 rounded hover:bg-white/20"
+                        onClick={() => onRemoveTocEntry(entry.id)}
+                        aria-label={`Tirar "${entry.label}" do Sumário`}
+                      >
+                        ×
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
-                      onClick={() => {
-                        setLineMenu(null);
-                        split(index);
+                  </span>
+                ))}
+                {onAddTocEntry && namingIndex === index ? (
+                  <form
+                    onSubmit={submitTocEntry}
+                    className={`${PILL_CLASS} gap-1 px-1`}
+                  >
+                    <input
+                      autoFocus
+                      value={tocLabel}
+                      onChange={(event) => setTocLabel(event.target.value)}
+                      onKeyDown={(event) => {
+                        event.stopPropagation();
+                        if (event.key === "Escape") setNamingIndex(null);
                       }}
-                      aria-label={`Dividir o sistema ${index + 1} em dois`}
+                      placeholder="Nome da lição ou música"
+                      aria-label="Nome do item do Sumário"
+                      className="h-6 w-40 rounded bg-bg px-1 text-xs text-text outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-6 rounded bg-primary px-2 text-white"
                     >
-                      Dividir a linha em duas
+                      OK
                     </button>
-                    {isManual ? (
-                      <button
-                        type="button"
-                        className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
-                        onClick={() => {
-                          setLineMenu(null);
-                          onReset();
-                        }}
-                        title="Desfaz as divisões ajustadas à mão nesta página"
-                      >
-                        Voltar as divisões ao automático
-                      </button>
-                    ) : null}
-                    {onAddTocEntry && system?.tocEntries.length === 0 ? (
-                      <button
-                        type="button"
-                        className="h-8 rounded-md px-3 text-left text-xs text-white hover:bg-white/15"
-                        onClick={() => {
-                          setLineMenu(null);
-                          setTocLabel("");
-                          setNamingIndex(index);
-                        }}
-                      >
-                        Começar item do Sumário aqui
-                      </button>
-                    ) : null}
-                  </div>
+                  </form>
                 ) : null}
               </div>
-              {system?.tocEntries.map((entry) => (
-                <span
-                  key={entry.id}
-                  className={`${PILL_BASE} gap-1 bg-primary pr-1 text-white`}
-                >
-                  {entry.label}
-                  {onRemoveTocEntry ? (
-                    <button
-                      type="button"
-                      className="h-5 w-5 rounded hover:bg-white/20"
-                      onClick={() => onRemoveTocEntry(entry.id)}
-                      aria-label={`Tirar "${entry.label}" do Sumário`}
-                    >
-                      ×
-                    </button>
-                  ) : null}
-                </span>
-              ))}
-              {onAddTocEntry && namingIndex === index ? (
-                <form
-                  onSubmit={submitTocEntry}
-                  className={`${PILL_CLASS} gap-1 px-1`}
-                >
-                  <input
-                    autoFocus
-                    value={tocLabel}
-                    onChange={(event) => setTocLabel(event.target.value)}
-                    onKeyDown={(event) => {
-                      event.stopPropagation();
-                      if (event.key === "Escape") setNamingIndex(null);
-                    }}
-                    placeholder="Nome da lição ou música"
-                    aria-label="Nome do item do Sumário"
-                    className="h-6 w-40 rounded bg-bg px-1 text-xs text-text outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-6 rounded bg-primary px-2 text-white"
-                  >
-                    OK
-                  </button>
-                </form>
-              ) : null}
             </div>
           </div>
         );
@@ -559,24 +594,23 @@ export function SystemBandsEditor({
             className="absolute inset-x-0 h-0"
             style={{ top: `${value * 100}%` }}
           >
-            <div className="absolute inset-x-0 -top-px h-0.5 bg-blue-800/75" />
-            <div
-              className="absolute top-0 flex -translate-y-1/2 items-center gap-1"
-              style={{ left: `calc(${visibleX.left * 100}% + 0.25rem)` }}
-            >
-              <button
-                type="button"
-                className="flex h-7 w-7 cursor-ns-resize items-center justify-center rounded-full bg-blue-800 text-white shadow-md"
-                style={{ touchAction: "none" }}
-                onPointerDown={startDrag(index)}
-                onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={() => setDragging(null)}
-                aria-label="Arrastar divisão"
-                title="Arraste para ajustar"
-              >
-                <DragArrows />
-              </button>
+            <div className="absolute inset-x-0 -top-px border-t-2 border-dashed border-blue-800/75" />
+            <div className="absolute inset-x-0 top-0 z-30 flex -translate-y-1/2">
+              <div className={EDGE_CONTROLS_CLASS} style={edgeStyle("0.25rem")}>
+                <button
+                  type="button"
+                  className="flex h-7 w-7 cursor-ns-resize items-center justify-center rounded-full bg-blue-800 text-white shadow-md"
+                  style={{ touchAction: "none" }}
+                  onPointerDown={startDrag(index)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={() => setDragging(null)}
+                  aria-label="Arrastar divisão"
+                  title="Arraste para ajustar"
+                >
+                  <DragArrows />
+                </button>
+              </div>
             </div>
           </div>
         );

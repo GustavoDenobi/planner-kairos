@@ -2,7 +2,8 @@ import type { AssignmentWithDetails } from '@/domain/ensemble';
 import { isGroupWriterRole } from '@/domain/ensemble';
 import type { PieceFilePartLink } from '@/domain/repertoire';
 
-export function resolveCanManageNavigationShortcuts(input: {
+/** Quem ajusta a partitura para todos: compassos e sumário. */
+export function resolveCanManageScore(input: {
   isAdmin: boolean;
   assignments: AssignmentWithDetails[];
   pieceGroupIds: string[];

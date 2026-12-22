@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveCanManageNavigationShortcuts } from './resolve-can-manage-navigation-shortcuts';
+import { resolveCanManageScore } from './resolve-can-manage-score';
 
-describe('resolveCanManageNavigationShortcuts', () => {
+describe('resolveCanManageScore', () => {
   it('allows admins', () => {
     expect(
-      resolveCanManageNavigationShortcuts({
+      resolveCanManageScore({
         isAdmin: true,
         assignments: [],
         pieceGroupIds: [],
@@ -17,7 +17,7 @@ describe('resolveCanManageNavigationShortcuts', () => {
 
   it('allows teachers linked to the piece group', () => {
     expect(
-      resolveCanManageNavigationShortcuts({
+      resolveCanManageScore({
         isAdmin: false,
         assignments: [
           {
@@ -42,7 +42,7 @@ describe('resolveCanManageNavigationShortcuts', () => {
 
   it('allows section leads when the file matches their section parts', () => {
     expect(
-      resolveCanManageNavigationShortcuts({
+      resolveCanManageScore({
         isAdmin: false,
         assignments: [
           {
@@ -67,7 +67,7 @@ describe('resolveCanManageNavigationShortcuts', () => {
 
   it('denies regular members', () => {
     expect(
-      resolveCanManageNavigationShortcuts({
+      resolveCanManageScore({
         isAdmin: false,
         assignments: [
           {

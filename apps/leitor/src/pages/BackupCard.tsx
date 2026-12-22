@@ -119,9 +119,9 @@ export function BackupCard() {
         <IconDownload className="h-5 w-5 shrink-0" aria-hidden />
         Backup
         <FieldHelp label="Backup">
-          Guarda obras, partituras, anotações, setlists e gravações em um arquivo só, que você salva
-          no Google Drive ou em uma pasta. Restaurar troca tudo o que está no app pelo conteúdo do
-          arquivo. Os ajustes de tela e das ferramentas não entram.
+          Guarda obras, partituras, anotações, ajustes de compassos, setlists e gravações em um
+          arquivo só, que você salva no Google Drive ou em uma pasta. Restaurar troca tudo o que está
+          no app pelo conteúdo do arquivo. Os ajustes de tela e das ferramentas não entram.
         </FieldHelp>
       </h2>
       <p className="mt-2 text-sm text-muted">

@@ -157,7 +157,7 @@ describe('arquivos da obra', () => {
   });
 });
 
-describe('sumário e atalhos', () => {
+describe('sumário', () => {
   it('guarda, altera, reordena e apaga junto com o arquivo', async () => {
     const { navigation, repertoire } = library;
     const { pieceId, fileId } = await importOne();
@@ -180,25 +180,10 @@ describe('sumário e atalhos', () => {
       { label: 'Coda', targetPageNumber: 4, targetY: null, endPageNumber: 5 },
     ]);
 
-    const shortcut = {
-      targetPageNumber: 2,
-      targetX: 0.5,
-      targetY: 0.5,
-      anchorPageNumber: 3,
-      anchorX: 0.9,
-      anchorY: 0.9,
-    };
-    const segno = await navigation.shortcuts.create(fileId, { label: 'Segno', ...shortcut });
-    const fine = await navigation.shortcuts.create(fileId, { label: 'Fine', ...shortcut });
-    expect(segno).toMatchObject({ label: 'Segno', ...shortcut });
-    expect(fine.color).not.toBe(segno.color);
-    await navigation.shortcuts.remove(segno.id);
-    expect((await navigation.shortcuts.list(fileId)).map(({ label }) => label)).toEqual(['Fine']);
-    expect(await navigation.shortcuts.list(otherFile)).toEqual([]);
+    expect(await navigation.toc.list(otherFile)).toEqual([]);
 
     await repertoire.removePiece(pieceId);
     expect(await navigation.toc.list(fileId)).toEqual([]);
-    expect(await navigation.shortcuts.list(fileId)).toEqual([]);
   });
 });
 

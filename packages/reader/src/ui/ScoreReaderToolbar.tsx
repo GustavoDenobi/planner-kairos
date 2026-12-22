@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { MAX_PDF_SCALE, MIN_PDF_SCALE } from "../geometry";
 import type { ScoreAnnotation } from "../format";
 import type { AnnotationSaveStatus } from "../annotations";
+import { DetectContentHelp, ReadingModesHelp } from "./ReaderHelp";
 import { AnnotationToolOptions } from "./AnnotationToolOptions";
 import { AnnotationToolPicker } from "./AnnotationToolPicker";
 import { PdfColorModeDropdown } from "./PdfColorModeDropdown";
@@ -11,10 +12,13 @@ import {
   IconCheck,
   IconChevronLeft,
   IconLineByLine,
+  IconList,
   IconLoader,
   IconMaximize,
+  IconMeasures,
   IconMinimize,
   IconPen,
+  IconSettings,
   IconUndo,
   IconZoomIn,
 } from "@kairos/ui/icons";
@@ -28,10 +32,66 @@ const ROW_CLASS =
 const PANEL_ROW_CLASS = `${ROW_CLASS} border-t border-border`;
 /** Linha principal: no celular em pé, tudo numa linha só (botões e espaços menores). */
 const MAIN_ROW_CLASS = `${ROW_CLASS} max-sm:gap-x-1 max-sm:px-1`;
+/** No celular os botões encolhem só o que faltar para caberem todos na linha. */
 const GROUP_CLASS =
-  "flex shrink-0 items-center justify-center gap-1.5 max-sm:gap-0.5 lg:gap-2";
+  "flex items-center justify-center gap-1.5 max-sm:w-full max-sm:gap-0.5 max-sm:*:w-8 max-sm:*:min-w-0 max-sm:*:shrink max-sm:[&>div>button]:w-full sm:flex-wrap lg:gap-2";
 const ZOOM_BUTTON_CLASS =
-  "rounded-lg border border-border px-2 py-1 text-sm text-text";
+  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg bg-border/60 px-2.5 text-sm text-text hover:bg-border";
+
+/** Liga e desliga; a explicação e as configurações ficam no mesmo bloco. */
+export function ReaderSwitch({
+  checked,
+  onToggle,
+  help,
+  settings,
+  children,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  /** O "?" que explica. */
+  help?: ReactNode;
+  /** Engrenagem que abre as configurações disto. */
+  settings?: { label: string; onOpen: () => void };
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-border/60">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={onToggle}
+        className="inline-flex h-full items-center gap-2 rounded-lg px-2.5 text-sm text-text hover:bg-border"
+      >
+        <span
+          aria-hidden
+          className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
+            checked ? "bg-primary" : "bg-muted/60"
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+              checked ? "translate-x-3.5" : "translate-x-0.5"
+            }`}
+          />
+        </span>
+        <span className="whitespace-nowrap">{children}</span>
+      </button>
+      {help ? <span className="-ml-1 inline-flex items-center pr-2">{help}</span> : null}
+      {settings ? (
+        <button
+          type="button"
+          onClick={settings.onOpen}
+          aria-label={settings.label}
+          title={settings.label}
+          className="inline-flex h-full w-9 items-center justify-center rounded-r-lg border-l border-border text-text hover:bg-border"
+        >
+          <IconSettings className="h-4 w-4" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
 
 /** Botão quadrado da barra do leitor; use nos slots para manter o visual. */
 export const readerIconButtonClass = (active = false) =>
@@ -42,10 +102,10 @@ export const readerIconButtonClass = (active = false) =>
   }`;
 
 export type ScoreReaderToolbarSlots = {
-  /** Botões depois do modo de leitura (ex.: áudios). */
+  /** Botões depois do modo de leitura, e do Sumário (ex.: áudios). */
   viewTools?: ReactNode;
-  /** No painel de leitura, com a leitura linha a linha: abre as configurações dela. */
-  readingSettings?: ReactNode;
+  /** Leitura linha a linha: as configurações e a gravação do ajuste de compassos. */
+  lineReading?: { onOpenSettings: () => void; saveStatus: AnnotationSaveStatus };
   /** Ferramentas do app (metrônomo, afinador, gravador…). */
   tools?: ReactNode;
   /**
@@ -53,8 +113,6 @@ export type ScoreReaderToolbarSlots = {
    * que entra direto na anotação.
    */
   layerMenu?: ReactNode;
-  /** Botões no fim da barra. */
-  toolbarEnd?: ReactNode;
 };
 
 type ReaderProps<T extends ScoreAnnotation> = {
@@ -72,7 +130,7 @@ function FullscreenIcon({ active }: { active: boolean }) {
 function ZoomControls<T extends ScoreAnnotation>({ reader }: ReaderProps<T>) {
   const { viewport, detectContent } = reader;
   return (
-    <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-1.5 lg:gap-2">
       <button
         type="button"
         onClick={() =>
@@ -120,28 +178,13 @@ function ZoomControls<T extends ScoreAnnotation>({ reader }: ReaderProps<T>) {
         <span className="lg:hidden">Página</span>
         <span className="hidden lg:inline">Ajustar página</span>
       </button>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={detectContent}
-        onClick={reader.toggleDetectContent}
-        className={`flex items-center gap-2 ${ZOOM_BUTTON_CLASS}`}
-        title="Recorta as margens em branco ao ajustar o zoom"
+      <ReaderSwitch
+        checked={detectContent}
+        onToggle={reader.toggleDetectContent}
+        help={<DetectContentHelp />}
       >
-        <span
-          aria-hidden
-          className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
-            detectContent ? "bg-primary" : "bg-border"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
-              detectContent ? "translate-x-3.5" : "translate-x-0.5"
-            }`}
-          />
-        </span>
-        <span className="whitespace-nowrap">Detectar conteúdo</span>
-      </button>
+        Detectar conteúdo
+      </ReaderSwitch>
     </div>
   );
 }
@@ -196,7 +239,8 @@ function ToolOptions<T extends ScoreAnnotation>({ reader }: ReaderProps<T>) {
   }
 }
 
-function SaveStatus({ status }: { status: AnnotationSaveStatus }) {
+/** Situação da gravação automática. */
+export function SaveStatus({ status }: { status: AnnotationSaveStatus }) {
   const className = "flex h-8 w-8 shrink-0 items-center justify-center";
   if (status === "error") {
     return (
@@ -287,8 +331,11 @@ function AnnotationBar<T extends ScoreAnnotation>({
 }
 
 const SEGMENT_GROUP_CLASS = "inline-flex shrink-0 rounded-lg bg-border/60 p-0.5";
+/** Botões presos ao "Linha a linha", no mesmo bloco azul. */
+const LINES_ACTION_CLASS =
+  "inline-flex h-8 items-center justify-center gap-1.5 border-l border-white/30 px-2.5 text-sm last:rounded-r-md hover:bg-white/15";
 const segmentClass = (active: boolean) =>
-  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm ${
+  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm max-sm:px-2 ${
     active ? "bg-primary text-white shadow-sm" : "text-text hover:bg-border"
   }`;
 
@@ -313,6 +360,10 @@ const READING_MODE_META: Record<
   },
 };
 
+/** Botão da barra que mostra o nome quando há largura. */
+const labeledButtonClass = (active: boolean) =>
+  `${readerIconButtonClass(active)} lg:w-auto lg:gap-1.5 lg:px-2.5`;
+
 /** Botão da barra que abre o painel de modo de leitura. */
 function ReadingModeButton<T extends ScoreAnnotation>({ reader }: ReaderProps<T>) {
   const open = reader.toolbarPanel === "reading";
@@ -324,7 +375,7 @@ function ReadingModeButton<T extends ScoreAnnotation>({ reader }: ReaderProps<T>
       aria-expanded={open}
       aria-label={`Modo de leitura: ${meta.label}`}
       title="Modo de leitura"
-      className={`${readerIconButtonClass(open)} lg:h-9 lg:w-auto lg:gap-1.5 lg:px-2.5`}
+      className={labeledButtonClass(open)}
     >
       {meta.icon}
       <span className="hidden lg:inline">{meta.short}</span>
@@ -332,45 +383,87 @@ function ReadingModeButton<T extends ScoreAnnotation>({ reader }: ReaderProps<T>
   );
 }
 
-/** Painel do modo de leitura: modo, passo da leitura linha a linha e ajuste das linhas. */
+/** Painel do modo de leitura: o modo e, ajustando os compassos, o fim do ajuste. */
 function ReadingPanel<T extends ScoreAnnotation>({
   reader,
-  settings,
-}: ReaderProps<T> & { settings?: ReactNode }) {
+  lineReading,
+}: ReaderProps<T> & Pick<ScoreReaderToolbarSlots, "lineReading">) {
   const modes: ReaderReadingMode[] = reader.lineModeAvailable
     ? ["horizontal", "vertical", "lines"]
     : ["horizontal", "vertical"];
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-      <div className={SEGMENT_GROUP_CLASS} role="radiogroup" aria-label="Modo de leitura">
-        {modes.map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            role="radio"
-            aria-checked={reader.readingMode === mode}
-            onClick={() => reader.setReadingMode(mode)}
-            className={segmentClass(reader.readingMode === mode)}
-          >
-            {READING_MODE_META[mode].icon}
-            <span className="sm:hidden">{READING_MODE_META[mode].short}</span>
-            <span className="max-sm:hidden">{READING_MODE_META[mode].label}</span>
-          </button>
-        ))}
+    <div
+      className={`relative flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 max-sm:gap-x-2 ${
+        // Lugar para a situação da gravação, no canto direito.
+        reader.editingLines ? "min-[430px]:px-10" : ""
+      }`}
+    >
+      <div className="flex items-center gap-2 max-sm:gap-1.5">
+        <div className={SEGMENT_GROUP_CLASS} role="radiogroup" aria-label="Modo de leitura">
+          {modes.map((mode) => {
+            const active = reader.readingMode === mode;
+            const option = (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => reader.setReadingMode(mode)}
+                className={segmentClass(active)}
+              >
+                {READING_MODE_META[mode].icon}
+                <span className="sm:hidden">{READING_MODE_META[mode].short}</span>
+                <span className="max-sm:hidden">{READING_MODE_META[mode].label}</span>
+              </button>
+            );
+            // Engrenagem e Compassos dependem da leitura linha a linha: ficam no bloco dela.
+            return mode === "lines" && active && lineReading ? (
+              <span key={mode} className="inline-flex rounded-md bg-primary text-white shadow-sm">
+                {option}
+                <button
+                  type="button"
+                  onClick={lineReading.onOpenSettings}
+                  aria-label="Configurar a leitura linha a linha"
+                  title="Configurar a leitura linha a linha"
+                  className={LINES_ACTION_CLASS}
+                >
+                  <IconSettings className="h-4 w-4" />
+                </button>
+                {/* Durante o ajuste, quem está à vista é o "Concluir ajuste". */}
+                {reader.canEditLines && !reader.editingLines ? (
+                  <button
+                    type="button"
+                    onClick={reader.toggleEditingLines}
+                    aria-label="Compassos"
+                    title="Compassos: ajustar linhas, barras, tempos e itens do Sumário"
+                    className={LINES_ACTION_CLASS}
+                  >
+                    <IconMeasures className="h-4 w-4" />
+                    <span className="max-sm:hidden">Compassos</span>
+                  </button>
+                ) : null}
+              </span>
+            ) : (
+              option
+            );
+          })}
+        </div>
+        <ReadingModesHelp modes={modes} />
       </div>
-      {reader.readingMode === "lines" ? (
+      {reader.editingLines ? (
         <>
-          {settings}
-          {/* O ajuste abre pelo botão Compassos, na barra de páginas; concluir fica aqui. */}
-          {reader.editingLines ? (
-            <button
-              type="button"
-              onClick={reader.toggleEditingLines}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white"
-            >
-              <IconCheck className="h-4 w-4" />
-              Concluir ajuste
-            </button>
+          <button
+            type="button"
+            onClick={reader.toggleEditingLines}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white"
+          >
+            <IconCheck className="h-4 w-4" />
+            Concluir ajuste
+          </button>
+          {lineReading ? (
+            <span className="absolute bottom-0 right-0 flex h-9 items-center">
+              <SaveStatus status={lineReading.saveStatus} />
+            </span>
           ) : null}
         </>
       ) : null}
@@ -381,7 +474,8 @@ function ReadingPanel<T extends ScoreAnnotation>({
 function ReadingBar<T extends ScoreAnnotation>({
   reader,
   slots,
-}: ReaderProps<T> & { slots: ScoreReaderToolbarSlots }) {
+  onOpenToc,
+}: ToolbarProps<T>) {
   const { isFullscreen, toolbarPanel, setToolbarPanel } = reader;
   const fullscreenLabel = isFullscreen ? "Sair da tela cheia" : "Tela cheia";
   return (
@@ -417,10 +511,19 @@ function ReadingBar<T extends ScoreAnnotation>({
             buttonClassName={readerIconButtonClass(reader.colorMode !== "light")}
           />
           <ReadingModeButton reader={reader} />
+          {onOpenToc ? (
+            <button
+              type="button"
+              onClick={onOpenToc}
+              aria-label="Sumário"
+              title="Sumário"
+              className={labeledButtonClass(false)}
+            >
+              <IconList className="h-4 w-4" />
+              <span className="hidden lg:inline">Sumário</span>
+            </button>
+          ) : null}
           {slots.viewTools}
-        </div>
-        <span className="h-6 w-px shrink-0 bg-border max-sm:hidden" aria-hidden />
-        <div className={GROUP_CLASS}>
           {slots.tools}
           {slots.layerMenu ??
             (reader.canAnnotate ? (
@@ -434,7 +537,6 @@ function ReadingBar<T extends ScoreAnnotation>({
                 <IconPen className="h-4 w-4" />
               </button>
             ) : null)}
-          {slots.toolbarEnd}
         </div>
       </div>
       {toolbarPanel === "zoom" ? (
@@ -445,21 +547,27 @@ function ReadingBar<T extends ScoreAnnotation>({
       {/* Ajustando, o painel fica aberto: o "Concluir ajuste" está nele. */}
       {toolbarPanel === "reading" || reader.editingLines ? (
         <div className={PANEL_ROW_CLASS}>
-          <ReadingPanel reader={reader} settings={slots.readingSettings} />
+          <ReadingPanel reader={reader} lineReading={slots.lineReading} />
         </div>
       ) : null}
     </>
   );
 }
 
+type ToolbarProps<T extends ScoreAnnotation> = ReaderProps<T> & {
+  slots: ScoreReaderToolbarSlots;
+  onOpenToc?: () => void;
+};
+
 /** Barra do leitor: botões de leitura ou, anotando, as ferramentas. */
 export function ScoreReaderToolbar<T extends ScoreAnnotation>({
   reader,
   slots,
-}: ReaderProps<T> & { slots: ScoreReaderToolbarSlots }) {
+  onOpenToc,
+}: ToolbarProps<T>) {
   return reader.isAnnotating ? (
     <AnnotationBar reader={reader} layerMenu={slots.layerMenu} />
   ) : (
-    <ReadingBar reader={reader} slots={slots} />
+    <ReadingBar reader={reader} slots={slots} onOpenToc={onOpenToc} />
   );
 }

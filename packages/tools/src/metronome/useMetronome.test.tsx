@@ -48,4 +48,26 @@ describe('useMetronome', () => {
     act(() => vi.runAllTimers());
     expect(store.saveMetronome).not.toHaveBeenCalled();
   });
+
+  it('o andamento da partitura vale só enquanto toca e não é gravado', () => {
+    const { result } = renderHook(() => useMetronome({ userId: 'u1' }), { wrapper });
+    act(() => result.current.setPlaybackTempo({ bpm: 60, beatsPerMeasure: 4 }));
+    expect(result.current.bpm).toBe(60);
+    expect(result.current.beatsPerMeasure).toBe(4);
+
+    act(() => result.current.stop());
+    act(() => vi.runAllTimers());
+    expect(result.current.bpm).toBe(92);
+    expect(result.current.beatsPerMeasure).toBe(3);
+    expect(store.saveMetronome).not.toHaveBeenCalled();
+  });
+
+  it('mudar o andamento à mão durante a partitura vale e é gravado', () => {
+    const { result } = renderHook(() => useMetronome({ userId: 'u1' }), { wrapper });
+    act(() => result.current.setPlaybackTempo({ bpm: 60 }));
+    act(() => result.current.setBpm(70));
+    act(() => vi.runAllTimers());
+    expect(result.current.bpm).toBe(70);
+    expect(store.saveMetronome).toHaveBeenCalledWith('u1', { metronomeBpm: 70 });
+  });
 });

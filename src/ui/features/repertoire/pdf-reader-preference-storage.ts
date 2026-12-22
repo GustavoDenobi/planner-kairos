@@ -39,8 +39,13 @@ export type PdfReaderPreferences = {
   /** Modo de cor da partitura; `inverted` acompanha `colorMode === 'dark'`. */
   colorMode?: PdfColorMode;
   navigation: PdfNavigationMode;
-  navigationShortcutsVisible?: boolean;
   detectContent?: boolean;
+  /** Na rolagem vertical, lê linha a linha. */
+  lineByLine?: boolean;
+  /** Linhas por toque na leitura linha a linha. */
+  lineStep?: number;
+  /** Quantos tempos antes do fim da linha o avanço automático passa à seguinte. */
+  leadBeats?: number;
   metronomeBpm?: number;
   metronomeBeatsPerMeasure?: number;
   metronomeVolume?: number;
@@ -57,11 +62,15 @@ export const DEFAULT_METRONOME_VOLUME = 0.8;
 
 export { DEFAULT_ANNOTATION_TOOL_PREFERENCES };
 
+/** Por padrão a próxima linha aparece um tempo antes do fim. */
+const DEFAULT_LEAD_BEATS = 1;
+const MAX_LEAD_BEATS = 8;
+const MAX_LINE_STEP = 4;
+
 const DEFAULT_PREFERENCES: PdfReaderPreferences = {
   inverted: false,
   colorMode: "light",
   navigation: "horizontal",
-  navigationShortcutsVisible: true,
   detectContent: true,
   metronomeBpm: DEFAULT_METRONOME_BPM,
   metronomeBeatsPerMeasure: DEFAULT_METRONOME_BEATS,
@@ -101,6 +110,12 @@ function parseMetronomeVolume(value: unknown): number {
     return DEFAULT_METRONOME_VOLUME;
   }
   return Math.min(1, Math.max(0, value));
+}
+
+function parseWholeNumber(value: unknown, min: number, max: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : undefined;
 }
 
 function parseMetronomePreferences(
@@ -193,9 +208,15 @@ export function loadPdfReaderPreferences(userId: string): PdfReaderPreferences {
             : "light",
         navigation:
           parsed.navigation === "horizontal" ? "horizontal" : "vertical",
-        navigationShortcutsVisible: parsed.navigationShortcutsVisible !== false,
         detectContent: parsed.detectContent !== false,
+        lineByLine: parsed.lineByLine === true ? true : undefined,
+        lineStep: parseWholeNumber(parsed.lineStep, 1, MAX_LINE_STEP),
+        leadBeats: parseWholeNumber(parsed.leadBeats, 0, MAX_LEAD_BEATS),
         ...parseMetronomePreferences(parsed),
+        // Validados em loadTunerTransposePreferences.
+        tunerTransposeSemitones: parsed.tunerTransposeSemitones,
+        tunerTransposePartId: parsed.tunerTransposePartId,
+        tunerReferenceA4Hz: parsed.tunerReferenceA4Hz,
         annotationTools: parseAnnotationToolPreferences(parsed),
       };
     }
@@ -254,19 +275,13 @@ export function savePdfNavigationPreference(
   savePdfReaderPreferences(userId, { ...current, navigation });
 }
 
-export function loadNavigationShortcutsVisible(userId: string): boolean {
-  return loadPdfReaderPreferences(userId).navigationShortcutsVisible !== false;
+export function loadLeadBeats(userId: string): number {
+  return loadPdfReaderPreferences(userId).leadBeats ?? DEFAULT_LEAD_BEATS;
 }
 
-export function saveNavigationShortcutsVisible(
-  userId: string,
-  visible: boolean,
-): void {
+export function saveLeadBeats(userId: string, leadBeats: number): void {
   const current = loadPdfReaderPreferences(userId);
-  savePdfReaderPreferences(userId, {
-    ...current,
-    navigationShortcutsVisible: visible,
-  });
+  savePdfReaderPreferences(userId, { ...current, leadBeats });
 }
 
 export function loadMetronomePreferences(

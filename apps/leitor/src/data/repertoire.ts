@@ -116,6 +116,7 @@ const FILE_CONTENT_TABLES = [
   'annotations',
   'toc_entries',
   'navigation_shortcuts',
+  'measure_layouts',
   'setlist_items',
 ];
 

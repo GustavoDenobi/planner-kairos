@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeTransposition,
+  formatSemitones,
   clampPartTransposeSemitones,
   formatTransposeKeyWithSemitones,
   formatTransposeSemitonesLabel,
@@ -24,6 +26,15 @@ describe('transpose semitones helpers', () => {
     expect(transposeKeyPitchClass(1)).toBe('C♯');
     expect(transposeKeyPitchClass(6)).toBe('F♯');
     expect(transposeKeyPitchClass(8)).toBe('G♯');
+  });
+
+  it('explica a transposição com o Dó de exemplo', () => {
+    expect(formatSemitones(2)).toBe('+2 semitons');
+    expect(formatSemitones(-1)).toBe('−1 semitom');
+    expect(describeTransposition(0)).toBe('Mostra a nota que soa');
+    expect(describeTransposition(2)).toBe('Soa Dó, aparece Ré');
+    expect(describeTransposition(-3)).toBe('Soa Dó, aparece Lá');
+    expect(describeTransposition(12)).toBe('Mostra 1 oitava acima');
   });
 
   it('formats key with semitones for display', () => {

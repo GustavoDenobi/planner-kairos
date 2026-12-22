@@ -5,6 +5,7 @@ import { PDF_COLOR_MODE_META } from "./pdf-color-mode";
 import { PdfColorModeFilters } from "./PdfColorModeDropdown";
 import { PdfViewerPageNavBar } from "./PdfViewerPageNavBar";
 import { ReaderLoadProgress } from "./ReaderLoadProgress";
+import { coveredTop } from "../viewport";
 import { ContinuousPageDivider, ScorePage } from "./ScorePage";
 import {
   ScoreReaderToolbar,
@@ -25,6 +26,11 @@ export type ScoreReaderSlots = ScoreReaderToolbarSlots & {
   belowControls?: ReactNode;
   /** Por cima de cada página desenhada. */
   pageOverlay?: (pageNumber: number) => ReactNode;
+  /**
+   * Botões no topo de cada página, na rolagem vertical durante o ajuste dos
+   * compassos. Ficam sobre a divisória, sem mudar a altura das páginas.
+   */
+  pageHeader?: (pageNumber: number) => ReactNode;
   /** No lugar das páginas bloqueadas. */
   lockedPage?: ReactNode;
   /** Depois da última página, na rolagem vertical. */
@@ -36,7 +42,7 @@ export type ScoreReaderProps<T extends ScoreAnnotation> = {
   slots?: ScoreReaderSlots;
   /** Páginas que o usuário ainda não pode ver. */
   lockedPages?: ReadonlySet<number>;
-  /** Mostra o botão do sumário na barra de páginas. */
+  /** Mostra o botão do sumário. */
   onOpenToc?: () => void;
   /** Como mostrar o texto das notas (ex.: markdown); precisa ser estável. */
   renderNoteBody?: (body: string) => ReactNode;
@@ -130,7 +136,7 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
         onClick={(event) => event.stopPropagation()}
       >
         {slots.header}
-        <ScoreReaderToolbar reader={reader} slots={slots} />
+        <ScoreReaderToolbar reader={reader} slots={slots} onOpenToc={onOpenToc} />
         {slots.controlsFooter}
       </div>
       {/* Na tela cheia a barra flutua por cima: as ferramentas descem junto e ficam visíveis quando ela some. */}
@@ -176,22 +182,9 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
               !reader.interactionLocked
             }
             persistent={isAnnotating}
-            showTocButton={Boolean(onOpenToc)}
             lockedPages={lockedPages}
             onGoHome={() => reader.viewport.goToPage(1)}
-            onOpenToc={() => {
-              onOpenToc?.();
-              reader.setPageNavBarVisible(false);
-            }}
-            onOpenMeasures={
-              reader.lineModeAvailable
-                ? () => {
-                    if (!reader.lineModeOn) reader.setReadingMode("lines");
-                    if (!reader.editingLines) reader.toggleEditingLines();
-                    reader.setPageNavBarVisible(false);
-                  }
-                : undefined
-            }
+            onOpenToc={isAnnotating ? onOpenToc : undefined}
             onPageChange={reader.viewport.goToPage}
             onRequestClose={() => reader.setPageNavBarVisible(false)}
           />
@@ -204,6 +197,9 @@ function LoadedScoreReader<T extends ScoreAnnotation>({
     </div>
   );
 }
+
+/** Mais que isso acima do topo, a tela está no meio da página: não mexe na rolagem. */
+const MAX_HEADER_REVEAL_PX = 64;
 
 function ScorePages<T extends ScoreAnnotation>({
   reader,
@@ -246,6 +242,21 @@ function ScorePages<T extends ScoreAnnotation>({
     if (container.firstElementChild) observer.observe(container.firstElementChild);
     return () => observer.disconnect();
   }, [centerLines, scrollRef]);
+  // Ao abrir o ajuste com a página encostada no topo, o botão dela ficaria
+  // escondido acima: desce o conteúdo só o bastante para ele aparecer.
+  const showPageHeaders = reader.editingLines && Boolean(slots.pageHeader);
+  const openedAtPage = useRef(currentPage);
+  useEffect(() => {
+    if (!showPageHeaders) openedAtPage.current = currentPage;
+  }, [currentPage, showPageHeaders]);
+  useEffect(() => {
+    const container = scrollRef.current;
+    const header = container?.querySelector(`[data-page-header="${openedAtPage.current}"]`);
+    if (!showPageHeaders || !container || !header) return;
+    const top = container.getBoundingClientRect().top + coveredTop(container);
+    const hidden = top + 4 - header.getBoundingClientRect().top;
+    if (hidden > 0 && hidden < MAX_HEADER_REVEAL_PX) container.scrollTop -= hidden;
+  }, [scrollRef, showPageHeaders]);
   if (!pdf) {
     return null;
   }
@@ -411,6 +422,18 @@ function ScorePages<T extends ScoreAnnotation>({
                   pageNumber={pageNumber}
                   inverted={inverted}
                 />
+              ) : null}
+              {showPageHeaders && !lockedPages.has(pageNumber) ? (
+                <div className="relative z-30 m-0 h-0">
+                  <div
+                    data-page-header={pageNumber}
+                    className={`absolute inset-x-0 flex justify-center ${
+                      detectContent && pageNumber > 1 ? "bottom-1" : "top-1"
+                    }`}
+                  >
+                    {slots.pageHeader?.(pageNumber)}
+                  </div>
+                </div>
               ) : null}
               {renderPage(
                 pageNumber,

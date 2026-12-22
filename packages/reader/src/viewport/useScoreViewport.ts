@@ -56,6 +56,8 @@ export type UseScoreViewportOptions = {
    * ajuste à largura diminui até o sistema inteiro caber na tela.
    */
   lineFitHeight?: number | null;
+  /** Linha a linha: largura (fração da página) da pauta mais larga. */
+  lineFitWidth?: number | null;
   /** Bloqueia avançar/voltar página (ex.: enquanto anota). */
   navigationLocked: boolean;
   /** Chamado antes de `goToPage` trocar de página (ex.: salvar anotações). */
@@ -84,6 +86,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
   lockPageGestures,
   lineStepping = false,
   lineFitHeight = null,
+  lineFitWidth = null,
   navigationLocked,
   onBeforePageChange,
   onPageChange,
@@ -344,7 +347,13 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
       }
 
       if (mode === "width") {
-        const widthScale = containerWidth / viewport.width;
+        // A pauta mais larga também cabe: o zoom vale para o arquivo todo, e o
+        // da capa (recorte estreito) cortaria a música nas laterais.
+        const fitWidth = Math.max(
+          viewport.width,
+          fullViewport.width * Math.min(1, lineFitWidth ?? 0),
+        );
+        const widthScale = containerWidth / fitWidth;
         if (lineFitHeight && lineFitHeight > 0) {
           // Linha a linha: o sistema mais alto cabe inteiro na altura da tela.
           // (A barra da tela cheia some sozinha; não conta.)
@@ -369,7 +378,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
         containerHeight / viewport.height,
       );
     },
-    [pdf, getViewportElement, navigation, detectContent, lineFitHeight],
+    [pdf, getViewportElement, navigation, detectContent, lineFitHeight, lineFitWidth],
   );
 
   const fitToWidth = useCallback(
@@ -671,7 +680,7 @@ export function useScoreViewport<T extends ScoreAnnotation = ScoreAnnotation>({
 
   /**
    * Troca de página sem animação nem rolagem (quem chama posiciona a rolagem,
-   * ex.: um atalho que aponta para um ponto da página).
+   * ex.: um item do sumário que aponta para um ponto da página).
    */
   const jumpToPage = useCallback(
     (page: number) => {

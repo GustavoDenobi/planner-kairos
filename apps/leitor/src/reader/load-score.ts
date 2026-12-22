@@ -1,4 +1,5 @@
-import type { ScoreAnnotation, ScoreShortcut, ScoreTocEntry } from '@kairos/reader/format';
+import type { ScoreAnnotation, ScoreTocEntry } from '@kairos/reader/format';
+import type { MeasureLayout } from '@kairos/reader/measures/layout';
 import type { Library } from '../data/library';
 import { isScoreFile, type PieceFile, type Score } from '../data/repertoire';
 
@@ -7,25 +8,32 @@ export type ScoreContent = {
   score: Score;
   annotations: ScoreAnnotation[];
   tocEntries: ScoreTocEntry[];
-  shortcuts: ScoreShortcut[];
+  measureLayout: MeasureLayout;
   audios: PieceFile[];
 };
 
 export async function loadScore(
-  { navigation, repertoire }: Pick<Library, 'navigation' | 'repertoire'>,
+  {
+    measureLayouts,
+    navigation,
+    repertoire,
+  }: Pick<Library, 'measureLayouts' | 'navigation' | 'repertoire'>,
   fileId: string,
 ): Promise<{ pdf: Blob; content: ScoreContent }> {
   const score = await repertoire.getScore(fileId);
   if (!score) {
     throw new Error('score_not_found');
   }
-  const [pdf, annotations, tocEntries, shortcuts, piece] = await Promise.all([
+  const [pdf, annotations, tocEntries, measureLayout, piece] = await Promise.all([
     repertoire.readFile(score),
     repertoire.listAnnotations(fileId),
     navigation.toc.list(fileId),
-    navigation.shortcuts.list(fileId),
+    measureLayouts.get(fileId),
     repertoire.getPiece(score.pieceId),
   ]);
   const audios = piece?.files.filter((file) => !isScoreFile(file)) ?? [];
-  return { pdf, content: { score, annotations, tocEntries, shortcuts, audios } };
+  return {
+    pdf,
+    content: { score, annotations, tocEntries, measureLayout, audios },
+  };
 }

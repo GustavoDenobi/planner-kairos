@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { ScoreShortcut, ScoreTocEntry } from '@kairos/reader/format';
+import type { ScoreTocEntry } from '@kairos/reader/format';
 import { useScoreNavigation, type ScoreNavigationStore } from '@kairos/reader/navigation';
 import { useLibrary } from '../app/library-context';
-import { shortcutPreferences } from '../app/preferences';
 
 type ItemsTable<Item, Input> = {
   list: (fileId: string) => Promise<Item[]>;
@@ -54,33 +53,13 @@ function useStoredItems<Item extends { id: string; sortOrder: number }, Input>(
   return { items, store };
 }
 
-/** Sumário e atalhos da partitura aberta. */
+/** Sumário da partitura aberta. */
 export function useStoredNavigation(
   fileId: string,
-  initial: { tocEntries: ScoreTocEntry[]; shortcuts: ScoreShortcut[] },
+  initialEntries: ScoreTocEntry[],
   onReorderFailed: () => void,
 ) {
   const { navigation } = useLibrary();
-  const toc = useStoredItems(navigation.toc, fileId, initial.tocEntries, onReorderFailed);
-  const shortcuts = useStoredItems(
-    navigation.shortcuts,
-    fileId,
-    initial.shortcuts,
-    onReorderFailed,
-  );
-  const [shortcutsVisible, setShortcutsVisible] = useState(
-    () => shortcutPreferences.load().visible,
-  );
-
-  return useScoreNavigation({
-    tocEntries: toc.items,
-    tocStore: toc.store,
-    shortcuts: shortcuts.items,
-    shortcutStore: shortcuts.store,
-    shortcutsVisible,
-    onShortcutsVisibleChange: (visible) => {
-      setShortcutsVisible(visible);
-      shortcutPreferences.save({ visible });
-    },
-  });
+  const toc = useStoredItems(navigation.toc, fileId, initialEntries, onReorderFailed);
+  return useScoreNavigation({ tocEntries: toc.items, tocStore: toc.store });
 }

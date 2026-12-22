@@ -9,6 +9,7 @@ import {
   METRONOME_MAX_BPM,
   METRONOME_MIN_BPM,
   METRONOME_VOLUME,
+  normalizeBeatsPerMeasure,
   type MetronomeBeatsPerMeasure,
 } from './metronome-engine';
 import { registerTapTempo } from './tap-tempo';
@@ -16,6 +17,24 @@ import { registerTapTempo } from './tap-tempo';
 type UseMetronomeOptions = {
   userId: string | null;
 };
+
+/** Tempos e andamento pedidos pela partitura; ausente: fica como está. */
+export type MetronomePlaybackTempo = { bpm?: number; beatsPerMeasure?: number };
+
+type PlaybackTempo = { bpm?: number; beatsPerMeasure?: MetronomeBeatsPerMeasure };
+
+const NO_PLAYBACK_TEMPO: PlaybackTempo = {};
+
+function mergePlaybackTempo(current: PlaybackTempo, tempo: MetronomePlaybackTempo): PlaybackTempo {
+  const bpm = tempo.bpm === undefined ? current.bpm : clampMetronomeBpm(tempo.bpm);
+  const beatsPerMeasure =
+    tempo.beatsPerMeasure === undefined
+      ? current.beatsPerMeasure
+      : normalizeBeatsPerMeasure(tempo.beatsPerMeasure);
+  return bpm === current.bpm && beatsPerMeasure === current.beatsPerMeasure
+    ? current
+    : { bpm, beatsPerMeasure };
+}
 
 export function useMetronome({ userId }: UseMetronomeOptions) {
   const toolPreferences = useToolPreferences();
@@ -29,10 +48,14 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
   const [downbeatPulse, setDownbeatPulse] = useState(false);
   const beatPulseTimeoutsRef = useRef<number[]>([]);
   const beatListenersRef = useRef(new Set<MetronomeBeatListener>());
-  const [bpm, setBpmState] = useState(DEFAULT_METRONOME_BPM);
-  const [beatsPerMeasure, setBeatsPerMeasureState] = useState<MetronomeBeatsPerMeasure>(
+  const [chosenBpm, setBpmState] = useState(DEFAULT_METRONOME_BPM);
+  const [chosenBeats, setBeatsPerMeasureState] = useState<MetronomeBeatsPerMeasure>(
     DEFAULT_METRONOME_BEATS,
   );
+  // O que a partitura pede vale só enquanto toca: ao parar, volta a escolha do usuário.
+  const [playbackTempo, setPlaybackTempoState] = useState<PlaybackTempo>(NO_PLAYBACK_TEMPO);
+  const bpm = playbackTempo.bpm ?? chosenBpm;
+  const beatsPerMeasure = playbackTempo.beatsPerMeasure ?? chosenBeats;
 
   const persistPreferences = useCallback(
     (
@@ -89,16 +112,18 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     beatPulseTimeoutsRef.current.push(timeoutId);
   }, []);
 
-  const ensureEngine = useCallback(() => {
+  const ensureEngine = useCallback((tempo: PlaybackTempo) => {
+    const startBpm = tempo.bpm ?? bpm;
+    const startBeats = tempo.beatsPerMeasure ?? beatsPerMeasure;
     if (!engineRef.current) {
       engineRef.current = new MetronomeEngine({
-        bpm,
-        beatsPerMeasure,
+        bpm: startBpm,
+        beatsPerMeasure: startBeats,
         volume: METRONOME_VOLUME,
       });
     } else {
-      engineRef.current.setBpm(bpm);
-      engineRef.current.setBeatsPerMeasure(beatsPerMeasure);
+      engineRef.current.setBpm(startBpm);
+      engineRef.current.setBeatsPerMeasure(startBeats);
       engineRef.current.setVolume(METRONOME_VOLUME);
     }
 
@@ -126,6 +151,7 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     setBeatPulse(0);
     setDownbeatPulse(false);
     setIsPlaying(false);
+    setPlaybackTempoState(NO_PLAYBACK_TEMPO);
   }, [clearBeatPulseTimeouts]);
 
   useEffect(() => {
@@ -142,13 +168,16 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     };
   }, []);
 
-  const togglePlay = useCallback(async () => {
+  /** Começa ou para. Ao começar, `tempo` vale desde o primeiro tempo, só nesta vez. */
+  const togglePlay = useCallback(async (tempo?: MetronomePlaybackTempo) => {
     if (isPlaying) {
       stop();
       return;
     }
 
-    const engine = ensureEngine();
+    const startTempo = mergePlaybackTempo(NO_PLAYBACK_TEMPO, tempo ?? {});
+    setPlaybackTempoState(startTempo);
+    const engine = ensureEngine(startTempo);
     await engine.start();
     setIsPlaying(true);
   }, [ensureEngine, isPlaying, stop]);
@@ -157,6 +186,7 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     (nextBpm: number) => {
       const clamped = clampMetronomeBpm(nextBpm);
       setBpmState(clamped);
+      setPlaybackTempoState((current) => ({ ...current, bpm: undefined }));
       persistPreferences({ metronomeBpm: clamped });
     },
     [persistPreferences],
@@ -165,10 +195,16 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
   const setBeatsPerMeasure = useCallback(
     (nextBeats: MetronomeBeatsPerMeasure) => {
       setBeatsPerMeasureState(nextBeats);
+      setPlaybackTempoState((current) => ({ ...current, beatsPerMeasure: undefined }));
       persistPreferences({ metronomeBeatsPerMeasure: nextBeats });
     },
     [persistPreferences],
   );
+
+  /** Muda tempos e andamento até parar, sem gravar como preferência. */
+  const setPlaybackTempo = useCallback((tempo: MetronomePlaybackTempo) => {
+    setPlaybackTempoState((current) => mergePlaybackTempo(current, tempo));
+  }, []);
 
   /** Avisa cada tempo na hora em que soa; devolve como cancelar. */
   const subscribeBeat = useCallback((listener: MetronomeBeatListener) => {
@@ -199,6 +235,7 @@ export function useMetronome({ userId }: UseMetronomeOptions) {
     stop,
     setBpm,
     setBeatsPerMeasure,
+    setPlaybackTempo,
     registerTap,
     subscribeBeat,
   };

@@ -56,8 +56,6 @@ export const backupPreferences = preferenceSection<{ lastBackupAt: string | null
   lastBackupAt: null,
 });
 
-export const shortcutPreferences = preferenceSection('atalhos', { visible: true });
-
 export const readerPreferences: ScoreReaderPreferencesAdapter = {
   load: reader.load,
   save: (patch) => void reader.save(patch),

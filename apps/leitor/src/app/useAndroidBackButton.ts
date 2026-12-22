@@ -15,7 +15,7 @@ function closeTopModal(): boolean {
   return top !== undefined;
 }
 
-/** Desiste de marcar uma posição na partitura (sumário e atalhos). */
+/** Desiste de marcar uma posição na partitura (sumário). */
 function cancelScorePick(): boolean {
   const button = document.querySelector<HTMLButtonElement>('[data-score-pick-cancel]');
   button?.click();

@@ -1,16 +1,13 @@
-import { MAX_LINE_STEP } from '@kairos/reader/ui';
+import { MAX_LINE_STEP } from '../ui';
 import { Modal } from '@kairos/ui/Modal';
-
-/** Tempos de antecipação do avanço automático que dá para escolher. */
-export const LEAD_BEAT_CHOICES = [0, 1, 2, 3, 4, 6, 8];
 
 type Props = {
   open: boolean;
   onClose: () => void;
   lineStep: number;
   onLineStep: (step: number) => void;
-  leadBeats: number;
-  onLeadBeats: (beats: number) => void;
+  /** Procurar de novo as linhas e os compassos; só para quem pode. */
+  onReprocess?: () => void;
 };
 
 const segment = (active: boolean) =>
@@ -24,8 +21,7 @@ export function LineReadingSettingsModal({
   onClose,
   lineStep,
   onLineStep,
-  leadBeats,
-  onLeadBeats,
+  onReprocess,
 }: Props) {
   const steps = Array.from({ length: MAX_LINE_STEP }, (_, index) => index + 1);
   return (
@@ -33,7 +29,7 @@ export function LineReadingSettingsModal({
       <div className="space-y-5">
         <section>
           <h3 className="mb-1 text-sm font-medium text-text">Linhas por toque</h3>
-          <p className="mb-2 text-xs text-muted">Quantas linhas cada deslizar ou toque avança.</p>
+          <p className="mb-2 text-xs text-muted">Quantas linhas cada deslize (ou toque no pedal) passa.</p>
           <div className="inline-flex rounded-lg bg-border/60 p-0.5" role="radiogroup">
             {steps.map((step) => (
               <button
@@ -49,26 +45,21 @@ export function LineReadingSettingsModal({
             ))}
           </div>
         </section>
-        <section>
-          <h3 className="mb-1 text-sm font-medium text-text">Antecipar o avanço automático</h3>
-          <p className="mb-2 text-xs text-muted">
-            Quantos tempos antes do fim da linha a tela já passa para a seguinte.
-          </p>
-          <div className="inline-flex flex-wrap rounded-lg bg-border/60 p-0.5" role="radiogroup">
-            {LEAD_BEAT_CHOICES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={leadBeats === value}
-                onClick={() => onLeadBeats(value)}
-                className={segment(leadBeats === value)}
-              >
-                {value === 0 ? 'Nenhum' : value}
-              </button>
-            ))}
-          </div>
-        </section>
+        {onReprocess ? (
+          <section>
+            <h3 className="mb-1 text-sm font-medium text-text">Linhas e compassos</h3>
+            <p className="mb-2 text-xs text-muted">
+              Procura tudo de novo no arquivo. Antes, você escolhe as páginas.
+            </p>
+            <button
+              type="button"
+              onClick={onReprocess}
+              className="h-9 rounded-lg bg-border/60 px-3 text-sm font-medium text-text hover:bg-border"
+            >
+              Reprocessar
+            </button>
+          </section>
+        ) : null}
       </div>
     </Modal>
   );

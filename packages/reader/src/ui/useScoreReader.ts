@@ -24,9 +24,7 @@ import {
 } from "../annotations";
 import {
   bandsFromBoundaries,
-  getPageSystemBands,
   openPdfDocument,
-  peekPageSystemBands,
   bandContentHeight,
   wirePdfDownloadProgress,
   type SystemBand,
@@ -83,6 +81,7 @@ export function isPrevPageKey(key: string): boolean {
 }
 
 export type ReaderReadingMode = "horizontal" | "vertical" | "lines";
+
 
 export type ScoreReaderPreferences = {
   colorMode: PdfColorMode;
@@ -149,8 +148,16 @@ export type UseScoreReaderOptions<T extends ScoreAnnotation, C> = {
   onAnnotatingChange?: (isAnnotating: boolean) => void;
   /** Antes de entrar na anotação (ex.: fechar ferramentas abertas). */
   onBeforeAnnotating?: () => void;
-  /** Oferece a leitura linha a linha (detecção de sistemas; feita para partes). */
+  /** Oferece a leitura linha a linha (feita para partes). */
   lineModeAvailable?: boolean;
+  /** Deixa ajustar divisões e compassos (botão Compassos, no modo linha a linha). */
+  canEditLines?: boolean;
+  /**
+   * Sistemas que o processamento achou em cada página. O leitor nunca analisa
+   * o PDF sozinho: enquanto faltar uma página, a leitura linha a linha não
+   * liga, e pedir por ela liga `lineModeRequested`. Memorize.
+   */
+  systemMap?: ReadonlyMap<number, readonly SystemBand[]>;
   /** Divisões de sistemas ajustadas à mão, por página (ver `boundariesFromBands`). */
   systemBoundaries?: ReadonlyMap<number, readonly number[]>;
   /** Passou da primeira ou da última página na navegação lateral. */
@@ -192,6 +199,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   onPastEdge,
   onKeyDown,
   lineModeAvailable = false,
+  canEditLines = false,
+  systemMap,
   systemBoundaries,
 }: UseScoreReaderOptions<T, C>) {
   // --- Documento ---
@@ -222,7 +231,18 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     Math.max(1, Math.round(readerPreferences.lineStep ?? 1)),
   );
   const [editingLines, setEditingLines] = useState(false);
-  const lineModeOn = lineModeAvailable && navigation === "vertical" && lineByLine;
+  /** O arquivo todo já foi processado. */
+  const systemsReady = useMemo(() => {
+    if (!systemMap || numPages === 0) return false;
+    for (let page = 1; page <= numPages; page += 1) {
+      if (!systemMap.has(page)) return false;
+    }
+    return true;
+  }, [numPages, systemMap]);
+  const lineModeOn =
+    lineModeAvailable && systemsReady && navigation === "vertical" && lineByLine;
+  /** Pediram a leitura linha a linha, e o arquivo ainda não foi processado. */
+  const [lineModeRequested, setLineModeRequested] = useState(false);
   // Ajustando as divisões, a rolagem fica livre para chegar a qualquer sistema.
   const lineMode = lineModeOn && !editingLines;
   const inverted = colorMode === "dark";
@@ -267,8 +287,63 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
   const singleTapRef = useRef<(point: { x: number; y: number }) => void>(
     () => {},
   );
-  // Linha a linha: altura do sistema mais alto, para o zoom caber a linha inteira.
-  const [lineFitHeight, setLineFitHeight] = useState<number | null>(null);
+  /** Sistemas da página com estas divisões; sem elas, os do processamento. */
+  const systemBandsWith = useCallback(
+    (
+      page: number,
+      manual: readonly number[] | undefined,
+    ): readonly SystemBand[] | undefined => {
+      const detected = systemMap?.get(page);
+      if (!manual) return detected;
+      // Ajustado à mão: as barras de compasso vêm do sistema detectado na mesma altura.
+      return bandsFromBoundaries(manual).map((band) => {
+        const inside = (detected ?? []).filter((found) => {
+          const middle = (found.staffTop + found.staffBottom) / 2;
+          return middle >= band.top && middle < band.bottom;
+        });
+        if (inside.length === 0) return band;
+        return {
+          ...band,
+          staffTop: Math.min(...inside.map((found) => found.staffTop)),
+          staffBottom: Math.max(...inside.map((found) => found.staffBottom)),
+          bars: inside.flatMap((found) => found.bars ?? []).sort((a, b) => a - b),
+          staffLeft: inside[0]!.staffLeft,
+          staffRight: inside[0]!.staffRight,
+          contentTop: Math.max(
+            band.top,
+            Math.min(...inside.map((found) => found.contentTop ?? found.top)),
+          ),
+          contentBottom: Math.min(
+            band.bottom,
+            Math.max(...inside.map((found) => found.contentBottom ?? found.bottom)),
+          ),
+        };
+      });
+    },
+    [systemMap],
+  );
+  /** Sistemas da página: o ajuste à mão, se houver; senão o detectado. */
+  const systemBandsFor = useCallback(
+    (page: number) => systemBandsWith(page, systemBoundaries?.get(page)),
+    [systemBandsWith, systemBoundaries],
+  );
+
+  // Linha a linha: o sistema mais alto e o mais largo, para o zoom caber a
+  // linha inteira mesmo quando foi calculado numa capa estreita.
+  const [lineFitHeight, lineFitWidth] = useMemo(() => {
+    if (!lineModeOn) return [null, null];
+    let tallest = 0;
+    let widest = 0;
+    for (let page = 1; page <= numPages; page += 1) {
+      for (const band of systemBandsFor(page) ?? []) {
+        tallest = Math.max(tallest, bandContentHeight(band));
+        widest = Math.max(widest, (band.staffRight ?? 0) - (band.staffLeft ?? 0));
+      }
+    }
+    // Arredonda para não reajustar o zoom por diferenças mínimas.
+    const rounded = (size: number) => (size > 0 ? Math.ceil(size * 200) / 200 : null);
+    return [rounded(tallest), rounded(widest)];
+  }, [lineModeOn, numPages, systemBandsFor]);
   const viewport = useScoreViewport<T>({
     pdf,
     numPages,
@@ -277,6 +352,8 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     lockPageGestures: pageGestureLock,
     lineStepping: lineMode,
     lineFitHeight: lineMode ? lineFitHeight : null,
+    // Vale também no ajuste: os controles ficam nas laterais da pauta.
+    lineFitWidth,
     navigationLocked: isAnnotating,
     onBeforePageChange: () => flushRef.current(),
     onPageChange,
@@ -602,6 +679,10 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     navigation === "horizontal" ? "horizontal" : lineModeOn ? "lines" : "vertical";
   const setReadingMode = useCallback(
     (mode: ReaderReadingMode) => {
+      if (mode === "lines" && !systemsReady) {
+        setLineModeRequested(true);
+        return;
+      }
       const wantsHorizontal = mode === "horizontal";
       if (wantsHorizontal !== (navigation === "horizontal")) {
         toggleNavigation();
@@ -610,12 +691,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
         updatePreferences({ lineByLine: mode === "lines" });
       }
     },
-    [navigation, toggleNavigation, updatePreferences],
-  );
-
-  const toggleLineByLine = useCallback(
-    () => updatePreferences({ lineByLine: !lineByLine }),
-    [lineByLine, updatePreferences],
+    [navigation, systemsReady, toggleNavigation, updatePreferences],
   );
   const setLineStep = useCallback(
     (step: number) => updatePreferences({ lineStep: step }),
@@ -633,6 +709,9 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       setEditingLines(false);
       return;
     }
+    if (!canEditLines) {
+      return;
+    }
     if (isAnnotatingRef.current && !(await exitAnnotationMode())) {
       return;
     }
@@ -642,83 +721,18 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
       clearLaserStrokes();
     }
     setEditingLines(true);
-  }, [clearLaserStrokes, exitAnnotationMode]);
+  }, [canEditLines, clearLaserStrokes, exitAnnotationMode]);
   useEffect(() => {
-    if (!lineModeOn) {
+    if (!lineModeOn || !canEditLines) {
       setEditingLines(false);
     }
-  }, [lineModeOn]);
-
-  // Linha a linha: detecta os sistemas de todas as páginas (a fila prioriza as
-  // próximas da atual). Quem rola lê o que já terminou na hora do passo; o
-  // editor de divisões redesenha quando cada página termina.
-  const [systemBandsVersion, setSystemBandsVersion] = useState(0);
-  useEffect(() => {
-    if (!lineModeOn || !pdf) {
-      return;
-    }
-    let cancelled = false;
-    for (let page = 1; page <= numPages; page += 1) {
-      void getPageSystemBands(pdf, page).then(() => {
-        if (!cancelled) setSystemBandsVersion((version) => version + 1);
-      });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [lineModeOn, numPages, pdf]);
-
-  const systemBoundariesRef = useRef(systemBoundaries);
-  systemBoundariesRef.current = systemBoundaries;
-  /** Sistemas da página: o ajuste à mão, se houver; senão o detectado. */
-  const systemBandsFor = useCallback(
-    (page: number): readonly SystemBand[] | undefined => {
-      const detected = pdf ? peekPageSystemBands(pdf, page) : undefined;
-      const manual = systemBoundariesRef.current?.get(page);
-      if (!manual) return detected;
-      // Ajustado à mão: as barras de compasso vêm do sistema detectado na mesma altura.
-      return bandsFromBoundaries(manual).map((band) => {
-        const inside = (detected ?? []).filter((found) => {
-          const middle = (found.staffTop + found.staffBottom) / 2;
-          return middle >= band.top && middle < band.bottom;
-        });
-        if (inside.length === 0) return band;
-        return {
-          ...band,
-          staffTop: Math.min(...inside.map((found) => found.staffTop)),
-          staffBottom: Math.max(...inside.map((found) => found.staffBottom)),
-          bars: inside.flatMap((found) => found.bars ?? []).sort((a, b) => a - b),
-          staffLeft: inside[0]!.staffLeft,
-          staffRight: inside[0]!.staffRight,
-          contentTop: Math.max(
-            band.top,
-            Math.min(...inside.map((found) => found.contentTop ?? found.top)),
-          ),
-          contentBottom: Math.min(
-            band.bottom,
-            Math.max(...inside.map((found) => found.contentBottom ?? found.bottom)),
-          ),
-        };
-      });
-    },
-    [pdf],
-  );
-
-  useEffect(() => {
-    if (!lineModeOn) {
-      setLineFitHeight(null);
-      return;
-    }
-    let tallest = 0;
-    for (let page = 1; page <= numPages; page += 1) {
-      for (const band of systemBandsFor(page) ?? []) {
-        tallest = Math.max(tallest, bandContentHeight(band));
-      }
-    }
-    // Arredonda para não reajustar o zoom por diferenças mínimas.
-    const next = tallest > 0 ? Math.ceil(tallest * 200) / 200 : null;
-    setLineFitHeight((current) => (current === next ? current : next));
-  }, [lineModeOn, numPages, systemBandsFor, systemBandsVersion, systemBoundaries]);
+  }, [canEditLines, lineModeOn]);
+  /** O arquivo já foi processado: liga a leitura que o usuário tinha pedido. */
+  const resumeLineMode = useCallback(() => {
+    setLineModeRequested(false);
+    setReadingMode("lines");
+  }, [setReadingMode]);
+  const cancelLineMode = useCallback(() => setLineModeRequested(false), []);
 
   const stepSystems = useCallback(
     (direction: "next" | "prev") => {
@@ -987,6 +1001,7 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     toggleNavigation,
     toggleDetectContent,
     lineModeAvailable,
+    canEditLines,
     readingMode,
     setReadingMode,
     lineMode,
@@ -994,13 +1009,15 @@ export function useScoreReader<T extends ScoreAnnotation, C>({
     editingLines,
     toggleEditingLines,
     systemBandsFor,
-    systemBandsVersion,
+    systemBandsWith,
+    systemsReady,
+    lineModeRequested,
+    resumeLineMode,
+    cancelLineMode,
     goToLineSystem,
     getLineSystem,
     advanceLineSystem,
-    lineByLine,
     lineStep,
-    toggleLineByLine,
     setLineStep,
     turnPage,
 

@@ -184,13 +184,13 @@ export function IconList(props: IconProps) {
   );
 }
 
-/** Leitura linha a linha: o sistema atual em destaque e o passo para o seguinte. */
+/** Leitura linha a linha: a página com a linha atual em destaque. */
 export function IconLineByLine(props: IconProps) {
   return (
     <svg {...defaults} {...props}>
-      <rect x="3" y="3.5" width="18" height="6" rx="1.5" />
-      <path d="m9 12.5 3 3 3-3" />
-      <line x1="3" x2="21" y1="19.5" y2="19.5" />
+      <rect x="4" y="2" width="16" height="20" rx="2" />
+      <path d="M8 6.5h8M8 17.5h8" strokeWidth="1.5" />
+      <rect x="7" y="9.5" width="10" height="5" rx="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -499,11 +499,14 @@ export function IconMetronome(props: IconProps) {
   );
 }
 
-export function IconGauge(props: IconProps) {
+/** Diapasão vibrando: afinador e ferramentas de estudo. */
+export function IconTuningFork(props: IconProps) {
   return (
     <svg {...defaults} {...props}>
-      <path d="m12 14 4-4" />
-      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+      <path d="M9.5 3v9a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2V3" />
+      <path d="M12 14v5" />
+      <circle cx="12" cy="19.5" r="1.75" fill="currentColor" stroke="none" />
+      <path d="M6 5a6 6 0 0 0 0 5M18 5a6 6 0 0 1 0 5" strokeWidth="1.5" />
     </svg>
   );
 }

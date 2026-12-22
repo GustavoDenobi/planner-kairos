@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useReaderPracticeTaskUi } from '@/ui/features/practice/useReaderPracticeTaskUi';
 
-import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePdfNavigationShortcutInput, PdfAnnotation, PdfNavigationShortcut, PieceDetail, PieceFileOpenFailure, PieceFileTocEntry, PieceFileWithLinks, ReadingPlaylistDetail, UpdateAnnotationSetInput, UpdatePdfNavigationShortcutInput, AnnotationSet } from '@/domain/repertoire';
+import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, PdfAnnotation, PieceDetail, PieceFileOpenFailure, PieceFileTocEntry, PieceFileWithLinks, ReadingPlaylistDetail, UpdateAnnotationSetInput, AnnotationSet } from '@/domain/repertoire';
 
 import {
   annotationSetAudienceFingerprint,
@@ -110,7 +110,10 @@ import {
   keepSetlistItemIds,
 } from '@/ui/features/repertoire/setlist-view';
 
-import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
+import { EMPTY_MEASURE_LAYOUT, mergeMeasureLayouts } from '@kairos/reader/measures/layout';
+import type { SaveMeasureLayout } from '@kairos/reader/measures';
+import { useMeasureLayoutSaver } from '@/ui/features/repertoire/useMeasureLayoutSaver';
+import { resolveCanManageScore } from '@/ui/features/repertoire/resolve-can-manage-score';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { ReadingPlaylistItemsModal } from '@/ui/features/repertoire/ReadingPlaylistItemsModal';
 
@@ -274,10 +277,10 @@ export function ReadingPlaylistReaderPage() {
 
   const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
 
-  const [navigationShortcuts, setNavigationShortcuts] = useState<PdfNavigationShortcut[]>([]);
   const [tocEntries, setTocEntries] = useState<PieceFileTocEntry[]>([]);
+  const [measureLayout, setMeasureLayout] = useState(EMPTY_MEASURE_LAYOUT);
 
-  const [canManageNavigationShortcuts, setCanManageNavigationShortcuts] = useState(false);
+  const [canManageScore, setCanManageScore] = useState(false);
 
   const [sectionLeadOptions, setSectionLeadOptions] = useState<SectionLeadOption[]>([]);
 
@@ -424,6 +427,35 @@ export function ReadingPlaylistReaderPage() {
       setIsLoadingThirdPartyDirectedLayers(false);
     }
   }, [organizationId, isAdmin, ensemble]);
+
+  const saveMeasureLayout = useMeasureLayoutSaver(organizationId, currentItem?.pieceFileId);
+  const measuredFileId = currentItem?.pieceFileId;
+  /** Grava o ajuste e o leva às outras vezes em que a partitura aparece no setlist. */
+  const handleMeasureLayoutChange = useCallback<SaveMeasureLayout>(
+    async (previous, next) => {
+      const updateItems = (change: Parameters<PlaylistItemCache['updateMeasureLayout']>[1]) =>
+        playlist?.items.forEach((item, index) => {
+          if (item.pieceFileId === measuredFileId) {
+            itemCacheRef.current.updateMeasureLayout(index, change);
+          }
+        });
+      updateItems((current) => mergeMeasureLayouts(previous, next, current));
+      // Gravou ao passar para outro item: se é a mesma partitura, ele abriu sem a mudança.
+      if (
+        itemIndexRef.current !== itemIndex &&
+        playlist?.items[itemIndexRef.current]?.pieceFileId === measuredFileId
+      ) {
+        setMeasureLayout((current) => mergeMeasureLayouts(previous, next, current));
+      }
+      const failure = await saveMeasureLayout(previous, next);
+      const restored = failure?.restored;
+      if (restored) {
+        updateItems(() => restored);
+      }
+      return failure;
+    },
+    [itemIndex, measuredFileId, playlist, saveMeasureLayout],
+  );
 
   const cachedCurrentItem = itemCacheRef.current.get(itemIndex);
   const openPageLookup = useMemo(() => {
@@ -831,9 +863,10 @@ export function ReadingPlaylistReaderPage() {
 
         setAnnotations([]);
 
-        setNavigationShortcuts([]);
 
         setTocEntries([]);
+
+        setMeasureLayout(EMPTY_MEASURE_LAYOUT);
 
         setSkipUnavailable(true);
 
@@ -859,9 +892,10 @@ export function ReadingPlaylistReaderPage() {
 
         setAnnotations(cached.annotations);
 
-        setNavigationShortcuts(cached.navigationShortcuts);
 
         setTocEntries(cached.tocEntries);
+
+        setMeasureLayout(cached.measureLayout);
 
 
         setSkipUnavailable(false);
@@ -959,9 +993,10 @@ export function ReadingPlaylistReaderPage() {
         }
       }
 
-      setNavigationShortcuts(result.navigationShortcuts);
 
       setTocEntries(result.tocEntries);
+
+      setMeasureLayout(result.measureLayout);
 
 
       setSkipUnavailable(false);
@@ -2149,7 +2184,7 @@ export function ReadingPlaylistReaderPage() {
 
     if (!organizationId || !userId || !currentItem?.pieceId) {
 
-      setCanManageNavigationShortcuts(false);
+      setCanManageScore(false);
 
       return;
 
@@ -2161,7 +2196,7 @@ export function ReadingPlaylistReaderPage() {
 
     if (isAdmin) {
 
-      setCanManageNavigationShortcuts(true);
+      setCanManageScore(true);
 
       return;
 
@@ -2179,7 +2214,7 @@ export function ReadingPlaylistReaderPage() {
 
       if (cancelled || !pieceResult.ok) {
 
-        setCanManageNavigationShortcuts(false);
+        setCanManageScore(false);
 
         return;
 
@@ -2271,9 +2306,9 @@ export function ReadingPlaylistReaderPage() {
 
       if (!cancelled) {
 
-        setCanManageNavigationShortcuts(
+        setCanManageScore(
 
-          resolveCanManageNavigationShortcuts({
+          resolveCanManageScore({
 
             isAdmin: false,
 
@@ -2306,198 +2341,6 @@ export function ReadingPlaylistReaderPage() {
     };
 
   }, [organizationId, userId, currentItem, isAdmin, online, repertoire, ensemble, offline]);
-
-
-
-  const handleNavigationShortcutCreate = useCallback(
-
-    async (input: Omit<CreatePdfNavigationShortcutInput, 'pieceFileId'>) => {
-
-      if (!organizationId || !userId || !currentItem?.pieceId) {
-
-        return null;
-
-      }
-
-
-
-      const result = await offline.createPieceFileNavigationShortcut(
-
-        organizationId,
-
-        currentItem.pieceId,
-
-        userId,
-
-        {
-
-          ...input,
-
-          pieceFileId: currentItem.pieceFileId,
-
-        },
-
-      );
-
-
-
-      if (!result.ok) {
-
-        return null;
-
-      }
-
-
-
-      setNavigationShortcuts((current) =>
-
-        [...current.filter((item) => item.id !== result.value.id), result.value].sort(
-
-          (a, b) => a.sortOrder - b.sortOrder,
-
-        ),
-
-      );
-
-      return result.value;
-
-    },
-
-    [organizationId, userId, currentItem, offline],
-
-  );
-
-
-
-  const handleNavigationShortcutUpdate = useCallback(
-
-    async (shortcutId: string, input: UpdatePdfNavigationShortcutInput) => {
-
-      if (!organizationId || !currentItem) {
-
-        return null;
-
-      }
-
-
-
-      const result = await offline.updatePieceFileNavigationShortcut(
-
-        organizationId,
-
-        currentItem.pieceFileId,
-
-        shortcutId,
-
-        input,
-
-      );
-
-
-
-      if (!result.ok) {
-
-        return null;
-
-      }
-
-
-
-      setNavigationShortcuts((current) =>
-
-        current
-
-          .map((item) => (item.id === shortcutId ? result.value : item))
-
-          .sort((a, b) => a.sortOrder - b.sortOrder),
-
-      );
-
-      return result.value;
-
-    },
-
-    [organizationId, currentItem, offline],
-
-  );
-
-
-
-  const handleNavigationShortcutDelete = useCallback(
-
-    async (shortcutId: string) => {
-
-      if (!organizationId || !currentItem) {
-
-        return;
-
-      }
-
-
-
-      const result = await offline.deletePieceFileNavigationShortcut(
-
-        organizationId,
-
-        currentItem.pieceFileId,
-
-        shortcutId,
-
-      );
-
-      if (!result.ok) {
-
-        return;
-
-      }
-
-
-
-      setNavigationShortcuts((current) => current.filter((item) => item.id !== shortcutId));
-
-    },
-
-    [organizationId, currentItem, offline],
-
-  );
-
-
-
-  const handleNavigationShortcutReorder = useCallback(
-
-    async (orderedIds: string[]) => {
-
-      if (!organizationId || !currentItem) {
-
-        return;
-
-      }
-
-
-
-      const result = await offline.reorderPieceFileNavigationShortcuts(
-
-        organizationId,
-
-        currentItem.pieceFileId,
-
-        orderedIds,
-
-      );
-
-
-
-      if (result.ok) {
-
-        setNavigationShortcuts(result.value);
-
-      }
-
-    },
-
-    [organizationId, currentItem, offline],
-
-  );
 
 
 
@@ -3041,19 +2884,11 @@ export function ReadingPlaylistReaderPage() {
 
         onAnnotationDelete={handleAnnotationDelete}
 
-        navigationShortcuts={navigationShortcuts}
-
         tocEntries={tocEntries}
 
-        canManageNavigationShortcuts={canManageNavigationShortcuts}
+        measureLayout={measureLayout}
 
-        onNavigationShortcutCreate={handleNavigationShortcutCreate}
-
-        onNavigationShortcutUpdate={handleNavigationShortcutUpdate}
-
-        onNavigationShortcutDelete={handleNavigationShortcutDelete}
-
-        onNavigationShortcutReorder={handleNavigationShortcutReorder}
+        onMeasureLayoutChange={canManageScore ? handleMeasureLayoutChange : undefined}
 
       />
 

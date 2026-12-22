@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useReaderPracticeTaskUi } from '@/ui/features/practice/useReaderPracticeTaskUi';
 import type * as pdfjs from 'pdfjs-dist';
-import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePdfNavigationShortcutInput, PdfAnnotation, PdfNavigationShortcut, PieceFileWithLinks, UpdateAnnotationSetInput, UpdatePdfNavigationShortcutInput, AnnotationSet, CreatePieceFileTocEntryInput, PieceFileTocEntry, UpdatePieceFileTocEntryInput } from '@/domain/repertoire';
+import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, PdfAnnotation, PieceFileWithLinks, UpdateAnnotationSetInput, AnnotationSet, CreatePieceFileTocEntryInput, PieceFileTocEntry, UpdatePieceFileTocEntryInput } from '@/domain/repertoire';
 import { formatAnnotationSetLabel, resolveAnnotationSetAudience } from '@/domain/repertoire';
 import { useRepertoire, useOffline, useEnsemble, useAgenda } from '@/ui/app/AppServicesContext';
 import {
@@ -40,7 +40,9 @@ import { buildResolvedPieceFileAccess } from '@/ui/features/repertoire/resolve-p
 import type { PieceDetail, PieceFileOpenFailure } from '@/domain/repertoire';
 import { formatPartLinks } from '@/ui/features/repertoire/repertoire-labels';
 import { ReaderScoreHeading } from '@kairos/reader/setlist';
-import { resolveCanManageNavigationShortcuts } from '@/ui/features/repertoire/resolve-can-manage-navigation-shortcuts';
+import { EMPTY_MEASURE_LAYOUT } from '@kairos/reader/measures/layout';
+import { useMeasureLayoutSaver } from '@/ui/features/repertoire/useMeasureLayoutSaver';
+import { resolveCanManageScore } from '@/ui/features/repertoire/resolve-can-manage-score';
 import type { AssignmentWithDetails, GroupFileAccessSettings } from '@/domain/ensemble';
 
 export function PiecePdfViewerPage() {
@@ -65,10 +67,9 @@ export function PiecePdfViewerPage() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [preloadedPdf, setPreloadedPdf] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
-  const [navigationShortcuts, setNavigationShortcuts] = useState<PdfNavigationShortcut[]>([]);
   const [tocEntries, setTocEntries] = useState<PieceFileTocEntry[]>([]);
-  const [canManageNavigationShortcuts, setCanManageNavigationShortcuts] = useState(false);
   const [canManageToc, setCanManageToc] = useState(false);
+  const [measureLayout, setMeasureLayout] = useState(EMPTY_MEASURE_LAYOUT);
   const [sectionLeadOptions, setSectionLeadOptions] = useState<SectionLeadOption[]>([]);
   const [annotationSets, setAnnotationSets] = useState<AnnotationSet[]>([]);
   const [includeThirdPartyDirectedLayers, setIncludeThirdPartyDirectedLayers] = useState(false);
@@ -239,9 +240,8 @@ export function PiecePdfViewerPage() {
       setDownloadUrl(null);
       setPreloadedPdf(null);
       setAnnotations([]);
-      setNavigationShortcuts([]);
       setTocEntries([]);
-      setCanManageNavigationShortcuts(false);
+      setMeasureLayout(EMPTY_MEASURE_LAYOUT);
       setCanManageToc(false);
 
       const pdfLoad = await resolvePdfDocument(
@@ -297,14 +297,10 @@ export function PiecePdfViewerPage() {
         }
       }
 
-      const shortcutsResult = await offline.listNavigationShortcutsForReading(
-        resolvedOrganizationId,
-        currentFileId,
-      );
-      const tocResult = await offline.listTocEntriesForReading(
-        resolvedOrganizationId,
-        currentFileId,
-      );
+      const [tocResult, sharedMeasureLayout] = await Promise.all([
+        offline.listTocEntriesForReading(resolvedOrganizationId, currentFileId),
+        offline.getMeasureLayoutForReading(resolvedOrganizationId, currentFileId),
+      ]);
 
       if (cancelled) {
         return;
@@ -331,16 +327,13 @@ export function PiecePdfViewerPage() {
       setDownloadUrl(pdfLoad.downloadUrl);
       setPreloadedPdf(pdfLoad.pdfDocument);
       annotationsViewerKeyRef.current = null;
-      if (shortcutsResult.ok) {
-        setNavigationShortcuts(shortcutsResult.value);
-      }
       if (tocResult.ok) {
         setTocEntries(tocResult.value);
       }
+      setMeasureLayout(sharedMeasureLayout);
 
       if (userId) {
         if (isAdmin) {
-          setCanManageNavigationShortcuts(true);
           setCanManageToc(true);
         } else if (pieceDetailForAccess) {
           const musicianResult = await ensemble.getMyMusician(resolvedOrganizationId, userId);
@@ -385,17 +378,8 @@ export function PiecePdfViewerPage() {
             }
           }
 
-          setCanManageNavigationShortcuts(
-            resolveCanManageNavigationShortcuts({
-              isAdmin: false,
-              assignments,
-              pieceGroupIds: pieceDetailForAccess.groups.map((group) => group.id),
-              filePartLinks: pieceFile.partLinks,
-              sectionPartIdsBySectionLead: [...sectionPartIds],
-            }),
-          );
           setCanManageToc(
-            resolveCanManageNavigationShortcuts({
+            resolveCanManageScore({
               isAdmin: false,
               assignments,
               pieceGroupIds: pieceDetailForAccess.groups.map((group) => group.id),
@@ -876,94 +860,7 @@ export function PiecePdfViewerPage() {
     [org, pieceId, fileId, userId, file, offline, directedSetModalMode, editingSetId, audienceLookup],
   );
 
-  const handleNavigationShortcutCreate = useCallback(
-    async (input: Omit<CreatePdfNavigationShortcutInput, 'pieceFileId'>) => {
-      if (!org || !pieceId || !fileId || !userId || !file) {
-        return null;
-      }
-
-      const result = await offline.createPieceFileNavigationShortcut(
-        org.id,
-        pieceId,
-        userId,
-        { ...input, pieceFileId: file.id },
-      );
-
-      if (!result.ok) {
-        return null;
-      }
-
-      setNavigationShortcuts((current) =>
-        [...current.filter((item) => item.id !== result.value.id), result.value].sort(
-          (a, b) => a.sortOrder - b.sortOrder,
-        ),
-      );
-      return result.value;
-    },
-    [org, pieceId, fileId, userId, file, offline],
-  );
-
-  const handleNavigationShortcutUpdate = useCallback(
-    async (shortcutId: string, input: UpdatePdfNavigationShortcutInput) => {
-      if (!org || !fileId || !file) {
-        return null;
-      }
-
-      const result = await offline.updatePieceFileNavigationShortcut(
-        org.id,
-        file.id,
-        shortcutId,
-        input,
-      );
-
-      if (!result.ok) {
-        return null;
-      }
-
-      setNavigationShortcuts((current) =>
-        current
-          .map((item) => (item.id === shortcutId ? result.value : item))
-          .sort((a, b) => a.sortOrder - b.sortOrder),
-      );
-      return result.value;
-    },
-    [org, fileId, file, offline],
-  );
-
-  const handleNavigationShortcutDelete = useCallback(
-    async (shortcutId: string) => {
-      if (!org || !fileId || !file) {
-        return;
-      }
-
-      const result = await offline.deletePieceFileNavigationShortcut(org.id, file.id, shortcutId);
-      if (!result.ok) {
-        return;
-      }
-
-      setNavigationShortcuts((current) => current.filter((item) => item.id !== shortcutId));
-    },
-    [org, fileId, file, offline],
-  );
-
-  const handleNavigationShortcutReorder = useCallback(
-    async (orderedIds: string[]) => {
-      if (!org || !fileId || !file) {
-        return;
-      }
-
-      const result = await offline.reorderPieceFileNavigationShortcuts(
-        org.id,
-        file.id,
-        orderedIds,
-      );
-
-      if (result.ok) {
-        setNavigationShortcuts(result.value);
-      }
-    },
-    [org, fileId, file, offline],
-  );
+  const saveMeasureLayout = useMeasureLayoutSaver(org?.id, file?.id);
 
   const handleTocEntryCreate = useCallback(
     async (input: Omit<CreatePieceFileTocEntryInput, 'pieceFileId'>) => {
@@ -1223,14 +1120,10 @@ export function PiecePdfViewerPage() {
         onAnnotationCreateMany={handleAnnotationCreateMany}
         onAnnotationUpdate={handleAnnotationUpdate}
         onAnnotationDelete={handleAnnotationDelete}
-        navigationShortcuts={navigationShortcuts}
-        canManageNavigationShortcuts={canManageNavigationShortcuts}
-        onNavigationShortcutCreate={handleNavigationShortcutCreate}
-        onNavigationShortcutUpdate={handleNavigationShortcutUpdate}
-        onNavigationShortcutDelete={handleNavigationShortcutDelete}
-        onNavigationShortcutReorder={handleNavigationShortcutReorder}
         tocEntries={tocEntries}
         canManageToc={canManageToc}
+        measureLayout={measureLayout}
+        onMeasureLayoutChange={canManageToc ? saveMeasureLayout : undefined}
         onTocEntryCreate={handleTocEntryCreate}
         onTocEntryUpdate={handleTocEntryUpdate}
         onTocEntryDelete={handleTocEntryDelete}

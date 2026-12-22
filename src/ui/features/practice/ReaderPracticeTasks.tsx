@@ -25,6 +25,7 @@ import {
 import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
 import { useStudyRecordings } from '@kairos/tools/useStudyRecordings';
 import { PracticeStatusBadge } from '@/ui/features/practice/PracticeStatusBadge';
+import { readerIconButtonClass } from '@kairos/reader/ui';
 import { SubmitPracticeRecordingModal } from '@/ui/features/practice/SubmitPracticeRecordingModal';
 import { usePracticeTaskTakes } from '@/ui/features/practice/PracticeTaskAttempt';
 import { formatPracticeTaskSchedule } from '@/ui/features/practice/practice-labels';
@@ -36,10 +37,7 @@ import {
 } from '@/ui/features/practice/reader-task-groups';
 import type { ReaderTaskListStatus } from '@/ui/features/practice/useReaderPracticeTasks';
 
-const toolbarButtonClass = (active: boolean) =>
-  `relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm ${
-    active ? 'border-primary bg-primary/10 text-primary' : 'border-border text-text'
-  }`;
+const toolbarButtonClass = (active: boolean) => `relative ${readerIconButtonClass(active)}`;
 
 const barButtonClass =
   'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text shadow-sm';

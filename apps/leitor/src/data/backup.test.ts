@@ -2,6 +2,7 @@
 import initSqlJs from 'sql.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createSqlJsDatabase } from '../platform/sqljs-database';
+import type { MeasureLayout } from '@kairos/reader/measures/layout';
 import { BACKUP_TABLES, type BackupError } from './backup';
 import type { FileStorage } from './file-storage';
 import { createLibrary } from './library';
@@ -27,6 +28,14 @@ async function device() {
   await migrate(db);
   return { db, stored, files, library: createLibrary(db, files) };
 }
+
+const MEASURES: MeasureLayout = {
+  systems: { 1: [[1000, 9000, 1500, 8500, 0, 10000, 1000, 9000, 5000]] },
+  boundaries: { 1: [0.1, 0.5, 0.9] },
+  bars: { '1:0': [0.5] },
+  measures: { '1:0:1': { beats: 3 } },
+  jumps: [],
+};
 
 type Device = Awaited<ReturnType<typeof device>>;
 
@@ -95,6 +104,7 @@ describe('backup', () => {
     const annotations = await source.library.repertoire.createAnnotations(fileId, [
       { pageNumber: 1, type: 'stroke', geometry: { points: [] } as never, color: '#000' },
     ]);
+    await source.library.measureLayouts.save(fileId, MEASURES);
     await record(source, pieceId);
     const removed = await addPiece(source, 'Excluída');
     await source.library.repertoire.removePiece(removed.pieceId);
@@ -114,6 +124,7 @@ describe('backup', () => {
     expect(await library.backups.summary()).toEqual(backup.summary);
     expect(await titles(target)).toEqual(['Sonata']);
     expect(await library.repertoire.listAnnotations(fileId)).toEqual(annotations);
+    expect(await library.measureLayouts.get(fileId)).toEqual(MEASURES);
     const score = await library.repertoire.getScore(fileId);
     expect(await (await library.repertoire.readFile(score!)).text()).toBe('%PDF-1.7 Sonata');
     const [recording] = await library.recordings.list('local', 'local');

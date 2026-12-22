@@ -1,5 +1,5 @@
 import { Modal } from '@kairos/ui/Modal';
-import type { MeasureRef } from './useAutoAdvance';
+import type { MeasurePosition as MeasureRef } from '../render';
 
 /** Um compasso que toca mais de uma vez: de qual passada começar. */
 export type PassChoice = {

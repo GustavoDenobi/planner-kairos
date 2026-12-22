@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { BottomNavBar, type BottomNavBarItem } from '@kairos/ui/BottomNavBar';
 import { DisplayPreferencesControls } from '@kairos/ui/DisplayPreferencesControls';
-import { IconGauge, IconMusic, IconPlay } from '@kairos/ui/icons';
+import { IconMusic, IconPlay, IconTuningFork } from '@kairos/ui/icons';
 import { SideNav } from '@kairos/ui/SideNav';
 import { spacing } from '@kairos/ui/tokens';
 import { TopBar } from '@kairos/ui/TopBar';
@@ -12,7 +12,7 @@ import { AppMark } from './AppMark';
 const navItems: BottomNavBarItem[] = [
   { to: '/repertorio', label: 'Repertório', icon: <IconMusic className="h-5 w-5 shrink-0" /> },
   { to: '/setlist', label: 'Setlist', icon: <IconPlay className="h-5 w-5 shrink-0" /> },
-  { to: '/ferramentas', label: 'Ferramentas', icon: <IconGauge className="h-5 w-5 shrink-0" /> },
+  { to: '/ferramentas', label: 'Ferramentas', icon: <IconTuningFork className="h-5 w-5 shrink-0" /> },
 ];
 
 function Brand() {

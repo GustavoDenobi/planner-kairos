@@ -1,6 +1,6 @@
 import type { PieceFilePartLink } from '@/domain/repertoire';
 import type { PartWithDivisions } from '@/application/ports/part-repository';
-import type { TransposePartOption } from '@kairos/tools/TranspositionModal';
+import type { TransposePartOption } from '@kairos/tools/TunerSettings';
 
 export function mapTransposePartOptions(
   parts: PartWithDivisions[],

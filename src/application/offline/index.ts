@@ -1,9 +1,12 @@
+import type { MeasureLayout } from '@kairos/reader/measures/layout';
 import type { FileStorage } from '@/application/ports/file-storage';
 import type {
   AnnotationReadingOptions,
   OfflineAnnotationStore,
 } from '@/application/ports/offline-annotation-store';
 import type { OfflineNavigationShortcutStore } from '@/application/ports/offline-navigation-shortcut-store';
+import type { OfflineMeasureLayoutStore } from '@/application/ports/offline-measure-layout-store';
+import type { PieceFileMeasureLayoutRepository } from '@/application/ports/piece-file-measure-layout-repository';
 import type { OfflineTocEntryStore } from '@/application/ports/offline-toc-entry-store';
 import type { OfflineFileCache } from '@/application/ports/offline-file-cache';
 import type { OfflineIdentityStore } from '@/application/ports/offline-identity-store';
@@ -32,11 +35,9 @@ import type { ReadingPlaylistRepository } from '@/application/ports/reading-play
 import type {
   CreatePdfAnnotationInput,
   CreateAnnotationSetInput,
-  CreatePdfNavigationShortcutInput,
   CreatePieceFileTocEntryInput,
   UpdateAnnotationSetInput,
   UpdatePdfAnnotationInput,
-  UpdatePdfNavigationShortcutInput,
   UpdatePieceFileTocEntryInput,
 } from '@/domain/repertoire';
 import type { AnnotationViewerContext } from '@/application/ports/offline-annotation-store';
@@ -47,12 +48,8 @@ import {
   updateAnnotationSetWithOffline,
 } from './annotation-set-offline-use-cases';
 import {
-  createNavigationShortcutWithOffline,
-  deleteNavigationShortcutWithOffline,
   listNavigationShortcutsForReading,
-  reorderNavigationShortcutsWithOffline,
   syncPendingNavigationShortcutChanges,
-  updateNavigationShortcutWithOffline,
 } from './navigation-shortcut-offline-use-cases';
 import {
   createTocEntryWithOffline,
@@ -137,6 +134,11 @@ import {
   savePracticeTasksCopy,
   type NoticesCopy,
 } from './screen-copy-use-cases';
+import {
+  getMeasureLayoutForReading,
+  saveMeasureLayoutChange,
+  syncPendingMeasureLayouts,
+} from './measure-layout-offline-use-cases';
 import type { CachePlaylistProgress } from './types';
 
 export type OfflineStoragePorts = {
@@ -144,6 +146,7 @@ export type OfflineStoragePorts = {
   annotationStore: OfflineAnnotationStore;
   navigationShortcutStore: OfflineNavigationShortcutStore;
   tocEntryStore: OfflineTocEntryStore;
+  measureLayoutStore: OfflineMeasureLayoutStore;
   playlistCache: OfflinePlaylistCache;
   identityStore: OfflineIdentityStore;
   agendaCache: OfflineAgendaCache;
@@ -160,6 +163,7 @@ export type OfflineUseCaseDeps = {
   annotationSetRepo: AnnotationSetRepository;
   navigationShortcutRepo: PieceFileNavigationShortcutRepository;
   tocEntryRepo: PieceFileTocEntryRepository;
+  measureLayoutRepo: PieceFileMeasureLayoutRepository;
   playlistRepo: ReadingPlaylistRepository;
   offlineStorage: OfflineStoragePorts;
   eventRepo: EventRepository;
@@ -178,6 +182,10 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
   const annotationStore = deps.offlineStorage.annotationStore;
   const navigationShortcutStore = deps.offlineStorage.navigationShortcutStore;
   const tocEntryStore = deps.offlineStorage.tocEntryStore;
+  const measureLayouts = {
+    repo: deps.measureLayoutRepo,
+    store: deps.offlineStorage.measureLayoutStore,
+  };
   const playlistCache = deps.offlineStorage.playlistCache;
   const identityStore = deps.offlineStorage.identityStore;
   const agendaCache = deps.offlineStorage.agendaCache;
@@ -218,6 +226,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
       navigationShortcutStore,
       deps.tocEntryRepo,
       tocEntryStore,
+      measureLayouts,
       organizationId,
       playlistId,
       userId,
@@ -243,6 +252,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         navigationShortcutStore,
         deps.tocEntryRepo,
         tocEntryStore,
+        measureLayouts,
         organizationId,
         userId,
         onProgress,
@@ -404,62 +414,6 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         pieceFileId,
       ),
 
-    createPieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceId: string,
-      authorUserId: string,
-      input: CreatePdfNavigationShortcutInput,
-    ) =>
-      createNavigationShortcutWithOffline(
-        deps.navigationShortcutRepo,
-        navigationShortcutStore,
-        organizationId,
-        pieceId,
-        authorUserId,
-        input,
-      ),
-
-    updatePieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceFileId: string,
-      shortcutId: string,
-      input: UpdatePdfNavigationShortcutInput,
-    ) =>
-      updateNavigationShortcutWithOffline(
-        deps.navigationShortcutRepo,
-        navigationShortcutStore,
-        organizationId,
-        pieceFileId,
-        shortcutId,
-        input,
-      ),
-
-    deletePieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceFileId: string,
-      shortcutId: string,
-    ) =>
-      deleteNavigationShortcutWithOffline(
-        deps.navigationShortcutRepo,
-        navigationShortcutStore,
-        organizationId,
-        pieceFileId,
-        shortcutId,
-      ),
-
-    reorderPieceFileNavigationShortcuts: (
-      organizationId: string,
-      pieceFileId: string,
-      orderedIds: string[],
-    ) =>
-      reorderNavigationShortcutsWithOffline(
-        deps.navigationShortcutRepo,
-        navigationShortcutStore,
-        organizationId,
-        pieceFileId,
-        orderedIds,
-      ),
-
     listTocEntriesForReading: (organizationId: string, pieceFileId: string) =>
       listTocEntriesForReading(
         deps.tocEntryRepo,
@@ -520,6 +474,29 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         organizationId,
         pieceFileId,
         orderedIds,
+      ),
+
+    getMeasureLayoutForReading: (organizationId: string, pieceFileId: string) =>
+      getMeasureLayoutForReading(
+        measureLayouts.repo,
+        measureLayouts.store,
+        organizationId,
+        pieceFileId,
+      ),
+
+    saveMeasureLayoutChange: (
+      organizationId: string,
+      pieceFileId: string,
+      previous: MeasureLayout,
+      next: MeasureLayout,
+    ) =>
+      saveMeasureLayoutChange(
+        measureLayouts.repo,
+        measureLayouts.store,
+        organizationId,
+        pieceFileId,
+        previous,
+        next,
       ),
 
     getOfflineStatus: (
@@ -583,9 +560,14 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         deps.tocEntryRepo,
         tocEntryStore,
       );
+      const measureResult = await syncPendingMeasureLayouts(
+        measureLayouts.repo,
+        measureLayouts.store,
+      );
+      const results = [annotationResult, shortcutResult, tocResult, measureResult];
       return {
-        synced: annotationResult.synced + shortcutResult.synced + tocResult.synced,
-        failed: annotationResult.failed + shortcutResult.failed + tocResult.failed,
+        synced: results.reduce((total, result) => total + result.synced, 0),
+        failed: results.reduce((total, result) => total + result.failed, 0),
       };
     },
 
@@ -748,6 +730,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
         annotationStore.listOutbox(),
         navigationShortcutStore.listOutbox(),
         tocEntryStore.listOutbox(),
+        measureLayouts.store.listPending(),
       ]);
       return queues.reduce((total, queue) => total + queue.length, 0);
     },
@@ -758,6 +741,7 @@ export function createOfflineUseCases(deps: OfflineUseCaseDeps) {
       await annotationStore.clearAll();
       await navigationShortcutStore.clearAll();
       await tocEntryStore.clearAll();
+      await measureLayouts.store.clearAll();
       await playlistCache.clearAll();
       await agendaCache.clearAll();
       await musicianCache.clearAll();

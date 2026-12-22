@@ -178,6 +178,9 @@ export type CachedTocEntryRecord = {
   syncStatus: import('@/application/ports/offline-toc-entry-store').TocEntrySyncStatus;
 };
 
+export type CachedMeasureLayoutRecord =
+  import('@/application/ports/offline-measure-layout-store').LocalMeasureLayout;
+
 export class PlannerKairosOfflineDb extends Dexie {
   cachedFiles!: Table<CachedFileRecord, string>;
   cachedAnnotations!: Table<CachedAnnotationRecord, string>;
@@ -196,6 +199,7 @@ export class PlannerKairosOfflineDb extends Dexie {
   studyRecordingDrafts!: Table<StudyRecordingDraftRecord, string>;
   studyRecordingDraftChunks!: Table<StudyRecordingDraftChunkRecord, [string, number]>;
   cachedScreens!: Table<CachedScreenRecord, string>;
+  cachedMeasureLayouts!: Table<CachedMeasureLayoutRecord, string>;
 
   constructor() {
     super('planner-kairos-offline');
@@ -350,6 +354,7 @@ export class PlannerKairosOfflineDb extends Dexie {
     });
     // As tabelas não citadas continuam como estavam.
     this.version(12).stores({ cachedScreens: 'cacheKey' });
+    this.version(13).stores({ cachedMeasureLayouts: 'pieceFileId' });
   }
 }
 

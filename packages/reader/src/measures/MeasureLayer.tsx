@@ -1,5 +1,4 @@
-import type { SystemBand, SystemMeasures } from '@kairos/reader/render';
-import type { MeasureRef } from './useAutoAdvance';
+import type { MeasurePosition as MeasureRef, SystemBand, SystemMeasures } from '../render';
 
 type MeasureLayerProps = {
   pageNumber: number;

@@ -1,4 +1,4 @@
-import type { TransposePartOption } from '@kairos/tools/TranspositionModal';
+import type { TransposePartOption } from '@kairos/tools/TunerSettings';
 import { useStudyRecordingSession } from '@kairos/tools/recording-session-context';
 import { StudyMetronomeCard } from '@kairos/tools/StudyMetronomeCard';
 import { StudyRecorderCard } from '@kairos/tools/StudyRecorderCard';

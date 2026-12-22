@@ -1,4 +1,5 @@
 import type * as pdfjs from 'pdfjs-dist';
+import { EMPTY_MEASURE_LAYOUT, type MeasureLayout } from '@kairos/reader/measures/layout';
 import type { PdfAnnotation, PdfNavigationShortcut, PieceFileOpenFailure, PieceFileTocEntry, ReadingPlaylistItemDetail } from '@/domain/repertoire';
 import type {
   AnnotationReadingOptions,
@@ -13,6 +14,7 @@ export type CachedPlaylistItem = {
   annotations: PdfAnnotation[];
   navigationShortcuts: PdfNavigationShortcut[];
   tocEntries: PieceFileTocEntry[];
+  measureLayout: MeasureLayout;
   numPages: number;
   pdfDocument: pdfjs.PDFDocumentProxy;
   isCachedLocally: boolean;
@@ -70,6 +72,7 @@ export async function loadPlaylistItemData(
   let annotations: PdfAnnotation[] = [];
   let navigationShortcuts: PdfNavigationShortcut[] = [];
   let tocEntries: PieceFileTocEntry[] = [];
+  let measureLayout = EMPTY_MEASURE_LAYOUT;
   try {
     const annotationsResult = await offline.listAnnotationsForReading(
       organizationId,
@@ -89,10 +92,11 @@ export async function loadPlaylistItemData(
       navigationShortcuts = shortcutsResult.value;
     }
 
-    const tocResult = await offline.listTocEntriesForReading(
-      organizationId,
-      item.pieceFileId,
-    );
+    const [tocResult, sharedMeasureLayout] = await Promise.all([
+      offline.listTocEntriesForReading(organizationId, item.pieceFileId),
+      offline.getMeasureLayoutForReading(organizationId, item.pieceFileId),
+    ]);
+    measureLayout = sharedMeasureLayout;
     if (tocResult.ok) {
       tocEntries = tocResult.value;
     }
@@ -105,6 +109,7 @@ export async function loadPlaylistItemData(
     annotations,
     navigationShortcuts,
     tocEntries,
+    measureLayout,
     numPages: pdfLoad.pdfDocument.numPages,
     pdfDocument: pdfLoad.pdfDocument,
     isCachedLocally: pdfLoad.resolved?.source === 'local',
@@ -158,6 +163,16 @@ export class PlaylistItemCache {
       ...cached,
       annotations: updater(cached.annotations),
     });
+  }
+
+  updateMeasureLayout(
+    index: number,
+    change: (current: MeasureLayout) => MeasureLayout,
+  ): void {
+    const cached = this.entries.get(index);
+    if (cached) {
+      this.entries.set(index, { ...cached, measureLayout: change(cached.measureLayout) });
+    }
   }
 
   async load(

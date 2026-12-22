@@ -22,6 +22,8 @@ function fakeItem(numPages: number): CachedPlaylistItem {
     annotations: [],
     navigationShortcuts: [],
     tocEntries: [],
+    measureLayout: { systems: {},
+      boundaries: {}, bars: {}, measures: {}, jumps: [] },
     numPages,
     pdfDocument: { numPages } as CachedPlaylistItem['pdfDocument'],
     isCachedLocally: true,

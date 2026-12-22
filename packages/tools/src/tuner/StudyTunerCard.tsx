@@ -1,19 +1,8 @@
 import { useEffect } from 'react';
-import { IconGauge } from '@kairos/ui/icons';
+import { IconMic, IconTuningFork } from '@kairos/ui/icons';
+import { TUNER_PITCH_MAX_HZ, TUNER_PITCH_MIN_HZ } from './tuner-pitch-detection';
 import { TunerDisplay } from './TunerDisplay';
-import {
-  TranspositionModal,
-  type TransposePartOption,
-} from './TranspositionModal';
-import {
-  cycleTunerReferenceA4Hz,
-  formatTunerReferenceA4Label,
-  TUNER_REFERENCE_A4_OPTIONS,
-} from './tuner-reference-a4';
-import {
-  TUNER_PITCH_MAX_HZ,
-  TUNER_PITCH_MIN_HZ,
-} from './tuner-pitch-detection';
+import { TunerSettings, type TransposePartOption } from './TunerSettings';
 import { useMicrophone } from './useMicrophone';
 import { usePitch } from './usePitch';
 import { useTunerTransposeControls } from './useTunerTransposeControls';
@@ -25,35 +14,18 @@ type StudyTunerCardProps = {
   microphoneBlocked?: boolean;
 };
 
-const controlButtonClass =
-  'inline-flex h-8 min-h-8 items-center justify-center truncate rounded-lg border px-2.5 text-xs leading-none sm:px-3 sm:text-sm';
-
 export function StudyTunerCard({
   userId,
   partOptions,
   onRegisterMicStop,
   microphoneBlocked = false,
 }: StudyTunerCardProps) {
-  const {
-    transposeModalOpen,
-    setTransposeModalOpen,
-    tunerTransposeSemitones,
-    tunerTransposePartId,
-    tunerReferenceA4Hz,
-    handleTransposeSemitonesChange,
-    handleTransposePartPresetChange,
-    handleTunerReferenceA4Change,
-    isTransposeActive,
-    transposeButtonLabel,
-    transposeCompactLabel,
-    transposeButtonHint,
-  } = useTunerTransposeControls({ userId, partOptions });
-
+  const settings = useTunerTransposeControls({ userId, partOptions });
   const microphone = useMicrophone();
   const pitch = usePitch(microphone.analyser, {
     minHz: TUNER_PITCH_MIN_HZ,
     maxHz: TUNER_PITCH_MAX_HZ,
-    reference: tunerReferenceA4Hz,
+    reference: settings.referenceA4Hz,
   });
 
   useEffect(() => () => microphone.stop(), [microphone.stop]);
@@ -69,93 +41,61 @@ export function StudyTunerCard({
     }
   }, [microphoneBlocked, microphone.stop]);
 
-  const referenceLabel = formatTunerReferenceA4Label(tunerReferenceA4Hz);
-  const referenceCycleHint = TUNER_REFERENCE_A4_OPTIONS.map((hz) => `${hz}`).join(' → ');
-
   return (
-    <div className="h-full min-h-0">
-      <section
-        aria-labelledby="study-tuner-heading"
-        className="flex h-full min-h-0 flex-col rounded-xl border border-border bg-surface p-4 shadow-sm"
-      >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2
-            id="study-tuner-heading"
-            className="flex min-w-0 items-center gap-2 text-base font-semibold text-text"
+    <section
+      aria-labelledby="study-tuner-heading"
+      className="flex h-full min-h-0 flex-col rounded-xl border border-border bg-surface p-4 shadow-sm"
+    >
+      <div className="flex h-9 shrink-0 items-center justify-between gap-3">
+        <h2
+          id="study-tuner-heading"
+          className="flex min-w-0 items-center gap-2 text-base font-semibold text-text"
+        >
+          <IconTuningFork className="h-5 w-5 shrink-0" aria-hidden />
+          Afinador
+        </h2>
+        {microphone.isListening ? (
+          <button
+            type="button"
+            onClick={microphone.stop}
+            className="h-9 shrink-0 rounded-lg bg-border/60 px-3 text-sm text-text hover:bg-border"
           >
-            <IconGauge className="h-5 w-5 shrink-0" aria-hidden />
-            Afinador
-          </h2>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setTransposeModalOpen(true)}
-              aria-label={transposeButtonHint}
-              aria-pressed={isTransposeActive}
-              title={transposeButtonHint}
-              className={`${controlButtonClass} max-w-[9.5rem] sm:max-w-[11rem] ${
-                isTransposeActive
-                  ? 'border-primary bg-primary/10 font-medium text-primary'
-                  : 'border-border font-normal text-text'
-              }`}
-            >
-              <span className="sm:hidden">{transposeCompactLabel}</span>
-              <span className="hidden sm:inline">{transposeButtonLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleTunerReferenceA4Change(cycleTunerReferenceA4Hz(tunerReferenceA4Hz))
-              }
-              aria-label={`Referência do Lá: ${tunerReferenceA4Hz} hertz. Clique para ciclar (${referenceCycleHint}).`}
-              title={`Ciclar referência do Lá: ${referenceCycleHint} Hz`}
-              className={`${controlButtonClass} shrink-0 border-border font-normal tabular-nums text-text`}
-            >
-              <span className="sm:hidden">{tunerReferenceA4Hz}</span>
-              <span className="hidden sm:inline">{referenceLabel}</span>
-            </button>
-          </div>
-        </div>
+            Desligar
+          </button>
+        ) : null}
+      </div>
 
-        <div className="mt-4 flex min-h-0 flex-1 flex-col justify-center">
+      <div className="mt-4 flex min-h-0 flex-1 flex-col justify-center gap-5">
+        {/* Altura fixa: ligar o microfone não empurra os ajustes. */}
+        <div className="flex h-40 flex-col items-center justify-center gap-3 text-center">
           {microphone.isListening ? (
             <TunerDisplay
               source={pitch}
-              transposeSemitones={tunerTransposeSemitones}
-              referenceA4Hz={tunerReferenceA4Hz}
-              tolerance={5}
+              transposeSemitones={settings.semitones}
+              referenceA4Hz={settings.referenceA4Hz}
+              size="large"
               className="w-full"
             />
+          ) : microphoneBlocked ? (
+            <p className="text-sm text-muted">Encerre a gravação para usar o afinador.</p>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-2 py-2 text-center">
-              {microphone.error ? (
-                <p className="text-sm text-muted">{microphone.error}</p>
-              ) : null}
-              {microphoneBlocked ? (
-                <p className="text-sm text-muted">Encerre a gravação para usar o afinador.</p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void microphone.start()}
-                  className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Clique aqui para habilitar o microfone
-                </button>
-              )}
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={() => void microphone.start()}
+                className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-5 text-base font-medium text-white hover:opacity-90"
+              >
+                <IconMic className="h-5 w-5" aria-hidden />
+                {microphone.error ? 'Tentar de novo' : 'Ligar o microfone'}
+              </button>
+              <p className="text-sm text-muted">
+                {microphone.error ?? 'O afinador escuta e mostra a nota que você toca.'}
+              </p>
+            </>
           )}
         </div>
-      </section>
-
-      <TranspositionModal
-        open={transposeModalOpen}
-        onClose={() => setTransposeModalOpen(false)}
-        partOptions={partOptions}
-        semitones={tunerTransposeSemitones}
-        selectedPartId={tunerTransposePartId}
-        onSemitonesChange={handleTransposeSemitonesChange}
-        onPartPresetChange={handleTransposePartPresetChange}
-      />
-    </div>
+        <TunerSettings settings={settings} />
+      </div>
+    </section>
   );
 }

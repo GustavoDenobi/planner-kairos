@@ -4,6 +4,7 @@ import { createOfflineFileCache } from './offline-file-cache';
 import { createOfflineIdentityStore } from './offline-identity-store';
 import { createOfflineMusicianCache } from './offline-musician-cache';
 import { createOfflineOrgImageCache } from './offline-org-image-cache';
+import { createOfflineMeasureLayoutStore } from './offline-measure-layout-store';
 import { createOfflineNavigationShortcutStore } from './offline-navigation-shortcut-store';
 import { createOfflineTocEntryStore } from './offline-toc-entry-store';
 import { createOfflinePlaylistCache } from './offline-playlist-cache';
@@ -14,6 +15,7 @@ export type OfflineStorage = {
   annotationStore: ReturnType<typeof createOfflineAnnotationStore>;
   navigationShortcutStore: ReturnType<typeof createOfflineNavigationShortcutStore>;
   tocEntryStore: ReturnType<typeof createOfflineTocEntryStore>;
+  measureLayoutStore: ReturnType<typeof createOfflineMeasureLayoutStore>;
   playlistCache: ReturnType<typeof createOfflinePlaylistCache>;
   identityStore: ReturnType<typeof createOfflineIdentityStore>;
   agendaCache: ReturnType<typeof createOfflineAgendaCache>;
@@ -28,6 +30,7 @@ export function createOfflineStorage(): OfflineStorage {
     annotationStore: createOfflineAnnotationStore(),
     navigationShortcutStore: createOfflineNavigationShortcutStore(),
     tocEntryStore: createOfflineTocEntryStore(),
+    measureLayoutStore: createOfflineMeasureLayoutStore(),
     playlistCache: createOfflinePlaylistCache(),
     identityStore: createOfflineIdentityStore(),
     agendaCache: createOfflineAgendaCache(),
@@ -42,6 +45,7 @@ export async function clearAllOfflineData(storage: OfflineStorage): Promise<void
   await storage.annotationStore.clearAll();
   await storage.navigationShortcutStore.clearAll();
   await storage.tocEntryStore.clearAll();
+  await storage.measureLayoutStore.clearAll();
   await storage.playlistCache.clearAll();
   await storage.agendaCache.clearAll();
   await storage.musicianCache.clearAll();

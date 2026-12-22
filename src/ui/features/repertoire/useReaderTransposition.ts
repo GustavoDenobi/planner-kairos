@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  clampPartTransposeSemitones,
-  formatTransposeKeyWithSemitones,
-  transposeKeyPitchClass,
-} from "@/domain/ensemble";
+import { useCallback, useEffect, useState } from "react";
+import { clampPartTransposeSemitones } from "@/domain/ensemble";
 import type { PieceFilePartLink } from "@/domain/repertoire";
 import {
   loadTunerTransposePreferences,
   saveTunerTransposePreferences,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
-import type { TransposePartOption } from "@kairos/tools/TranspositionModal";
+import type {
+  TransposePartOption,
+  TunerSettingsValue,
+} from "@kairos/tools/TunerSettings";
 import { inferDefaultTunerTransposeFromFilePartLinks } from "@/ui/features/repertoire/transpose-part-options";
 import {
   DEFAULT_TUNER_REFERENCE_A4_HZ,
@@ -28,7 +27,7 @@ export function useReaderTransposition({
   userId: string | null;
   transposePartOptions: TransposePartOption[];
   filePartLinks: PieceFilePartLink[];
-}) {
+}): TunerSettingsValue {
   const [tunerTransposeSemitones, setTunerTransposeSemitones] = useState(0);
   const [tunerTransposePartId, setTunerTransposePartId] = useState<
     string | null
@@ -119,19 +118,6 @@ export function useReaderTransposition({
     [transposePartOptions, userId],
   );
 
-  const tunerTransposePartName = useMemo(() => {
-    if (!tunerTransposePartId) {
-      return null;
-    }
-    return (
-      transposePartOptions.find((option) => option.id === tunerTransposePartId)
-        ?.name ?? null
-    );
-  }, [tunerTransposePartId, transposePartOptions]);
-
-  const isTransposeActive =
-    tunerTransposeSemitones !== 0 || tunerTransposePartId !== null;
-
   const handleTunerReferenceA4Change = useCallback(
     (next: TunerReferenceA4Hz) => {
       setTunerReferenceA4Hz(next);
@@ -142,39 +128,11 @@ export function useReaderTransposition({
     [userId],
   );
 
-  const transposeButtonLabel = useMemo(() => {
-    if (!isTransposeActive) {
-      return "Transpor";
-    }
-    return `Transpor: ${transposeKeyPitchClass(tunerTransposeSemitones)}`;
-  }, [isTransposeActive, tunerTransposeSemitones]);
-
-  const transposeCompactLabel = useMemo(() => {
-    if (!isTransposeActive) {
-      return transposeKeyPitchClass(0);
-    }
-    return transposeKeyPitchClass(tunerTransposeSemitones);
-  }, [isTransposeActive, tunerTransposeSemitones]);
-
-  const transposeButtonHint = useMemo(() => {
-    if (!isTransposeActive) {
-      return "Transpor";
-    }
-    const keyLabel = formatTransposeKeyWithSemitones(tunerTransposeSemitones);
-    if (tunerTransposePartName) {
-      return `${keyLabel} — ${tunerTransposePartName}`;
-    }
-    return keyLabel;
-  }, [isTransposeActive, tunerTransposePartName, tunerTransposeSemitones]);
-
   return {
     semitones: tunerTransposeSemitones,
     partId: tunerTransposePartId,
     referenceA4Hz: tunerReferenceA4Hz,
-    isActive: isTransposeActive,
-    buttonLabel: transposeButtonLabel,
-    compactLabel: transposeCompactLabel,
-    buttonHint: transposeButtonHint,
+    partOptions: transposePartOptions,
     changeSemitones: handleTransposeSemitonesChange,
     changePart: handleTransposePartPresetChange,
     changeReferenceA4: handleTunerReferenceA4Change,

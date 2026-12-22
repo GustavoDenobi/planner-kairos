@@ -7,12 +7,16 @@ import {
   DEFAULT_ANNOTATION_TOOL_PREFERENCES,
   DEFAULT_METRONOME_VOLUME,
   loadAnnotationToolPreferences,
+  loadLeadBeats,
   loadMetronomePreferences,
   loadPdfInvertPreference,
   loadPdfNavigationPreference,
   loadPdfReaderPreferences,
   saveAnnotationToolPreferences,
+  saveLeadBeats,
+  loadTunerTransposePreferences,
   saveMetronomePreferences,
+  saveTunerTransposePreferences,
   savePdfInvertPreference,
   savePdfNavigationPreference,
   savePdfReaderPreferences,
@@ -24,7 +28,6 @@ const DEFAULTS = {
   inverted: false,
   colorMode: "light" as const,
   navigation: "horizontal" as const,
-  navigationShortcutsVisible: true,
   detectContent: true,
   metronomeBpm: DEFAULT_METRONOME_BPM,
   metronomeBeatsPerMeasure: DEFAULT_METRONOME_BEATS,
@@ -51,6 +54,28 @@ describe("pdf-reader-preference-storage", () => {
       inverted: true,
       colorMode: "dark",
     });
+  });
+
+  it("keeps line by line reading when another preference is saved", () => {
+    savePdfReaderPreferences(USER_ID, {
+      ...DEFAULTS,
+      navigation: "vertical",
+      lineByLine: true,
+      lineStep: 2,
+    });
+    saveLeadBeats(USER_ID, 3);
+    saveMetronomePreferences(USER_ID, { metronomeBpm: 90 });
+
+    const stored = loadPdfReaderPreferences(USER_ID);
+    expect(stored.lineByLine).toBe(true);
+    expect(stored.lineStep).toBe(2);
+    expect(loadLeadBeats(USER_ID)).toBe(3);
+  });
+
+  it("anticipates one beat by default and accepts none", () => {
+    expect(loadLeadBeats(USER_ID)).toBe(1);
+    saveLeadBeats(USER_ID, 0);
+    expect(loadLeadBeats(USER_ID)).toBe(0);
   });
 
   it("updates invert without resetting navigation", () => {
@@ -132,6 +157,21 @@ describe("pdf-reader-preference-storage", () => {
       metronomeVolume: 0.5,
     });
     expect(loadPdfNavigationPreference(USER_ID)).toBe("horizontal");
+  });
+
+  it("keeps the tuner settings when read again and when another preference is saved", () => {
+    saveTunerTransposePreferences("user-1", { tunerReferenceA4Hz: 442 });
+    saveTunerTransposePreferences("user-1", {
+      tunerTransposeSemitones: 2,
+      tunerTransposePartId: "clarinet",
+    });
+    saveMetronomePreferences("user-1", { metronomeBpm: 90 });
+
+    expect(loadTunerTransposePreferences("user-1")).toEqual({
+      tunerReferenceA4Hz: 442,
+      tunerTransposeSemitones: 2,
+      tunerTransposePartId: "clarinet",
+    });
   });
 
   it("persists any beats-per-measure from 1 to 8", () => {

@@ -20,6 +20,8 @@ export function useReaderPreferenceAdapters(userId: string | null) {
                 colorMode: stored.colorMode ?? "light",
                 navigation: stored.navigation,
                 detectContent: stored.detectContent !== false,
+                lineByLine: stored.lineByLine === true,
+                lineStep: stored.lineStep ?? 1,
               };
             },
             save: (patch) => {

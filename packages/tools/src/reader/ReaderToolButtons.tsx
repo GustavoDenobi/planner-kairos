@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { IconGauge, IconMetronome, IconMic } from '@kairos/ui/icons';
+import { IconMetronome, IconMic, IconTuningFork } from '@kairos/ui/icons';
 import { useStudyRecordingSession } from '../recorder/recording-session-context';
 
 /** Quais ferramentas estão abertas no leitor; metrônomo e afinador não abrem juntos. */
@@ -36,7 +36,6 @@ export function useReaderToolPanels({
     }
     setRecorderOpen(!recorderOpen);
   };
-  const closeMetronome = useCallback(() => setMetronomeOpen(false), []);
   /** Fecha metrônomo e afinador (ex.: ao começar a anotar). */
   const closePracticePanels = useCallback(() => {
     setMetronomeOpen(false);
@@ -53,7 +52,6 @@ export function useReaderToolPanels({
     toggleMetronome,
     toggleTuner,
     toggleRecorder,
-    closeMetronome,
     closePracticePanels,
   };
 }
@@ -91,7 +89,7 @@ export function ReaderToolButtons({
         title={tunerOpen ? 'Fechar afinador' : 'Afinador'}
         className={buttonClassName(tunerOpen)}
       >
-        <IconGauge className="h-4 w-4" />
+        <IconTuningFork className="h-4 w-4" />
       </button>
       {panels.canRecord ? (
         <button

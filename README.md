@@ -64,7 +64,7 @@ O Planner Kairós é um **SaaS multi-organização para gestão de grupos musica
 
 ### 4.2 Leitor de partituras (diferencial de experiência)
 
-- Leitor de PDF otimizado para tablet: sumário (TOC), atalhos de navegação e pulos (voltas, D.S., coda), laser, player de áudio integrado e afinador dentro do próprio leitor.
+- Leitor de PDF otimizado para tablet: sumário (TOC), leitura linha a linha pelos compassos com os pulos (voltas, D.S., coda), laser, player de áudio integrado e afinador dentro do próprio leitor.
 - **Anotações em camadas**, sem alterar o PDF original:
   - **Pessoal**: só o autor vê.
   - **Naipe**: o chefe de naipe escreve e o naipe inteiro vê (arcadas, respirações).

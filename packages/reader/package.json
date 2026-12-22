@@ -10,6 +10,8 @@
     "./fonts": "./src/fonts/index.ts",
     "./format": "./src/format/index.ts",
     "./geometry": "./src/geometry/index.ts",
+    "./measures": "./src/measures/index.ts",
+    "./measures/layout": "./src/measures/layout.ts",
     "./navigation": "./src/navigation/index.ts",
     "./render": "./src/render/index.ts",
     "./render/pdf-load-errors": "./src/render/pdf-load-errors.ts",

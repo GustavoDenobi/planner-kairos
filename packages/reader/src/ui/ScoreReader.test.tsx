@@ -179,6 +179,76 @@ describe("ScoreReader", () => {
     expect(screen.queryByText("marca 2")).toBeNull();
   });
 
+  it("explica os modos de leitura que o documento oferece", async () => {
+    await renderReader();
+    fireEvent.click(screen.getByLabelText("Modo de leitura: Página a página"));
+    fireEvent.click(screen.getByLabelText("Ajuda: Modos de leitura"));
+    const help = screen.getByRole("tooltip");
+    expect(help.textContent).toContain("Página a página");
+    expect(help.textContent).toContain("Rolagem contínua");
+    expect(help.querySelectorAll("svg").length).toBe(screen.getAllByRole("radio").length);
+  });
+
+  it("põe o Sumário ao lado do modo de leitura, se houver", async () => {
+    const onOpenToc = vi.fn();
+    await renderReader({}, { onOpenToc });
+    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    const mode = names.indexOf("Modo de leitura: Página a página");
+    expect(names[mode + 1]).toBe("Sumário");
+    fireEvent.click(screen.getByLabelText("Sumário"));
+    expect(onOpenToc).toHaveBeenCalled();
+  });
+
+  describe("linha a linha", () => {
+    const linePreferences = {
+      load: () => ({
+        ...memoryPreferences.load(),
+        navigation: "vertical" as const,
+        lineByLine: true,
+      }),
+      save: vi.fn(),
+    };
+    const systemMap: Options["systemMap"] = new Map([
+      [1, []],
+      [2, []],
+    ]);
+    const lineReading = { onOpenSettings: vi.fn(), saveStatus: "saved" as const };
+    const open = async (options: Partial<Options>) => {
+      await renderReader(
+        { lineModeAvailable: true, systemMap, preferences: linePreferences, ...options },
+        { slots: { lineReading } },
+      );
+      fireEvent.click(screen.getByLabelText("Modo de leitura: Linha a linha"));
+    };
+
+    it("tem a engrenagem e os Compassos no bloco dela", async () => {
+      await open({ canEditLines: true });
+      const block = screen.getByRole("radio", { name: /Linha a linha/ }).parentElement;
+      const measures = screen.getByLabelText("Compassos");
+      expect(measures.parentElement).toBe(block);
+      expect(screen.getByLabelText("Configurar a leitura linha a linha").parentElement).toBe(block);
+
+      fireEvent.click(measures);
+      await act(async () => {});
+      expect(screen.queryByLabelText("Compassos")).toBeNull();
+      fireEvent.click(screen.getByText("Concluir ajuste"));
+      await act(async () => {});
+      expect(screen.getByLabelText("Compassos")).toBeTruthy();
+    });
+
+    it("não oferece Compassos a quem não pode ajustar", async () => {
+      await open({ canEditLines: false });
+      expect(screen.getByLabelText("Configurar a leitura linha a linha")).toBeTruthy();
+      expect(screen.queryByLabelText("Compassos")).toBeNull();
+    });
+
+    it("não oferece Compassos nos outros modos", async () => {
+      await renderReader({ lineModeAvailable: true, canEditLines: true, systemMap });
+      fireEvent.click(screen.getByLabelText("Modo de leitura: Página a página"));
+      expect(screen.queryByLabelText("Compassos")).toBeNull();
+    });
+  });
+
   it("grava a preferência ao mudar o modo de navegação", async () => {
     await renderReader();
     fireEvent.click(screen.getByLabelText("Modo de leitura: Página a página"));

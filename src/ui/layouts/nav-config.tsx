@@ -2,7 +2,7 @@ import type { OrganizationWithRole } from '@/application/ports';
 import {
   IconCalendar,
   IconHome,
-  IconGauge,
+  IconTuningFork,
   IconMusicStand,
   IconClipboardCheck,
   IconMusic,
@@ -30,7 +30,7 @@ export const baseNavItems: NavItem[] = [
   {
     to: 'ferramentas',
     label: 'Ferramentas',
-    icon: <IconGauge className="h-5 w-5 shrink-0" />,
+    icon: <IconTuningFork className="h-5 w-5 shrink-0" />,
     mobileOverflow: true,
   },
   {

@@ -456,54 +456,24 @@ export function detectSystemBands(sample: InkSample): SystemBand[] {
   });
 }
 
-const bandCache = new WeakMap<
-  pdfjs.PDFDocumentProxy,
-  Map<number, Promise<SystemBand[]>>
->();
-const settledBands = new WeakMap<
-  pdfjs.PDFDocumentProxy,
-  Map<number, SystemBand[]>
->();
-
-/** The page's systems if already detected, without waiting. */
-export function peekPageSystemBands(
-  pdf: pdfjs.PDFDocumentProxy,
-  pageNumber: number,
-): SystemBand[] | undefined {
-  return settledBands.get(pdf)?.get(pageNumber);
-}
-
-/** Detects (once per document and page) the systems on a page; [] when none. */
-export function getPageSystemBands(
+/**
+ * Desenha a página e acha os sistemas dela; [] quando não há nenhum. É caro:
+ * só roda quando o usuário pede o processamento, e o resultado é gravado.
+ */
+export async function detectPageSystems(
   pdf: pdfjs.PDFDocumentProxy,
   pageNumber: number,
 ): Promise<SystemBand[]> {
-  let pdfCache = bandCache.get(pdf);
-  if (!pdfCache) {
-    pdfCache = new Map();
-    bandCache.set(pdf, pdfCache);
-  }
-  let pending = pdfCache.get(pageNumber);
-  if (!pending) {
-    let bands: SystemBand[] = [];
-    pending = schedulePageWork(pdf, pageNumber, "sample", async () => {
-      const sample = await samplePageInk(pdf, pageNumber, SYSTEM_SAMPLE_WIDTH_PX);
-      bands = sample ? detectSystemBands(sample) : [];
-    })
-      .done.then(() => bands)
-      .catch(() => [] as SystemBand[])
-      .then((result) => {
-        let settled = settledBands.get(pdf);
-        if (!settled) {
-          settled = new Map();
-          settledBands.set(pdf, settled);
-        }
-        settled.set(pageNumber, result);
-        return result;
-      });
-    pdfCache.set(pageNumber, pending);
-  }
-  return pending;
+  let bands: SystemBand[] = [];
+  // Entra na fila como desenho: quem pediu está esperando na tela.
+  await schedulePageWork(pdf, pageNumber, "render", async () => {
+    const sample = await samplePageInk(pdf, pageNumber, SYSTEM_SAMPLE_WIDTH_PX);
+    if (!sample) {
+      throw new Error("no_canvas");
+    }
+    bands = detectSystemBands(sample);
+  }).done;
+  return bands;
 }
 
 /**

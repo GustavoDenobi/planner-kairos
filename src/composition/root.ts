@@ -39,6 +39,7 @@ import { createPieceCategoryRepository } from '@/infrastructure/supabase/piece-c
 import { createPieceFileAnnotationRepository } from '@/infrastructure/supabase/piece-file-annotation-repository';
 import { createAnnotationSetRepository } from '@/infrastructure/supabase/annotation-set-repository';
 import { createPieceFileNavigationShortcutRepository } from '@/infrastructure/supabase/piece-file-navigation-shortcut-repository';
+import { createPieceFileMeasureLayoutRepository } from '@/infrastructure/supabase/piece-file-measure-layout-repository';
 import { createPieceFileTocEntryRepository } from '@/infrastructure/supabase/piece-file-toc-entry-repository';
 import { createPieceLessonReleaseRepository } from '@/infrastructure/supabase/piece-lesson-release-repository';
 import { createPieceFileRepository } from '@/infrastructure/supabase/piece-file-repository';
@@ -237,6 +238,7 @@ export function createAppServices() {
     annotationSetRepo,
     navigationShortcutRepo,
     tocEntryRepo,
+    measureLayoutRepo: createPieceFileMeasureLayoutRepository(),
     playlistRepo,
     offlineStorage,
     eventRepo,

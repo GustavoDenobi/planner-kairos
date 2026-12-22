@@ -3,7 +3,7 @@ import type {
   MeasurePosition,
   SystemBand,
   SystemMeasures,
-} from '@kairos/reader/render';
+} from '../render';
 
 type Props = {
   pageNumber: number;
@@ -40,7 +40,7 @@ export function JumpButtons({
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
       {landingHere && landingBand && landingSystem ? (
-        // Onde o salto chegou: o mesmo pulso dos destinos dos atalhos.
+        // Onde o salto chegou.
         <div
           key={landingHere.token}
           className="absolute -translate-x-1/2 -translate-y-1/2"
@@ -51,8 +51,8 @@ export function JumpButtons({
           aria-hidden
         >
           <div className="relative h-5 w-5">
-            <span className="navigation-shortcut-target-pulse absolute inset-0 rounded-full border-2 border-primary" />
-            <div className="navigation-shortcut-target-dot relative h-5 w-5 rounded-full border-2 border-primary bg-primary/20 shadow-sm" />
+            <span className="jump-target-pulse absolute inset-0 rounded-full border-2 border-primary" />
+            <div className="jump-target-dot relative h-5 w-5 rounded-full border-2 border-primary bg-primary/20 shadow-sm" />
           </div>
         </div>
       ) : null}

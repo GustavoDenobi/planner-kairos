@@ -58,7 +58,6 @@ export {
 export type {
   CreatePdfNavigationShortcutInput,
   PdfNavigationShortcut,
-  ReorderPdfNavigationShortcutsInput,
   UpdatePdfNavigationShortcutInput,
 } from './piece-file-navigation-shortcut';
 export type {
@@ -68,11 +67,9 @@ export type {
   UpdatePieceFileTocEntryInput,
 } from './piece-file-toc-entry';
 export {
-  NAVIGATION_SHORTCUT_COLORS,
-  navigationShortcutColorForIndex,
   pickNavigationShortcutColor,
   resolveNavigationShortcutColor,
-} from '@kairos/reader/format';
+} from './navigation-shortcut-colors';
 export type {
   AnnotationGeometry,
   AnnotationLayer,
@@ -216,8 +213,6 @@ export {
   pieceRestrictsByPart,
   resolveDefaultScoreFile,
   slugifyName,
-  validateCreatePdfNavigationShortcutInput,
-  validateUpdatePdfNavigationShortcutInput,
   validateCreatePieceFileTocEntryInput,
   validateUpdatePieceFileTocEntryInput,
   validateAnnotationGeometry,

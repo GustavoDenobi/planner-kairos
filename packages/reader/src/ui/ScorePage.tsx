@@ -539,7 +539,7 @@ export type ScorePageProps<T extends ScoreAnnotation> = Omit<
   locked?: boolean;
   /** Visible part of the page (normalized); null while its detection is pending. */
   contentCrop?: PageContentRect | null;
-  /** Conteúdo do app por cima da página (botões de atalho, marcações…). */
+  /** Conteúdo do app por cima da página (botões de salto, marcações…). */
   overlay?: ReactNode;
   /** No lugar da página bloqueada. */
   lockedPage?: ReactNode;
@@ -609,7 +609,10 @@ export function ScorePage<T extends ScoreAnnotation>({
 
   return (
     <div
-      className={`relative mx-auto shrink-0 ${cropped ? "overflow-hidden" : ""}`}
+      className={`relative mx-auto shrink-0 ${
+        // `clip` não cria área de rolagem: o que é `sticky` na página segue a do leitor.
+        cropped ? "overflow-hidden supports-[overflow:clip]:overflow-clip" : ""
+      }`}
       data-page-number={pageNumber}
       data-crop-y={cropped ? effectiveCrop.y : 0}
       data-crop-height={cropped ? effectiveCrop.height : 1}

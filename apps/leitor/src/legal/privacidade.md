@@ -9,7 +9,7 @@ O Leitor Musical é um aplicativo da **d9 Digital**. Dúvidas sobre privacidade:
 ## O que fica no seu aparelho
 
 - **Repertório:** as partituras e os áudios que você importa, com os títulos, compositores e categorias que você informa.
-- **Anotações e organização:** desenhos e textos sobre as partituras, sumários, atalhos e setlists.
+- **Anotações e organização:** desenhos e textos sobre as partituras, sumários, ajustes de compassos e setlists.
 - **Gravações:** os áudios que você grava com o gravador.
 - **Ajustes:** tema, tamanho do texto e preferências do leitor e das ferramentas.
 

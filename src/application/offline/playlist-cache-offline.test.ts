@@ -1,3 +1,4 @@
+import { EMPTY_MEASURE_LAYOUT } from '@kairos/reader/measures/layout';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import type { OfflineAnnotationStore } from '@/application/ports/offline-annotation-store';
 import type { OfflineFileCache } from '@/application/ports/offline-file-cache';
@@ -246,6 +247,19 @@ describe('removeCachedPlaylist', () => {
   });
 });
 
+const measureLayouts: import('./playlist-cache-use-cases').MeasureLayoutPorts = {
+  repo: {
+    get: async () => ({ layout: EMPTY_MEASURE_LAYOUT, revision: 0 }),
+    save: async () => ({ status: 'forbidden' }),
+  },
+  store: {
+    get: async () => null,
+    put: async () => {},
+    listPending: async () => [],
+    clearAll: async () => {},
+  },
+};
+
 describe('cacheReadingPlaylistForOffline', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', { onLine: true });
@@ -284,6 +298,7 @@ describe('cacheReadingPlaylistForOffline', () => {
       { upsert: vi.fn() } as unknown as OfflineNavigationShortcutStore,
       { listForFile: vi.fn(async () => []) } as unknown as import('@/application/ports/piece-file-toc-entry-repository').PieceFileTocEntryRepository,
       { upsert: vi.fn() } as unknown as import('@/application/ports/offline-toc-entry-store').OfflineTocEntryStore,
+      measureLayouts,
       'org-1',
       'playlist-1',
       'user-1',
@@ -359,6 +374,7 @@ describe('cacheUserReadingPlaylistsForOffline', () => {
       { upsert: vi.fn() } as unknown as OfflineNavigationShortcutStore,
       { listForFile: vi.fn(async () => []) } as unknown as import('@/application/ports/piece-file-toc-entry-repository').PieceFileTocEntryRepository,
       { upsert: vi.fn() } as unknown as import('@/application/ports/offline-toc-entry-store').OfflineTocEntryStore,
+      measureLayouts,
       'org-1',
       'user-1',
     );
@@ -403,7 +419,7 @@ describe('copy safety', () => {
     } as unknown as ReadingPlaylistRepository;
     const args: PlaylistArgs = [
       none, none, none, createFileCache(), repo, cache,
-      none, none, none, none, none, none, none, 'org-1', 'user-1',
+      none, none, none, none, none, none, none, none, 'org-1', 'user-1',
     ];
 
     const result = await cacheUserReadingPlaylistsForOffline(...args);
@@ -421,7 +437,7 @@ describe('copy safety', () => {
     } as unknown as ReadingPlaylistRepository;
     const args: OneArgs = [
       none, none, none, createFileCache(), repo, cache,
-      none, none, none, none, none, none, none, 'org-1', 'race', 'user-1',
+      none, none, none, none, none, none, none, none, 'org-1', 'race', 'user-1',
     ];
 
     const slow = cacheReadingPlaylistForOffline(...args);

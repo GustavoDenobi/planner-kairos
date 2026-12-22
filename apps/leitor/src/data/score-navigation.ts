@@ -1,7 +1,4 @@
 import {
-  pickNavigationShortcutColor,
-  type ScoreShortcut,
-  type ScoreShortcutInput,
   type ScoreTocEntry,
   type ScoreTocEntryInput,
 } from '@kairos/reader/format';
@@ -93,19 +90,8 @@ function createItems<T extends Item, Input extends object>(
   };
 }
 
-/** Sumário e atalhos de cada partitura. */
+/** Sumário de cada partitura. */
 export function createScoreNavigation(db: SqlDatabase) {
-  const shortcuts = createItems<ScoreShortcut, ScoreShortcutInput>(db, 'navigation_shortcuts', {
-    label: 'label',
-    color: 'color',
-    targetPageNumber: 'target_page_number',
-    targetX: 'target_x',
-    targetY: 'target_y',
-    anchorPageNumber: 'anchor_page_number',
-    anchorX: 'anchor_x',
-    anchorY: 'anchor_y',
-  });
-
   return {
     toc: createItems<ScoreTocEntry, ScoreTocEntryInput>(db, 'toc_entries', {
       label: 'label',
@@ -114,16 +100,5 @@ export function createScoreNavigation(db: SqlDatabase) {
       targetY: 'target_y',
       endPageNumber: 'end_page_number',
     }),
-    shortcuts: {
-      ...shortcuts,
-      /** Cada atalho novo ganha uma cor ainda não usada na partitura. */
-      async create(fileId: string, input: ScoreShortcutInput): Promise<ScoreShortcut> {
-        const used = (await shortcuts.list(fileId)).map(({ color }) => color);
-        return shortcuts.create(fileId, {
-          ...input,
-          color: input.color ?? pickNavigationShortcutColor(used),
-        });
-      },
-    },
   };
 }

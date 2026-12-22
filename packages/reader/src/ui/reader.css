@@ -110,8 +110,8 @@
   }
 }
 
-/* Destino de um atalho: pulsa ao chegar. */
-@keyframes navigation-shortcut-target-pulse {
+/* Destino de um salto: pulsa ao chegar. */
+@keyframes jump-target-pulse {
   0% {
     transform: scale(1);
     opacity: 0.85;
@@ -123,7 +123,7 @@
   }
 }
 
-@keyframes navigation-shortcut-target-dot {
+@keyframes jump-target-dot {
   0%,
   100% {
     transform: scale(1);
@@ -134,17 +134,17 @@
   }
 }
 
-.navigation-shortcut-target-pulse {
-  animation: navigation-shortcut-target-pulse 0.7s ease-out 3;
+.jump-target-pulse {
+  animation: jump-target-pulse 0.7s ease-out 3;
   transform-origin: center;
 }
 
-.navigation-shortcut-target-dot {
-  animation: navigation-shortcut-target-dot 0.7s ease-in-out 3;
+.jump-target-dot {
+  animation: jump-target-dot 0.7s ease-in-out 3;
   transform-origin: center;
 }
 
-@keyframes navigation-shortcut-target-dot-static {
+@keyframes jump-target-dot-static {
   0%,
   100% {
     opacity: 1;
@@ -156,12 +156,196 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navigation-shortcut-target-pulse {
+  .jump-target-pulse {
     animation: none;
     opacity: 0;
   }
 
-  .navigation-shortcut-target-dot {
-    animation: navigation-shortcut-target-dot-static 1.4s ease-in-out 1;
+  .jump-target-dot {
+    animation: jump-target-dot-static 1.4s ease-in-out 1;
+  }
+}
+
+/* Demonstração dos modos de leitura (ReaderHelp): o dedo e o que ele move. */
+.reading-demo-pages,
+.reading-demo-finger-horizontal {
+  animation: reading-demo-pages 5s ease-in-out infinite;
+}
+
+.reading-demo-scroll,
+.reading-demo-finger-vertical {
+  animation: reading-demo-scroll 7s ease-in-out infinite;
+}
+
+.reading-demo-lines,
+.reading-demo-finger-lines {
+  animation: reading-demo-lines 8s ease-in-out infinite;
+}
+
+.reading-demo-finger-horizontal {
+  transform: translate(60px, 95px);
+  animation-name: reading-demo-finger-horizontal;
+}
+
+.reading-demo-finger-vertical {
+  transform: translate(60px, 80px);
+  animation-name: reading-demo-finger-vertical;
+}
+
+.reading-demo-finger-lines {
+  transform: translate(60px, 90px);
+  animation-name: reading-demo-finger-lines;
+}
+
+@keyframes reading-demo-pages {
+  0%, 20% { transform: translateX(0); }
+  34%, 68% { transform: translateX(-104px); }
+  82%, 100% { transform: translateX(0); }
+}
+
+@keyframes reading-demo-finger-horizontal {
+  0%, 10% { opacity: 0; transform: translate(90px, 95px); }
+  16% { opacity: 1; transform: translate(90px, 95px); }
+  28% { opacity: 1; transform: translate(35px, 95px); }
+  34% { opacity: 0; transform: translate(35px, 95px); }
+  58% { opacity: 0; transform: translate(30px, 95px); }
+  64% { opacity: 1; transform: translate(30px, 95px); }
+  76% { opacity: 1; transform: translate(85px, 95px); }
+  82%, 100% { opacity: 0; transform: translate(85px, 95px); }
+}
+
+/* Aqui a página acompanha o dedo, e para em qualquer ponto. */
+@keyframes reading-demo-scroll {
+  0%, 10% { transform: translateY(0); }
+  32%, 46% { transform: translateY(-72px); }
+  66%, 78% { transform: translateY(-144px); }
+  96%, 100% { transform: translateY(0); }
+}
+
+@keyframes reading-demo-finger-vertical {
+  0%, 5% { opacity: 0; transform: translate(60px, 118px); }
+  10% { opacity: 1; transform: translate(60px, 118px); }
+  32% { opacity: 1; transform: translate(60px, 46px); }
+  36% { opacity: 0; transform: translate(60px, 46px); }
+  41% { opacity: 0; transform: translate(60px, 118px); }
+  46% { opacity: 1; transform: translate(60px, 118px); }
+  66% { opacity: 1; transform: translate(60px, 46px); }
+  70% { opacity: 0; transform: translate(60px, 46px); }
+  73% { opacity: 0; transform: translate(60px, 36px); }
+  78% { opacity: 1; transform: translate(60px, 36px); }
+  92% { opacity: 1; transform: translate(60px, 118px); }
+  96%, 100% { opacity: 0; transform: translate(60px, 118px); }
+}
+
+/* Um toque curto basta: a linha seguinte encaixa no topo. */
+@keyframes reading-demo-lines {
+  0%, 12% { transform: translateY(0); }
+  19%, 37% { transform: translateY(-40px); }
+  44%, 62% { transform: translateY(-80px); }
+  69%, 85% { transform: translateY(-40px); }
+  92%, 100% { transform: translateY(0); }
+}
+
+@keyframes reading-demo-finger-lines {
+  0%, 5% { opacity: 0; transform: translate(60px, 108px); }
+  8% { opacity: 1; transform: translate(60px, 108px); }
+  14% { opacity: 1; transform: translate(60px, 80px); }
+  17% { opacity: 0; transform: translate(60px, 80px); }
+  30% { opacity: 0; transform: translate(60px, 108px); }
+  33% { opacity: 1; transform: translate(60px, 108px); }
+  39% { opacity: 1; transform: translate(60px, 80px); }
+  42% { opacity: 0; transform: translate(60px, 80px); }
+  55% { opacity: 0; transform: translate(60px, 80px); }
+  58% { opacity: 1; transform: translate(60px, 80px); }
+  64% { opacity: 1; transform: translate(60px, 108px); }
+  67% { opacity: 0; transform: translate(60px, 108px); }
+  78% { opacity: 0; transform: translate(60px, 80px); }
+  81% { opacity: 1; transform: translate(60px, 80px); }
+  87% { opacity: 1; transform: translate(60px, 108px); }
+  90%, 100% { opacity: 0; transform: translate(60px, 108px); }
+}
+
+/* Rolagem automática: o cursor percorre a linha do topo e a tela passa sozinha. */
+.reading-demo-auto {
+  animation: reading-demo-auto 7s ease-in-out infinite;
+}
+
+.reading-demo-auto-cursor {
+  transform: translateX(16px);
+  animation: reading-demo-auto-cursor 3.5s linear infinite;
+}
+
+.reading-demo-auto-beat {
+  transform-origin: 0 5px;
+  animation: reading-demo-auto-beat 0.875s ease-in-out infinite alternate;
+}
+
+@keyframes reading-demo-auto {
+  0%, 42% { transform: translateY(0); }
+  50%, 92% { transform: translateY(-40px); }
+  100% { transform: translateY(-80px); }
+}
+
+@keyframes reading-demo-auto-cursor {
+  0% { opacity: 1; transform: translateX(16px); }
+  84% { opacity: 1; transform: translateX(101px); }
+  88%, 96% { opacity: 0; transform: translateX(101px); }
+  97% { opacity: 0; transform: translateX(16px); }
+  100% { opacity: 1; transform: translateX(16px); }
+}
+
+@keyframes reading-demo-auto-beat {
+  from { transform: rotate(-24deg); }
+  to { transform: rotate(24deg); }
+}
+
+/* Detectar conteúdo: acha a música e a amplia até ocupar a tela. */
+.reading-demo-start-finger {
+  transform: translate(82px, 76px);
+  animation: reading-demo-start-finger 4s ease-in-out infinite;
+}
+
+.reading-demo-start-measure {
+  animation: reading-demo-start-measure 4s ease-in-out infinite;
+}
+
+@keyframes reading-demo-start-finger {
+  0% { transform: translate(92px, 128px); opacity: 0; }
+  15% { opacity: 1; }
+  35%, 45% { transform: translate(82px, 76px); opacity: 1; }
+  60%, 100% { transform: translate(82px, 76px); opacity: 0; }
+}
+
+@keyframes reading-demo-start-measure {
+  0%, 38% { opacity: 0; }
+  46%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.reading-demo-crop {
+  transform-origin: 60px 75px;
+  animation: reading-demo-crop 6s ease-in-out infinite;
+}
+
+.reading-demo-crop-box {
+  animation: reading-demo-crop-box 6s ease-in-out infinite;
+}
+
+@keyframes reading-demo-crop {
+  0%, 32% { transform: scale(1); }
+  48%, 84% { transform: scale(1.5); }
+  96%, 100% { transform: scale(1); }
+}
+
+@keyframes reading-demo-crop-box {
+  0%, 14% { opacity: 0; }
+  22%, 40% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* Sem movimento, ficam o desenho parado e o texto. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='reading-demo-'] {
+    animation: none;
   }
 }

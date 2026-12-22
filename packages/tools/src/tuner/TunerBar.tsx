@@ -1,42 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Modal } from '@kairos/ui/Modal';
+import { formatSemitones } from './transpose-semitones';
+import { TUNER_PITCH_MAX_HZ, TUNER_PITCH_MIN_HZ } from './tuner-pitch-detection';
 import { TunerDisplay } from './TunerDisplay';
-import {
-  cycleTunerReferenceA4Hz,
-  formatTunerReferenceA4Label,
-  TUNER_REFERENCE_A4_OPTIONS,
-  type TunerReferenceA4Hz,
-} from './tuner-reference-a4';
-import {
-  TUNER_PITCH_MAX_HZ,
-  TUNER_PITCH_MIN_HZ,
-} from './tuner-pitch-detection';
+import { TunerSettings, type TunerSettingsValue } from './TunerSettings';
 import { useMicrophone } from './useMicrophone';
 import { usePitch } from './usePitch';
 
 type TunerBarProps = {
-  transposeSemitones?: number;
-  referenceA4Hz: TunerReferenceA4Hz;
-  onReferenceA4Change: (next: TunerReferenceA4Hz) => void;
-  transposeButtonLabel: string;
-  transposeCompactLabel: string;
-  transposeButtonHint: string;
-  isTransposeActive: boolean;
-  onOpenTranspose: () => void;
+  settings: TunerSettingsValue;
   /** Uma gravação está usando o microfone. */
   microphoneBlocked?: boolean;
 };
 
-export function TunerBar({
-  transposeSemitones = 0,
-  referenceA4Hz,
-  onReferenceA4Change,
-  transposeButtonLabel,
-  transposeCompactLabel,
-  transposeButtonHint,
-  isTransposeActive,
-  onOpenTranspose,
-  microphoneBlocked = false,
-}: TunerBarProps) {
+/** Barra do leitor: a nota e o ponteiro. Referência e transposição ficam numa janela. */
+export function TunerBar({ settings, microphoneBlocked = false }: TunerBarProps) {
+  const { referenceA4Hz, semitones } = settings;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const microphone = useMicrophone();
   const pitch = usePitch(microphone.analyser, {
     minHz: TUNER_PITCH_MIN_HZ,
@@ -53,63 +34,58 @@ export function TunerBar({
     return () => microphone.stop();
   }, [microphone.start, microphone.stop, microphoneBlocked]);
 
-  const referenceLabel = formatTunerReferenceA4Label(referenceA4Hz);
-  const referenceCycleHint = TUNER_REFERENCE_A4_OPTIONS.map((hz) => `${hz}`).join(' → ');
-
-  const handleReferenceClick = () => {
-    onReferenceA4Change(cycleTunerReferenceA4Hz(referenceA4Hz));
-  };
-
-  const tunerBarButtonClass =
-    'inline-flex h-8 min-w-8 items-center justify-center truncate rounded-lg border px-2.5 text-xs leading-none sm:max-w-[11rem]';
-  const tunerBarButtonDesktopClass = 'max-w-[9.5rem] sm:max-w-[11rem]';
+  const transposition = semitones === 0 ? 'sem transposição' : formatSemitones(semitones);
 
   return (
-    <div className="flex w-full shrink-0 items-center gap-2 border-b border-border bg-surface px-3 py-1.5 sm:gap-3">
-      <div className="flex shrink-0 items-stretch gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenTranspose}
-          aria-label={transposeButtonHint}
-          aria-pressed={isTransposeActive}
-          title={transposeButtonHint}
-          className={`${tunerBarButtonClass} ${tunerBarButtonDesktopClass} ${
-            isTransposeActive
-              ? 'border-primary bg-primary/10 font-medium text-primary'
-              : 'border-border font-normal text-text'
-          }`}
-        >
-          <span className="sm:hidden">{transposeCompactLabel}</span>
-          <span className="hidden sm:inline">{transposeButtonLabel}</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleReferenceClick}
-          aria-label={`Referência do Lá: ${referenceA4Hz} hertz. Clique para ciclar (${referenceCycleHint}).`}
-          title={`Ciclar referência do Lá: ${referenceCycleHint} Hz`}
-          className={`${tunerBarButtonClass} shrink-0 border-border px-2 font-normal tabular-nums text-text sm:px-2.5`}
-        >
-          <span className="sm:hidden">{referenceA4Hz}</span>
-          <span className="hidden sm:inline">{referenceLabel}</span>
-        </button>
-      </div>
+    <div className="flex w-full shrink-0 items-center justify-center gap-2 border-b border-border bg-surface px-3 py-2 sm:gap-3">
+      <button
+        type="button"
+        onClick={() => setSettingsOpen(true)}
+        aria-label={`Ajustar o afinador: Lá em ${referenceA4Hz} hertz, ${transposition}`}
+        title="Ajustar o afinador"
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-border/60 px-3 text-sm text-text hover:bg-border max-sm:px-2.5"
+      >
+        <span>
+          Lá <span className="font-semibold tabular-nums">{referenceA4Hz}</span>
+          <span className="max-sm:hidden"> Hz</span>
+        </span>
+        {semitones !== 0 ? (
+          <span className="tabular-nums text-muted">
+            · {semitones > 0 ? '+' : '−'}
+            {Math.abs(semitones)}
+            <span className="max-sm:hidden">
+              {Math.abs(semitones) === 1 ? ' semitom' : ' semitons'}
+            </span>
+          </span>
+        ) : null}
+      </button>
 
       {microphoneBlocked ? (
-        <p className="min-w-0 flex-1 py-0.5 text-center text-xs text-muted sm:text-left">
-          Encerre a gravação para usar o afinador.
-        </p>
+        <p className="min-w-0 text-sm text-muted">Encerre a gravação para usar o afinador.</p>
       ) : microphone.error ? (
-        <p className="min-w-0 flex-1 py-0.5 text-center text-xs text-muted sm:text-left">
-          {microphone.error}
-        </p>
+        <>
+          <p className="min-w-0 text-sm text-muted">{microphone.error}</p>
+          <button
+            type="button"
+            onClick={() => void microphone.start()}
+            className="h-9 shrink-0 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:opacity-90"
+          >
+            Tentar de novo
+          </button>
+        </>
       ) : (
         <TunerDisplay
           source={pitch}
-          transposeSemitones={transposeSemitones}
+          transposeSemitones={semitones}
           referenceA4Hz={referenceA4Hz}
-          tolerance={5}
-          className="min-w-0 flex-1"
+          className="min-w-0 max-w-2xl flex-1"
         />
+      )}
+      {createPortal(
+        <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Afinador">
+          <TunerSettings settings={settings} />
+        </Modal>,
+        document.body,
       )}
     </div>
   );

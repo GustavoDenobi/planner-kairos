@@ -1,5 +1,5 @@
 /** Distinct hues for navigation shortcut buttons and target markers. */
-export const NAVIGATION_SHORTCUT_COLORS = [
+const NAVIGATION_SHORTCUT_COLORS = [
   '#2563eb',
   '#dc2626',
   '#16a34a',
@@ -12,7 +12,7 @@ export const NAVIGATION_SHORTCUT_COLORS = [
   '#0d9488',
 ] as const;
 
-export function navigationShortcutColorForIndex(index: number): string {
+function navigationShortcutColorForIndex(index: number): string {
   return NAVIGATION_SHORTCUT_COLORS[index % NAVIGATION_SHORTCUT_COLORS.length]!;
 }
 

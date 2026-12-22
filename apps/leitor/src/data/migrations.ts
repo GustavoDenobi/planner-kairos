@@ -145,6 +145,16 @@ const MIGRATIONS: string[][] = [
     'CREATE INDEX setlist_items_setlist ON setlist_items (setlist_id)',
     'CREATE INDEX setlist_items_file ON setlist_items (piece_file_id)',
   ],
+  [
+    // Um por partitura: o id do arquivo já identifica os ajustes dele.
+    `CREATE TABLE measure_layouts (
+      piece_file_id TEXT PRIMARY KEY NOT NULL,
+      layout TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )`,
+  ],
 ];
 
 export async function migrate(

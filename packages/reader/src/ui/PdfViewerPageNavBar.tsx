@@ -6,7 +6,6 @@ import {
   IconHome,
   IconList,
   IconLock,
-  IconMeasures,
 } from '@kairos/ui/icons';
 import { PdfPageThumbnail } from '../render';
 
@@ -20,12 +19,10 @@ type PdfViewerPageNavBarProps = {
   currentPage: number;
   numPages: number;
   onGoHome: () => void;
+  /** Anotando, a barra de cima não tem o Sumário: ele fica nesta. */
   onOpenToc?: () => void;
-  /** Abre o ajuste de compassos (linhas, barras e Sumário). */
-  onOpenMeasures?: () => void;
   onPageChange: (page: number) => void;
   onRequestClose: () => void;
-  showTocButton?: boolean;
   visible: boolean;
   persistent?: boolean;
   /** Páginas de lições ainda não liberadas: a miniatura não mostra o conteúdo. */
@@ -39,10 +36,8 @@ export function PdfViewerPageNavBar({
   numPages,
   onGoHome,
   onOpenToc,
-  onOpenMeasures,
   onPageChange,
   onRequestClose,
-  showTocButton = false,
   visible,
   persistent = false,
   lockedPages,
@@ -203,7 +198,7 @@ export function PdfViewerPageNavBar({
             <IconHome className="h-4 w-4" />
           </button>
 
-          {showTocButton && onOpenToc && (
+          {onOpenToc && (
             <button
               type="button"
               onClick={() => {
@@ -217,20 +212,6 @@ export function PdfViewerPageNavBar({
               <IconList className="h-4 w-4" />
             </button>
           )}
-          {onOpenMeasures ? (
-            <button
-              type="button"
-              onClick={() => {
-                keepOpenOnAction();
-                onOpenMeasures();
-              }}
-              title="Compassos: linhas, barras, tempos e itens do Sumário"
-              aria-label="Compassos"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-border/60 text-text hover:bg-border"
-            >
-              <IconMeasures className="h-4 w-4" />
-            </button>
-          ) : null}
         </div>
 
         <input

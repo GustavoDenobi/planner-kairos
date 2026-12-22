@@ -17,6 +17,7 @@ export const BACKUP_TABLES = [
   'annotations',
   'toc_entries',
   'navigation_shortcuts',
+  'measure_layouts',
   'setlists',
   'setlist_items',
   'recordings',

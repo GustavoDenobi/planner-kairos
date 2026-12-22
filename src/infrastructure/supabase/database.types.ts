@@ -1149,6 +1149,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"piece_file_measure_layouts": {
+                  Row: {
+                    "created_at": string,"layout": Json,"organization_id": string,"piece_file_id": string,"revision": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"layout": Json,"organization_id": string,"piece_file_id": string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"layout"?: Json,"organization_id"?: string,"piece_file_id"?: string,"revision"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "piece_file_measure_layouts_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "piece_file_measure_layouts_piece_file_id_fkey"
+      columns: ["piece_file_id"]
+isOneToOne: true
+      referencedRelation: "piece_files"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"piece_file_toc_entries": {
                   Row: {
                     "created_at": string,"end_page_number": number | null,"id": string,"label": string,"organization_id": string,"piece_file_id": string,"sort_order": number,"target_page_number": number,"target_x": number | null,"target_y": number | null,"updated_at": string

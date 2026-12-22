@@ -9,9 +9,22 @@ import {
 } from "react";
 import type * as pdfjs from "pdfjs-dist";
 import {
+  EMPTY_MEASURE_LAYOUT,
+  MeasureAdvanceProgress,
+  MeasureMetronomeControls,
+  MeasurePageHeader,
+  MeasurePageOverlay,
+  MeasurePanels,
+  useAutoSavedMeasureLayout,
+  useMeasureLayout,
+  useMeasureReading,
+  type MeasureLayout,
+  type SaveMeasureLayout,
+} from "@kairos/reader/measures";
+import { DEFAULT_AUTO_SAVE_DELAY_MS } from "@kairos/reader/annotations";
+import {
   ScoreNavigationOverlay,
   ScoreNavigationPanels,
-  ScoreShortcutsButton,
   useScoreNavigation,
 } from "@kairos/reader/navigation";
 import {
@@ -31,15 +44,12 @@ import {
   lockedPagesForFile,
   lockedTocEntryIds,
   type CreatePdfAnnotationInput,
-  type CreatePdfNavigationShortcutInput,
   type CreatePieceFileTocEntryInput,
   type LessonGate,
   type PdfAnnotation,
-  type PdfNavigationShortcut,
   type PieceFilePartLink,
   type PieceFileTocEntry,
   type UpdatePdfAnnotationInput,
-  type UpdatePdfNavigationShortcutInput,
   type UpdatePieceFileTocEntryInput,
 } from "@/domain/repertoire";
 import { useLoadingBar } from "@kairos/ui/useLoadingBar";
@@ -57,8 +67,8 @@ import {
 } from "@/ui/features/repertoire/pdf-delivery";
 import { printPdfBytes } from "@/ui/features/repertoire/pdf-load";
 import {
-  loadNavigationShortcutsVisible,
-  saveNavigationShortcutsVisible,
+  loadLeadBeats,
+  saveLeadBeats,
 } from "@/ui/features/repertoire/pdf-reader-preference-storage";
 import { ReaderChromeContext } from "@kairos/tools/reader-chrome-context";
 import {
@@ -71,14 +81,12 @@ import {
   useReaderToolPanels,
 } from "@kairos/tools/ReaderToolButtons";
 import { MetronomeBar } from "@kairos/tools/MetronomeBar";
+import { useMetronome } from "@kairos/tools/useMetronome";
 import {
   RecorderBar,
   type ScoreRecordingContext,
 } from "@kairos/tools/RecorderBar";
-import {
-  TranspositionModal,
-  type TransposePartOption,
-} from "@kairos/tools/TranspositionModal";
+import type { TransposePartOption } from "@kairos/tools/TunerSettings";
 import { TunerBar } from "@kairos/tools/TunerBar";
 import { toTocSuggestionResult } from "@/ui/features/repertoire/toc-suggestion";
 import {
@@ -89,6 +97,7 @@ import {
 import { useReaderPreferenceAdapters } from "@/ui/features/repertoire/useReaderPreferenceAdapters";
 import { useReaderTransposition } from "@/ui/features/repertoire/useReaderTransposition";
 import { useStudyRecordingSession } from "@kairos/tools/recording-session-context";
+import { ConfirmModal } from "@kairos/ui/ConfirmModal";
 import { ReaderCloseContext } from "@kairos/ui/reader-close-context";
 
 const EMPTY_LOCKED_PAGES: ReadonlySet<number> = new Set();
@@ -145,17 +154,6 @@ type PdfViewerProps = {
     input: UpdatePdfAnnotationInput,
   ) => Promise<PdfAnnotation | null>;
   onAnnotationDelete: (annotationId: string) => Promise<void>;
-  navigationShortcuts?: PdfNavigationShortcut[];
-  canManageNavigationShortcuts?: boolean;
-  onNavigationShortcutCreate?: (
-    input: Omit<CreatePdfNavigationShortcutInput, "pieceFileId">,
-  ) => Promise<PdfNavigationShortcut | null>;
-  onNavigationShortcutUpdate?: (
-    id: string,
-    input: UpdatePdfNavigationShortcutInput,
-  ) => Promise<PdfNavigationShortcut | null>;
-  onNavigationShortcutDelete?: (id: string) => Promise<void>;
-  onNavigationShortcutReorder?: (orderedIds: string[]) => Promise<void>;
   tocEntries?: PieceFileTocEntry[];
   canManageToc?: boolean;
   onTocEntryCreate?: (
@@ -167,6 +165,10 @@ type PdfViewerProps = {
   ) => Promise<PieceFileTocEntry | null>;
   onTocEntryDelete?: (id: string) => Promise<void>;
   onTocEntryReorder?: (orderedIds: string[]) => Promise<void>;
+  /** Compassos da partitura (processados e ajustados), compartilhados com quem a acessa. */
+  measureLayout?: MeasureLayout;
+  /** Sem isto, o usuário lê com os compassos mas não os processa nem ajusta. */
+  onMeasureLayoutChange?: SaveMeasureLayout;
   /** Sugestão de lições por IA no editor de sumário. */
   onTocSuggest?: () => Promise<
     { ok: true; value: SuggestedTocEntry[] } | { ok: false; error: string }
@@ -228,7 +230,7 @@ function LockedPagePlaceholder({ inverted }: { inverted: boolean }) {
 
 /**
  * Leitor do Planner: o `ScoreReader` do pacote com o que é do Planner em
- * volta (camadas, setlist, sumário, atalhos, liberação de lições e
+ * volta (camadas, setlist, sumário, liberação de lições e
  * ferramentas de estudo).
  */
 export function PdfViewer({
@@ -261,18 +263,14 @@ export function PdfViewer({
   onAnnotationCreateMany,
   onAnnotationUpdate,
   onAnnotationDelete,
-  navigationShortcuts = [],
-  canManageNavigationShortcuts = false,
-  onNavigationShortcutCreate,
-  onNavigationShortcutUpdate,
-  onNavigationShortcutDelete,
-  onNavigationShortcutReorder,
   tocEntries = [],
   canManageToc = false,
   onTocEntryCreate,
   onTocEntryUpdate,
   onTocEntryDelete,
   onTocEntryReorder,
+  measureLayout: sharedMeasureLayout = EMPTY_MEASURE_LAYOUT,
+  onMeasureLayoutChange,
   onTocSuggest,
   readerInfo,
   transposePartOptions = [],
@@ -295,28 +293,8 @@ export function PdfViewer({
     onOpen: () => closeToolbarPanelRef.current(),
   });
   const { metronomeOpen, tunerOpen, recorderBarVisible } = toolPanels;
-  const [transposeModalOpen, setTransposeModalOpen] = useState(false);
-  const [navigationShortcutsVisible, setNavigationShortcutsVisible] = useState(
-    () => (userId ? loadNavigationShortcutsVisible(userId) : true),
-  );
-  useEffect(() => {
-    if (userId) {
-      setNavigationShortcutsVisible(loadNavigationShortcutsVisible(userId));
-    }
-  }, [userId]);
-
-  const changeNavigationShortcutsVisible = useCallback(
-    (visible: boolean) => {
-      setNavigationShortcutsVisible(visible);
-      if (userId) {
-        saveNavigationShortcutsVisible(userId, visible);
-      }
-    },
-    [userId],
-  );
   const scoreNavigation = useScoreNavigation({
     tocEntries,
-    shortcuts: navigationShortcuts,
     tocStore:
       canManageToc && onTocEntryCreate
         ? {
@@ -326,18 +304,6 @@ export function PdfViewer({
             reorder: async (orderedIds) => onTocEntryReorder?.(orderedIds),
           }
         : null,
-    shortcutStore:
-      canManageNavigationShortcuts && onNavigationShortcutCreate
-        ? {
-            create: onNavigationShortcutCreate,
-            update: async (id, input) => onNavigationShortcutUpdate?.(id, input),
-            delete: async (id) => onNavigationShortcutDelete?.(id),
-            reorder: async (orderedIds) =>
-              onNavigationShortcutReorder?.(orderedIds),
-          }
-        : null,
-    shortcutsVisible: navigationShortcutsVisible,
-    onShortcutsVisibleChange: changeNavigationShortcutsVisible,
     initialTocEditorOpen,
   });
 
@@ -358,6 +324,31 @@ export function PdfViewer({
     onActiveDirectedSetChange,
   });
   const { preferences, toolPreferences } = useReaderPreferenceAdapters(userId);
+  const metronome = useMetronome({ userId });
+  const [measureError, setMeasureError] = useState<string | null>(null);
+  const measureLayout = useMeasureLayout(
+    useAutoSavedMeasureLayout({
+      initial: sharedMeasureLayout,
+      save: onMeasureLayoutChange,
+      delayMs: DEFAULT_AUTO_SAVE_DELAY_MS,
+      onError: setMeasureError,
+    }),
+  );
+  /** Item do Sumário que o ajuste de compassos pediu para tirar. */
+  const [tocRemovalId, setTocRemovalId] = useState<string | null>(null);
+  const [leadBeats, setLeadBeats] = useState(() => loadLeadBeats(userId ?? ""));
+  useEffect(() => {
+    setLeadBeats(loadLeadBeats(userId ?? ""));
+  }, [userId]);
+  const changeLeadBeats = useCallback(
+    (beats: number) => {
+      setLeadBeats(beats);
+      if (userId) {
+        saveLeadBeats(userId, beats);
+      }
+    },
+    [userId],
+  );
 
   const reader = useScoreReader<
     PdfAnnotation,
@@ -367,6 +358,10 @@ export function PdfViewer({
     preloadedPdf,
     initialPage,
     entryDirection,
+    lineModeAvailable: true,
+    canEditLines: Boolean(onMeasureLayoutChange),
+    systemMap: measureLayout.systemMap,
+    systemBoundaries: measureLayout.boundariesByPage,
     annotations,
     canAnnotate: Boolean(userId),
     store: {
@@ -427,6 +422,23 @@ export function PdfViewer({
       lessonLock ? lockedTocEntryIds(lessonLock.gate) : EMPTY_LOCKED_TOC_IDS,
     [lessonLock],
   );
+
+  const measures = useMeasureReading({
+    reader,
+    layout: measureLayout,
+    navigation: scoreNavigation,
+    metronome,
+    metronomeOpen,
+    leadBeats,
+    onLeadBeatsChange: changeLeadBeats,
+    lockedPages,
+    onError: setMeasureError,
+  });
+  // Tirar um item afeta mais do que os compassos: pergunta antes.
+  const overlayMeasures = {
+    ...measures,
+    removeTocEntry: measures.removeTocEntry ? setTocRemovalId : undefined,
+  };
 
   const getCurrentRecordingPage = useCallback(
     () => currentPageRef.current,
@@ -504,7 +516,7 @@ export function PdfViewer({
   }, [onManageDirectedSet, activeEditLayerValue]);
 
   function handleReaderKey(event: KeyboardEvent): boolean {
-    if (scoreNavigation.handleKey(event, reader)) {
+    if (scoreNavigation.handleKey(event)) {
       return true;
     }
     if (scoreNavigation.isPicking) {
@@ -580,11 +592,20 @@ export function PdfViewer({
   );
 
   const renderPageOverlay = (pageNumber: number) => (
-    <ScoreNavigationOverlay
-      navigation={scoreNavigation}
-      reader={reader}
-      pageNumber={pageNumber}
-    />
+    <>
+      <MeasurePageOverlay
+        measures={overlayMeasures}
+        reader={reader}
+        pageNumber={pageNumber}
+      />
+      {reader.editingLines ? null : (
+        <ScoreNavigationOverlay
+          navigation={scoreNavigation}
+          reader={reader}
+          pageNumber={pageNumber}
+        />
+      )}
+    </>
   );
 
   return (
@@ -613,10 +634,13 @@ export function PdfViewer({
           ) : null,
           tools: studyTools,
           layerMenu,
-          toolbarEnd:
-            scoreNavigation.shortcutStore ? (
-              <ScoreShortcutsButton navigation={scoreNavigation} />
-            ) : null,
+          lineReading: {
+            onOpenSettings: () => measures.setSettingsOpen(true),
+            saveStatus: measureLayout.saveStatus,
+          },
+          pageHeader: (pageNumber) => (
+            <MeasurePageHeader measures={measures} pageNumber={pageNumber} />
+          ),
           controlsFooter: (
             <>
               {recorderBarVisible && recordingContext && userId ? (
@@ -634,20 +658,14 @@ export function PdfViewer({
               <>
                 {metronomeOpen ? (
                   <MetronomeBar
-                    userId={userId}
-                    onClose={toolPanels.closeMetronome}
+                    metronome={{ ...metronome, togglePlay: measures.togglePlay }}
+                    extra={<MeasureMetronomeControls measures={measures} />}
+                    bottomEdge={<MeasureAdvanceProgress measures={measures} />}
                   />
                 ) : null}
                 {tunerOpen ? (
                   <TunerBar
-                    transposeSemitones={transposition.semitones}
-                    referenceA4Hz={transposition.referenceA4Hz}
-                    onReferenceA4Change={transposition.changeReferenceA4}
-                    transposeButtonLabel={transposition.buttonLabel}
-                    transposeCompactLabel={transposition.compactLabel}
-                    transposeButtonHint={transposition.buttonHint}
-                    isTransposeActive={transposition.isActive}
-                    onOpenTranspose={() => setTransposeModalOpen(true)}
+                    settings={transposition}
                     microphoneBlocked={recordingSession.isMicrophoneClaimed}
                   />
                 ) : null}
@@ -659,6 +677,39 @@ export function PdfViewer({
           afterPages: <SetlistNextButton setlist={playlist} reader={reader} />,
         }}
       >
+        <MeasurePanels
+          measures={measures}
+          reader={reader}
+          whoCanProcess="administradores, regente ou professor do grupo e chefe do naipe"
+        />
+        {measureError ? (
+          <div
+            role="alert"
+            className="fixed inset-x-0 bottom-20 z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg bg-red-600 px-4 py-2 text-sm text-white shadow-lg"
+          >
+            {measureError}
+            <button
+              type="button"
+              className="shrink-0 rounded-md bg-white/20 px-2 py-1 text-xs font-medium hover:bg-white/30"
+              onClick={() => setMeasureError(null)}
+            >
+              Fechar
+            </button>
+          </div>
+        ) : null}
+        <ConfirmModal
+          open={tocRemovalId !== null}
+          title="Tirar do Sumário?"
+          message={`"${tocEntries.find((entry) => entry.id === tocRemovalId)?.label ?? "Este item"}" sai do Sumário para todos. Lições liberadas, tarefas e programas que apontam para este item também são afetados.`}
+          confirmLabel="Tirar do Sumário"
+          onClose={() => setTocRemovalId(null)}
+          onConfirm={() => {
+            if (tocRemovalId) {
+              measures.removeTocEntry?.(tocRemovalId);
+            }
+            setTocRemovalId(null);
+          }}
+        />
         <ScoreNavigationPanels
           navigation={scoreNavigation}
           reader={reader}
@@ -669,15 +720,6 @@ export function PdfViewer({
               : undefined
           }
           tocPickHint="Toque na partitura para marcar a posição da lição"
-        />
-        <TranspositionModal
-          open={transposeModalOpen}
-          onClose={() => setTransposeModalOpen(false)}
-          partOptions={transposePartOptions}
-          semitones={transposition.semitones}
-          selectedPartId={transposition.partId}
-          onSemitonesChange={transposition.changeSemitones}
-          onPartPresetChange={transposition.changePart}
         />
         {readerInfo ? (
           <PdfReaderInfoModal

@@ -9,7 +9,7 @@ import type { TunerReferenceA4Hz } from './tuner-reference-a4';
 import type { PitchReading } from './usePitch';
 
 const RANGE_CENTS = 50;
-const MARKS = [-50, -25, 0, 25, 50] as const;
+const MARKS = [-25, 0, 25] as const;
 const NEEDLE_DAMPING = 0.2;
 
 type TunerDisplayProps = {
@@ -17,6 +17,8 @@ type TunerDisplayProps = {
   transposeSemitones?: number;
   referenceA4Hz?: TunerReferenceA4Hz;
   tolerance?: number;
+  /** `large`: nota grande em cima do ponteiro, com a orientação por escrito. */
+  size?: 'compact' | 'large';
   className?: string;
 };
 
@@ -31,28 +33,38 @@ function spoken(reading: PitchReading, tolerance: number): string {
   return `${note}, ${Math.abs(cents)} cents ${cents > 0 ? 'agudo' : 'grave'}`;
 }
 
+/** O que fazer com a afinação, em palavras. */
+export function tuningHint(cents: number, tolerance: number): string {
+  if (Math.abs(cents) <= tolerance) return 'Afinado';
+  const amount = Math.round(Math.abs(cents));
+  return cents < 0 ? `Grave: suba ${amount} cents` : `Agudo: desça ${amount} cents`;
+}
+
 export function TunerDisplay({
   source,
   transposeSemitones = 0,
   referenceA4Hz = 440,
   tolerance = 5,
+  size = 'compact',
   className = '',
 }: TunerDisplayProps) {
+  const large = size === 'large';
   const root = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const needleRef = useRef<HTMLSpanElement>(null);
   const note = useRef<HTMLSpanElement>(null);
   const solfege = useRef<HTMLSpanElement>(null);
+  const hint = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const element = root.current;
     const track = trackRef.current;
     const needle = needleRef.current;
-    const nodes = [note, solfege].map((ref) =>
+    const nodes = [note, solfege, hint].map((ref) =>
       ref.current?.appendChild(document.createTextNode('')),
     );
-    const [noteNode, solfegeNode] = nodes;
-    if (!(element && track && needle && noteNode && solfegeNode)) {
+    const [noteNode, solfegeNode, hintNode] = nodes;
+    if (!(element && track && needle && noteNode && solfegeNode && hintNode)) {
       return;
     }
 
@@ -83,7 +95,8 @@ export function TunerDisplay({
     const paintDisplay = () => {
       if (!lastReading) {
         noteNode.data = '–';
-        solfegeNode.data = '–';
+        solfegeNode.data = '';
+        hintNode.data = 'Toque uma nota';
         element.setAttribute('data-idle', '');
         element.removeAttribute('data-in-tune');
         element.setAttribute('aria-valuenow', '0');
@@ -94,6 +107,8 @@ export function TunerDisplay({
       const offset = Math.round(lastReading.cents);
       noteNode.data = formatCipherLetter(lastReading.name);
       solfegeNode.data = `${pitchClassSolfege(lastReading.name)} ${lastReading.octave}`;
+
+      hintNode.data = idle ? 'Toque uma nota' : tuningHint(lastReading.cents, tolerance);
 
       if (idle) {
         element.setAttribute('data-idle', '');
@@ -170,47 +185,74 @@ export function TunerDisplay({
       aria-valuenow={0}
       aria-valuetext="Sem som"
       data-idle=""
-      className={`group/tuner flex items-center gap-2 sm:gap-3 ${className}`}
+      className={`group/tuner flex ${
+        large ? 'flex-col items-center gap-2' : 'items-center gap-2 sm:gap-3'
+      } ${className}`}
     >
       <div
         aria-hidden
-        className="flex w-[6.75rem] shrink-0 items-baseline justify-end gap-1 leading-none sm:w-[7.25rem]"
+        className={`flex shrink-0 items-baseline leading-none ${
+          large ? 'justify-center gap-2' : 'w-[5.25rem] justify-end gap-1'
+        }`}
       >
         <span
           ref={note}
-          className="inline-block w-9 shrink-0 text-right text-2xl font-semibold tabular-nums text-text group-data-idle/tuner:text-muted group-data-idle/tuner:opacity-60 group-data-in-tune/tuner:text-primary group-data-in-tune/tuner:opacity-100"
+          className={`font-semibold tabular-nums text-text group-data-idle/tuner:text-muted group-data-idle/tuner:opacity-60 group-data-in-tune/tuner:text-[var(--color-tuner-in-tune-needle)] ${
+            large ? 'text-6xl' : 'text-2xl'
+          }`}
         />
         <span
           ref={solfege}
-          className="inline-block min-w-[3.25rem] shrink-0 truncate text-left text-[11px] tabular-nums text-muted group-data-idle/tuner:opacity-60 sm:min-w-[3.5rem] sm:text-xs"
+          className={`whitespace-nowrap tabular-nums text-muted group-data-idle/tuner:opacity-60 ${
+            large ? 'text-lg empty:hidden' : 'min-w-11 text-xs'
+          }`}
         />
       </div>
 
-      <div aria-hidden className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted">
+      <div
+        aria-hidden
+        className={`flex min-w-0 items-center gap-2 text-muted ${
+          large ? 'w-full text-lg' : 'flex-1 text-sm'
+        }`}
+      >
         <span className="shrink-0 leading-none">♭</span>
         <div
           ref={trackRef}
           data-idle=""
-          className="group/track relative h-7 min-h-7 flex-1 overflow-hidden rounded-md border border-border bg-bg opacity-100 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] transition-[background-color,border-color,opacity] duration-150 data-idle:opacity-60 data-in-tune:border-tuner-in-tune-border data-in-tune:bg-tuner-in-tune data-in-tune:opacity-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
+          className={`group/track relative flex-1 overflow-hidden rounded-lg bg-border/60 transition-[background-color,opacity] duration-150 data-idle:opacity-60 data-in-tune:bg-tuner-in-tune ${
+            large ? 'h-12' : 'h-9'
+          }`}
         >
-          <span className="pointer-events-none absolute inset-x-2 top-1/2 h-px -translate-y-1/2 bg-border/80" />
+          {/* Faixa do afinado, para onde levar o ponteiro. */}
+          <span
+            className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 bg-tuner-in-tune"
+            style={{ width: `${tolerance * 2}%` }}
+          />
           {MARKS.map((mark) => (
             <span
               key={mark}
-              className={`pointer-events-none absolute bottom-1 w-px -translate-x-1/2 ${
-                mark === 0 ? 'top-1 bg-text/70' : 'top-2 bg-border'
+              className={`pointer-events-none absolute bottom-0 w-px -translate-x-1/2 bg-muted/60 ${
+                mark === 0 ? 'h-full' : 'h-1/3'
               }`}
               style={{ left: `${50 + mark}%` }}
             />
           ))}
           <span
             ref={needleRef}
-            className="pointer-events-none absolute bottom-1 top-1 z-[1] w-0.5 -translate-x-1/2 rounded-full bg-text opacity-100 group-data-idle/track:bg-muted group-data-idle/track:opacity-50 group-data-in-tune/track:w-1 group-data-in-tune/track:bg-tuner-in-tune-needle group-data-in-tune/track:opacity-100"
+            className="pointer-events-none absolute bottom-1 top-1 z-[1] w-1 -translate-x-1/2 rounded-full bg-text group-data-idle/track:bg-muted group-data-idle/track:opacity-50 group-data-in-tune/track:bg-tuner-in-tune-needle"
             style={{ left: '50%' }}
           />
         </div>
         <span className="shrink-0 leading-none">♯</span>
       </div>
+
+      <span
+        ref={hint}
+        aria-hidden
+        className={`shrink-0 text-sm tabular-nums text-muted group-data-in-tune/tuner:font-semibold group-data-in-tune/tuner:text-[var(--color-tuner-in-tune-needle)] ${
+          large ? '' : 'w-40 max-sm:hidden'
+        }`}
+      />
     </div>
   );
 }

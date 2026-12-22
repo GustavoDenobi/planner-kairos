@@ -31,7 +31,7 @@ import type { PieceThemeRepository } from '@/application/ports/piece-theme-repos
 import type { ReadingPlaylistRepository } from '@/application/ports/reading-playlist-repository';
 import type { RepertoireReportRepository } from '@/application/ports/repertoire-report-repository';
 import type { SearchPiecesOptions } from '@/application/ports/piece-repository';
-import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePdfNavigationShortcutInput, CreatePieceFileTocEntryInput, PieceAccessInput, PieceCategoryInput, PieceInput, PieceThemeInput, UpdateAnnotationSetInput, UpdatePdfAnnotationInput, UpdatePdfNavigationShortcutInput, UpdatePieceFileTocEntryInput, CreateReadingPlaylistInput, CreateReadingPlaylistItemInput, UpdateReadingPlaylistInput, RepertoireReportFilters } from '@/domain/repertoire';
+import type { CreatePdfAnnotationInput, CreateAnnotationSetInput, CreatePieceFileTocEntryInput, PieceAccessInput, PieceCategoryInput, PieceInput, PieceThemeInput, UpdateAnnotationSetInput, UpdatePdfAnnotationInput, UpdatePieceFileTocEntryInput, CreateReadingPlaylistInput, CreateReadingPlaylistItemInput, UpdateReadingPlaylistInput, RepertoireReportFilters } from '@/domain/repertoire';
 
 import {
   createPieceCategory,
@@ -53,11 +53,7 @@ import {
   updateAnnotationSet,
 } from './annotation-set-use-cases';
 import {
-  createPieceFileNavigationShortcut,
-  deletePieceFileNavigationShortcut,
   listPieceFileNavigationShortcuts,
-  reorderPieceFileNavigationShortcuts,
-  updatePieceFileNavigationShortcut,
 } from './navigation-shortcut-use-cases';
 import {
   createPieceFileTocEntry,
@@ -305,55 +301,6 @@ export function createRepertoireUseCases(deps: RepertoireDeps) {
 
     listPieceFileNavigationShortcuts: (organizationId: string, pieceFileId: string) =>
       listPieceFileNavigationShortcuts(deps.navigationShortcutRepo, organizationId, pieceFileId),
-    createPieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceId: string,
-      authorUserId: string,
-      input: CreatePdfNavigationShortcutInput,
-    ) =>
-      createPieceFileNavigationShortcut(
-        deps.fileRepo,
-        deps.navigationShortcutRepo,
-        organizationId,
-        pieceId,
-        authorUserId,
-        input,
-      ),
-    updatePieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceFileId: string,
-      shortcutId: string,
-      input: UpdatePdfNavigationShortcutInput,
-    ) =>
-      updatePieceFileNavigationShortcut(
-        deps.navigationShortcutRepo,
-        organizationId,
-        pieceFileId,
-        shortcutId,
-        input,
-      ),
-    deletePieceFileNavigationShortcut: (
-      organizationId: string,
-      pieceFileId: string,
-      shortcutId: string,
-    ) =>
-      deletePieceFileNavigationShortcut(
-        deps.navigationShortcutRepo,
-        organizationId,
-        pieceFileId,
-        shortcutId,
-      ),
-    reorderPieceFileNavigationShortcuts: (
-      organizationId: string,
-      pieceFileId: string,
-      orderedIds: string[],
-    ) =>
-      reorderPieceFileNavigationShortcuts(
-        deps.navigationShortcutRepo,
-        organizationId,
-        pieceFileId,
-        orderedIds,
-      ),
 
     listPieceFileTocEntries: (organizationId: string, pieceFileId: string) =>
       listPieceFileTocEntries(deps.tocEntryRepo, organizationId, pieceFileId),
